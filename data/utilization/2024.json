@@ -1,0 +1,547 @@
+{
+ "dataYear": 2024,
+ "population": "People under 65 with any private health insurance during 2024 (MEPS INSURC24 = 1), all census regions.",
+ "fileIds": [
+  "h256",
+  "h254a",
+  "h254d",
+  "h254e",
+  "h254f",
+  "h254g"
+ ],
+ "downloadedOn": "2026-12-01",
+ "source": "Agency for Healthcare Research and Quality, Medical Expenditure Panel Survey (MEPS)",
+ "citation": "Source: Agency for Healthcare Research and Quality, Medical Expenditure Panel Survey (MEPS), 2024 Full Year Consolidated Data File (HC-256), 2024 Prescribed Medicines File (HC-254A), 2024 Hospital Inpatient Stays File (HC-254D), 2024 Emergency Room Visits File (HC-254E), 2024 Outpatient Visits File (HC-254F), 2024 Office-Based Medical Provider Visits File (HC-254G), https://meps.ahrq.gov/data_stats/download_data_files.jsp. Estimates computed by this project from MEPS public-use data.",
+ "computedBy": "Estimates computed by this project from MEPS public-use data.",
+ "suppression": "Cells resting on fewer than 60 events or persons, or with a relative standard error above 30%, are suppressed (no numbers); the app falls back to the national figure, then to a labelled unsourced default.",
+ "dollars": "Total payments from all sources (insurer, patient and others) in 2024 dollars, not adjusted for inflation.",
+ "generatedBy": "data/research/scripts/export_tables.py",
+ "ageBands": {
+  "infant": "under 2",
+  "child": "2 to 17",
+  "adult": "18 to 64"
+ },
+ "note": "Per-person rates and shares by age band. The app uses the national figures; regional cells are recorded for review.",
+ "descriptions": {
+  "primaryCareSickVisits": "UPPER BOUND, kept for review: in-person problem visits per person per year to a primary care doctor, or to a nurse practitioner or physician assistant in any office (the survey gives no specialty for them, so specialty-clinic nurse care is included).",
+  "pcpSickVisitsDoctor": "In-person visits per person per year to a primary care doctor for a problem (not a check-up); used for the sick-visit odds.",
+  "erVisitsNotAdmitted": "Emergency room visits that did not end in an admission, per person per year.",
+  "shareWithNonChildbirthStay": "Share of people with at least one hospital stay not related to childbirth or pregnancy during the year (kept for review; the odds use stays per person).",
+  "staysNonChildbirth": "Hospital stays not related to childbirth or pregnancy per person per year (repeat stays counted); used for the hospital-stay odds.",
+  "shareWithOutpatientSurgery": "Share of people with at least one hospital outpatient department visit with a surgical procedure during the year."
+ },
+ "bands": {
+  "infant": {
+   "primaryCareSickVisits": {
+    "national": {
+     "estimate": 1.13746,
+     "se": 0.20686,
+     "n": 146,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "Midwest": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "South": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "West": {
+      "suppressed": "fewer than 60 events or persons"
+     }
+    }
+   },
+   "pcpSickVisitsDoctor": {
+    "national": {
+     "estimate": 0.9482,
+     "se": 0.17613,
+     "n": 146,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "Midwest": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "South": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "West": {
+      "suppressed": "fewer than 60 events or persons"
+     }
+    }
+   },
+   "erVisitsNotAdmitted": {
+    "national": {
+     "estimate": 0.14906,
+     "se": 0.033731,
+     "n": 146,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "Midwest": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "South": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "West": {
+      "suppressed": "fewer than 60 events or persons"
+     }
+    }
+   },
+   "shareWithNonChildbirthStay": {
+    "national": {
+     "suppressed": "relative standard error above 30%"
+    },
+    "byRegion": {
+     "Northeast": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "Midwest": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "South": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "West": {
+      "suppressed": "fewer than 60 events or persons"
+     }
+    }
+   },
+   "staysNonChildbirth": {
+    "national": {
+     "suppressed": "relative standard error above 30%"
+    },
+    "byRegion": {
+     "Northeast": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "Midwest": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "South": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "West": {
+      "suppressed": "fewer than 60 events or persons"
+     }
+    }
+   },
+   "shareWithOutpatientSurgery": {
+    "national": {
+     "suppressed": "relative standard error above 30%"
+    },
+    "byRegion": {
+     "Northeast": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "Midwest": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "South": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "West": {
+      "suppressed": "fewer than 60 events or persons"
+     }
+    }
+   }
+  },
+  "child": {
+   "primaryCareSickVisits": {
+    "national": {
+     "estimate": 0.69639,
+     "se": 0.04247,
+     "n": 1777,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "estimate": 0.71345,
+      "se": 0.1155,
+      "n": 259,
+      "reliability": "reliable"
+     },
+     "Midwest": {
+      "estimate": 0.81689,
+      "se": 0.10891,
+      "n": 422,
+      "reliability": "reliable"
+     },
+     "South": {
+      "estimate": 0.70369,
+      "se": 0.07128,
+      "n": 629,
+      "reliability": "reliable"
+     },
+     "West": {
+      "estimate": 0.56846,
+      "se": 0.05245,
+      "n": 467,
+      "reliability": "reliable"
+     }
+    }
+   },
+   "pcpSickVisitsDoctor": {
+    "national": {
+     "estimate": 0.49959,
+     "se": 0.03637,
+     "n": 1777,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "estimate": 0.4832,
+      "se": 0.10514,
+      "n": 259,
+      "reliability": "reliable"
+     },
+     "Midwest": {
+      "estimate": 0.58895,
+      "se": 0.08292,
+      "n": 422,
+      "reliability": "reliable"
+     },
+     "South": {
+      "estimate": 0.51182,
+      "se": 0.06536,
+      "n": 629,
+      "reliability": "reliable"
+     },
+     "West": {
+      "estimate": 0.41445,
+      "se": 0.04296,
+      "n": 467,
+      "reliability": "reliable"
+     }
+    }
+   },
+   "erVisitsNotAdmitted": {
+    "national": {
+     "estimate": 0.10492,
+     "se": 0.008229,
+     "n": 1777,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "estimate": 0.06146,
+      "se": 0.017447,
+      "n": 259,
+      "reliability": "reliable"
+     },
+     "Midwest": {
+      "estimate": 0.08907,
+      "se": 0.013225,
+      "n": 422,
+      "reliability": "reliable"
+     },
+     "South": {
+      "estimate": 0.11867,
+      "se": 0.015095,
+      "n": 629,
+      "reliability": "reliable"
+     },
+     "West": {
+      "estimate": 0.12842,
+      "se": 0.017268,
+      "n": 467,
+      "reliability": "reliable"
+     }
+    }
+   },
+   "shareWithNonChildbirthStay": {
+    "national": {
+     "estimate": 0.01504,
+     "se": 0.00303,
+     "n": 1777,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "suppressed": "relative standard error above 30%"
+     },
+     "Midwest": {
+      "suppressed": "relative standard error above 30%"
+     },
+     "South": {
+      "suppressed": "relative standard error above 30%"
+     },
+     "West": {
+      "suppressed": "relative standard error above 30%"
+     }
+    }
+   },
+   "staysNonChildbirth": {
+    "national": {
+     "estimate": 0.01794,
+     "se": 0.003619,
+     "n": 1777,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "suppressed": "relative standard error above 30%"
+     },
+     "Midwest": {
+      "suppressed": "relative standard error above 30%"
+     },
+     "South": {
+      "suppressed": "relative standard error above 30%"
+     },
+     "West": {
+      "suppressed": "relative standard error above 30%"
+     }
+    }
+   },
+   "shareWithOutpatientSurgery": {
+    "national": {
+     "estimate": 0.01774,
+     "se": 0.00388,
+     "n": 1777,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "suppressed": "relative standard error above 30%"
+     },
+     "Midwest": {
+      "suppressed": "relative standard error above 30%"
+     },
+     "South": {
+      "suppressed": "relative standard error above 30%"
+     },
+     "West": {
+      "suppressed": "relative standard error above 30%"
+     }
+    }
+   }
+  },
+  "adult": {
+   "primaryCareSickVisits": {
+    "national": {
+     "estimate": 0.70011,
+     "se": 0.02847,
+     "n": 6966,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "estimate": 0.62294,
+      "se": 0.05988,
+      "n": 1064,
+      "reliability": "reliable"
+     },
+     "Midwest": {
+      "estimate": 0.66543,
+      "se": 0.04573,
+      "n": 1601,
+      "reliability": "reliable"
+     },
+     "South": {
+      "estimate": 0.64979,
+      "se": 0.04698,
+      "n": 2599,
+      "reliability": "reliable"
+     },
+     "West": {
+      "estimate": 0.86654,
+      "se": 0.07222,
+      "n": 1702,
+      "reliability": "reliable"
+     }
+    }
+   },
+   "pcpSickVisitsDoctor": {
+    "national": {
+     "estimate": 0.36643,
+     "se": 0.01595,
+     "n": 6966,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "estimate": 0.33309,
+      "se": 0.04056,
+      "n": 1064,
+      "reliability": "reliable"
+     },
+     "Midwest": {
+      "estimate": 0.36732,
+      "se": 0.02695,
+      "n": 1601,
+      "reliability": "reliable"
+     },
+     "South": {
+      "estimate": 0.35789,
+      "se": 0.02679,
+      "n": 2599,
+      "reliability": "reliable"
+     },
+     "West": {
+      "estimate": 0.40299,
+      "se": 0.03487,
+      "n": 1702,
+      "reliability": "reliable"
+     }
+    }
+   },
+   "erVisitsNotAdmitted": {
+    "national": {
+     "estimate": 0.1214,
+     "se": 0.00643,
+     "n": 6966,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "estimate": 0.11742,
+      "se": 0.016098,
+      "n": 1064,
+      "reliability": "reliable"
+     },
+     "Midwest": {
+      "estimate": 0.10476,
+      "se": 0.00918,
+      "n": 1601,
+      "reliability": "reliable"
+     },
+     "South": {
+      "estimate": 0.12919,
+      "se": 0.010667,
+      "n": 2599,
+      "reliability": "reliable"
+     },
+     "West": {
+      "estimate": 0.12687,
+      "se": 0.015516,
+      "n": 1702,
+      "reliability": "reliable"
+     }
+    }
+   },
+   "shareWithNonChildbirthStay": {
+    "national": {
+     "estimate": 0.03122,
+     "se": 0.00249,
+     "n": 6966,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "estimate": 0.02877,
+      "se": 0.00482,
+      "n": 1064,
+      "reliability": "reliable"
+     },
+     "Midwest": {
+      "estimate": 0.03266,
+      "se": 0.00409,
+      "n": 1601,
+      "reliability": "reliable"
+     },
+     "South": {
+      "estimate": 0.03051,
+      "se": 0.00362,
+      "n": 2599,
+      "reliability": "reliable"
+     },
+     "West": {
+      "estimate": 0.03277,
+      "se": 0.00718,
+      "n": 1702,
+      "reliability": "reliable"
+     }
+    }
+   },
+   "staysNonChildbirth": {
+    "national": {
+     "estimate": 0.03921,
+     "se": 0.003487,
+     "n": 6966,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "estimate": 0.04031,
+      "se": 0.010021,
+      "n": 1064,
+      "reliability": "reliable"
+     },
+     "Midwest": {
+      "estimate": 0.03864,
+      "se": 0.005926,
+      "n": 1601,
+      "reliability": "reliable"
+     },
+     "South": {
+      "estimate": 0.03969,
+      "se": 0.0051,
+      "n": 2599,
+      "reliability": "reliable"
+     },
+     "West": {
+      "estimate": 0.03818,
+      "se": 0.008427,
+      "n": 1702,
+      "reliability": "reliable"
+     }
+    }
+   },
+   "shareWithOutpatientSurgery": {
+    "national": {
+     "estimate": 0.04914,
+     "se": 0.00306,
+     "n": 6966,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "estimate": 0.0546,
+      "se": 0.00725,
+      "n": 1064,
+      "reliability": "reliable"
+     },
+     "Midwest": {
+      "estimate": 0.05505,
+      "se": 0.00789,
+      "n": 1601,
+      "reliability": "reliable"
+     },
+     "South": {
+      "estimate": 0.04485,
+      "se": 0.00419,
+      "n": 2599,
+      "reliability": "reliable"
+     },
+     "West": {
+      "estimate": 0.04674,
+      "se": 0.00631,
+      "n": 1702,
+      "reliability": "reliable"
+     }
+    }
+   }
+  }
+ },
+ "stays": {
+  "nightsPerNonChildbirthStay": {
+   "mean": 4.0,
+   "median": 3.0,
+   "p25": 1.0,
+   "p75": 5.0,
+   "n": 352,
+   "reliability": "reliable"
+  },
+  "description": "Nights per non-childbirth hospital stay, all ages under 65 (stay-level, national only)."
+ }
+}

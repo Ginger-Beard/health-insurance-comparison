@@ -1,0 +1,284 @@
+{
+  "asOf": "2026-11-22",
+  "status": "Superseded for the app: assumed prices now come from data/prices/2024.json (AHRQ MEPS 2024, computed by this project; rules in lib/priceBasis.ts). This older research note recorded that no published per-service allowed amount had been verified; its null fields are kept as a record and are not used.",
+  "unitDefinitions": {
+    "basis": "Preferred: allowed amount or total paid per event (commercial/employer-sponsored population). Charges are recorded only with basis 'charges'.",
+    "verified": "true only when the figure was read from a page or file opened in this session, with URL, table/figure name, data year, population, and unit recorded."
+  },
+  "sourcesAttemptedNotUsable": [
+    {
+      "publisher": "CMS",
+      "title": "Medicare Physician Fee Schedule Final Rule Summary, CY 2026 (MM14315)",
+      "url": "https://www.cms.gov/files/document/mm14315-medicare-physician-fee-schedule-final-rule-summary-cy-2026.pdf",
+      "outcome": "Not read. The conversion factor and 99213/99214 national payment amounts are NOT recorded here. Not sourced. A person must read the primary publication; see docs/DATA_REFRESH.md."
+    },
+    {
+      "publisher": "AHRQ",
+      "title": "MEPS-HC Data Tools (mean expense per event by insurance)",
+      "url": "https://datatools.ahrq.gov/meps-hc",
+      "outcome": "Not opened. Interactive tool; a person would need to run the query and record the parameters. Alternatively compute from MEPS public-use files downloaded by hand (see scripts/README.md)."
+    }
+  ],
+  "prices": {
+    "primaryCareSickVisit": {
+      "currentDefaultUnsourced": 150,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No verified figure. Sick-visit vs. preventive split not separated."
+    },
+    "specialistOfficeVisit": {
+      "currentDefaultUnsourced": 250,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No verified figure."
+    },
+    "telehealthVisit": {
+      "currentDefaultUnsourced": 80,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No source opened."
+    },
+    "urgentCareVisit": {
+      "currentDefaultUnsourced": 200,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No source opened. NAMCS/NHAMCS do not report urgent care as a separate setting in the sources reviewed."
+    },
+    "erVisitTreatAndRelease": {
+      "currentDefaultUnsourced": 2500,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [
+        "AHRQ MEPS public-use files, Emergency Room Visits file (computed by this project; see scripts/README.md). Not yet computed into this file."
+      ],
+      "verified": false,
+      "note": "No verified current figure."
+    },
+    "inpatientHospitalDayFacilityPlusProfessional": {
+      "currentDefaultUnsourced": 4000,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No verified figure. Derivation would be mean cost per stay divided by mean LOS, and must be recorded as computed."
+    },
+    "outpatientSurgeryAllIn": {
+      "currentDefaultUnsourced": 8000,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No source opened."
+    },
+    "outpatientMentalHealthVisit": {
+      "currentDefaultUnsourced": 150,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No source opened."
+    },
+    "physicalTherapyVisit": {
+      "currentDefaultUnsourced": 120,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No source opened."
+    },
+    "chiropractorVisit": {
+      "currentDefaultUnsourced": 75,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No source opened."
+    },
+    "labTestOrXrayPerService": {
+      "currentDefaultUnsourced": 100,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No source opened. The app default is for a single service; no per-service lab or X-ray average was located."
+    },
+    "echocardiogramOrUltrasound": {
+      "currentDefaultUnsourced": 1200,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No source opened."
+    },
+    "mriOrCtScan": {
+      "currentDefaultUnsourced": 1500,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No source opened. MRI and CT are priced very differently; one combined default is not supported by any source read."
+    },
+    "genericPrescriptionFill": {
+      "currentDefaultUnsourced": 20,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [
+        "AHRQ MEPS Prescribed Medicines public-use file (computed by this project; see scripts/README.md). Not yet computed into this file."
+      ],
+      "verified": false,
+      "note": "No verified figure."
+    },
+    "preferredBrandPrescriptionFill": {
+      "currentDefaultUnsourced": 300,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No source opened."
+    },
+    "nonPreferredBrandPrescriptionFill": {
+      "currentDefaultUnsourced": 450,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No source opened."
+    },
+    "specialtyPrescriptionFill": {
+      "currentDefaultUnsourced": 5000,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No source opened."
+    },
+    "childbirthDeliveryHospitalPlusProfessional": {
+      "currentDefaultUnsourced": 10000,
+      "commercialAllowedAmount": null,
+      "basis": null,
+      "dataYear": null,
+      "range": null,
+      "recommendedSource": null,
+      "candidateSources": [],
+      "verified": false,
+      "note": "No verified figure. Vaginal vs. cesarean delivery not separated in any source read."
+    }
+  },
+  "stateVariation": {
+    "status": "No full 50-state + DC index verified. All indices are null.",
+    "indexDefinition": "State value divided by national value (1.00 = national). Not computed because no complete per-state table was read.",
+    "perStateIndex": {
+      "AL": null,
+      "AK": null,
+      "AZ": null,
+      "AR": null,
+      "CA": null,
+      "CO": null,
+      "CT": null,
+      "DE": null,
+      "DC": null,
+      "FL": null,
+      "GA": null,
+      "HI": null,
+      "ID": null,
+      "IL": null,
+      "IN": null,
+      "IA": null,
+      "KS": null,
+      "KY": null,
+      "LA": null,
+      "ME": null,
+      "MD": null,
+      "MA": null,
+      "MI": null,
+      "MN": null,
+      "MS": null,
+      "MO": null,
+      "MT": null,
+      "NE": null,
+      "NV": null,
+      "NH": null,
+      "NJ": null,
+      "NM": null,
+      "NY": null,
+      "NC": null,
+      "ND": null,
+      "OH": null,
+      "OK": null,
+      "OR": null,
+      "PA": null,
+      "RI": null,
+      "SC": null,
+      "SD": null,
+      "TN": null,
+      "TX": null,
+      "UT": null,
+      "VT": null,
+      "VA": null,
+      "WA": null,
+      "WV": null,
+      "WI": null,
+      "WY": null
+    },
+    "statesWithNoDataVerified": "All 51 (50 states + DC) pending. Not sourced. A person must read the primary publication; see docs/DATA_REFRESH.md."
+  }
+}

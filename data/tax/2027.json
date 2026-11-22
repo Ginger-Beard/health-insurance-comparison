@@ -1,0 +1,4339 @@
+{
+  "taxYear": 2027,
+  "asOf": "2026-11-22",
+  "statesAsOf": "2026-12-02",
+  "federal": {
+    "year": 2027,
+    "source": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
+    "revenueProcedure": "Rev. Proc. 2026-35",
+    "verified": true,
+    "note": "All figures read on 2026-11-22 from Rev. Proc. 2026-35 section 3.01 (Tables 1-3: married filing jointly, heads of households, unmarried individuals) and section 3.15 (standard deduction), https://www.irs.gov/pub/irs-drop/rp-26-35.pdf. The single and married-joint thresholds and all three standard deductions also match the IRS newsroom release for tax year 2027 (https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2027-taxpayers-continue-to-benefit-from-the-working-families-tax-cuts).",
+    "standardDeduction": {
+      "single": 16600,
+      "marriedJoint": 33200,
+      "headOfHousehold": 24925
+    },
+    "brackets": {
+      "single": [
+        {
+          "upTo": 12800,
+          "rate": 0.1
+        },
+        {
+          "upTo": 52025,
+          "rate": 0.12
+        },
+        {
+          "upTo": 109125,
+          "rate": 0.22
+        },
+        {
+          "upTo": 208325,
+          "rate": 0.24
+        },
+        {
+          "upTo": 264550,
+          "rate": 0.32
+        },
+        {
+          "upTo": 661375,
+          "rate": 0.35
+        },
+        {
+          "upTo": null,
+          "rate": 0.37
+        }
+      ],
+      "marriedJoint": [
+        {
+          "upTo": 25600,
+          "rate": 0.1
+        },
+        {
+          "upTo": 104050,
+          "rate": 0.12
+        },
+        {
+          "upTo": 218250,
+          "rate": 0.22
+        },
+        {
+          "upTo": 416650,
+          "rate": 0.24
+        },
+        {
+          "upTo": 529100,
+          "rate": 0.32
+        },
+        {
+          "upTo": 793650,
+          "rate": 0.35
+        },
+        {
+          "upTo": null,
+          "rate": 0.37
+        }
+      ],
+      "headOfHousehold": [
+        {
+          "upTo": 18250,
+          "rate": 0.1
+        },
+        {
+          "upTo": 69650,
+          "rate": 0.12
+        },
+        {
+          "upTo": 109100,
+          "rate": 0.22
+        },
+        {
+          "upTo": 208300,
+          "rate": 0.24
+        },
+        {
+          "upTo": 264550,
+          "rate": 0.32
+        },
+        {
+          "upTo": 661350,
+          "rate": 0.35
+        },
+        {
+          "upTo": null,
+          "rate": 0.37
+        }
+      ]
+    }
+  },
+  "payroll": {
+    "year": 2027,
+    "source": "https://www.irs.gov/pub/irs-dft/p15--dft.pdf",
+    "verified": false,
+    "note": "Social Security wage base $192,300 for 2027 read on 2026-11-22 from the IRS early-release DRAFT of Publication 15 (2027) (irs.gov/pub/irs-dft/p15--dft.pdf, marked \"DRAFT - NOT FOR FILING\"); confirm against the final Publication 15 (2027), usually posted in December. The last final IRS figure is $184,500 for 2026 (IRS Topic no. 751, https://www.irs.gov/taxtopics/tc751, read 2026-11-22). Rates read from IRS Topic no. 751 (Social Security 6.2%, Medicare 1.45%) and Topic no. 560 (Additional Medicare Tax 0.9% above $200,000 single / $250,000 married filing jointly, not indexed; https://www.irs.gov/taxtopics/tc560), both read 2026-11-22.",
+    "socialSecurityRate": 0.062,
+    "socialSecurityWageBase": 192300,
+    "medicareRate": 0.0145,
+    "additionalMedicareRate": 0.009,
+    "additionalMedicareThreshold": {
+      "single": 200000,
+      "marriedJoint": 250000
+    }
+  },
+  "hsa": {
+    "year": 2027,
+    "source": "https://www.irs.gov/pub/irs-drop/rp-26-24.pdf",
+    "verified": true,
+    "note": "Read on 2026-11-22 from Rev. Proc. 2026-24 section 3 (https://www.irs.gov/pub/irs-drop/rp-26-24.pdf): contribution limits $4,500 self-only / $9,000 family; HDHP minimum deductible $1,750 / $3,500; HDHP out-of-pocket maximum $8,700 / $17,400. The age-55 catch-up ($1,000) is statutory and not indexed; read from IRS Publication 969 (https://www.irs.gov/publications/p969) on 2026-11-22.",
+    "limitSelfOnly": 4500,
+    "limitFamily": 9000,
+    "catchUp55": 1000,
+    "hdhpMinDeductibleSelfOnly": 1750,
+    "hdhpMinDeductibleFamily": 3500,
+    "hdhpMaxOopSelfOnly": 8700,
+    "hdhpMaxOopFamily": 17400
+  },
+  "fsa": {
+    "year": 2027,
+    "source": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
+    "verified": true,
+    "note": "Health FSA limit $3,500 (carryover $700) read on 2026-11-22 from Rev. Proc. 2026-35 section 3.16 (https://www.irs.gov/pub/irs-drop/rp-26-35.pdf). Dependent-care assistance limit $7,500 ($3,750 married filing separately) is statutory and not indexed: read from IRS Publication 15-B (2026) (https://www.irs.gov/publications/p15b) on 2026-11-22, which says the limit was raised to $7,500 for 2026; no 2027 change is published.",
+    "healthFsaLimit": 3500,
+    "dependentCareLimit": 7500
+  },
+  "states": {
+    "AK": {
+      "name": "Alaska",
+      "type": "none",
+      "year": 2027,
+      "flatRate": null,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "none",
+      "standardDeduction": null,
+      "personalExemption": null,
+      "hsaContributionsDeductible": null,
+      "payrollDeductionsPreTax": null,
+      "fsaPreTax": null,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "n/a",
+        "hsa": "n/a",
+        "premiums": "n/a",
+        "fsa": "n/a"
+      },
+      "verified": true,
+      "userNote": "Alaska does not tax individuals' wages.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://tax.alaska.gov/",
+      "authority": "Alaska Statutes AS 43.20.012(a)(1) (Alaska Net Income Tax Act)",
+      "source": "https://www.akleg.gov/basis/statutes.asp?media=print&secStart=43.20.011&secEnd=43.20.013",
+      "sources": [
+        {
+          "url": "https://www.akleg.gov/basis/statutes.asp?media=print&secStart=43.20.011&secEnd=43.20.013",
+          "publisher": "Alaska State Legislature",
+          "what": "AS 43.20.012(a): 'The tax imposed by this chapter does not apply to (1) an individual'; the individual tax subsections of AS 43.20.011 are marked 'Repealed, 10 ch 1 SSSLA 1980'.",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "No state tax on individuals' wages; no local income taxes are levied in Alaska (general knowledge, not confirmed from a source in this pass). tax.alaska.gov disallows all robots, so the statute was used. Alaska's employee unemployment-insurance contribution is a payroll contribution, not an income tax."
+    },
+    "AL": {
+      "name": "Alabama",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 500,
+            "rate": 0.02
+          },
+          {
+            "upTo": 3000,
+            "rate": 0.04
+          },
+          {
+            "upTo": null,
+            "rate": 0.05
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 1000,
+            "rate": 0.02
+          },
+          {
+            "upTo": 6000,
+            "rate": 0.04
+          },
+          {
+            "upTo": null,
+            "rate": 0.05
+          }
+        ]
+      },
+      "headOfHouseholdUses": "single",
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 3000,
+        "marriedJoint": 8500,
+        "headOfHousehold": 5200
+      },
+      "personalExemption": {
+        "single": 1500,
+        "marriedJoint": 3000,
+        "headOfHousehold": 3000,
+        "perDependent": 1000,
+        "note": "$1,500 single / $3,000 joint (booklet); head of family $3,000 is general knowledge (not found in the extracted text); dependents $1,000/$500/$300 by AGI; not included in standardDeduction The estimate uses the $1,000 dependent amount (lower amounts apply above $50,000 AGI)."
+      },
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "Alabama rates 2% to 5% (top rate from $3,000 single / $6,000 joint) with a small standard deduction that shrinks as income rises. FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": true,
+      "localIncomeTaxNote": "Several Alabama cities and counties levy occupational license taxes on wages earned there (for example Birmingham 1%) (general knowledge; not modeled).",
+      "agencyUrl": "https://www.revenue.alabama.gov/",
+      "authority": "Code of Ala. 40-18-5 (rates), 40-18-15 (standard deduction), 40-18-19 (exemptions), 40-18-15(a)(2) (federal income tax deduction); Alabama DOR 2025 Form 40 booklet.",
+      "source": "https://www.revenue.alabama.gov/faqs/what-is-alabamas-individual-income-tax-rate/",
+      "sources": [
+        {
+          "url": "https://www.revenue.alabama.gov/faqs/what-is-alabamas-individual-income-tax-rate/",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        },
+        {
+          "url": "https://www.revenue.alabama.gov/wp-content/uploads/2026/01/25f40bk.pdf",
+          "publisher": "Alabama Department of Revenue",
+          "what": "2025 Form 40 booklet: standard deduction chart (joint $8,500 at AL AGI $0-$25,999 down to $5,000 at $35,500+; head of family $5,200 down to $2,500; single $3,000 down to $2,500); personal exemption $1,500 (single) / $3,000 (joint); 'Alabama residents may deduct from gross income deposits made to a health saving account ... up to the maximum amount allowed pursuant to 26 USC 223. Any contributions made to a heath savings account using pre-tax dollars are not deductible'; medical deduction excludes premiums paid through a 'health insurance plan (cafeteria plan)'; 2025 tax table reproduces the 2% / 4% / 5% brackets ($500 / $3,000 single, $1,000 / $6,000 joint)",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": {
+        "standardDeductionPhaseOut": {
+          "single": [
+            26000,
+            35500,
+            2500
+          ],
+          "marriedJoint": [
+            26000,
+            35500,
+            5000
+          ],
+          "headOfHousehold": [
+            26000,
+            35500,
+            2500
+          ],
+          "note": "[AL AGI where reduction starts, AGI where the minimum is reached, minimum deduction]; reduced in steps by AL AGI"
+        }
+      },
+      "note": "Brackets (statutory, not indexed) re-confirmed arithmetically from the 2025 tax table. Head of family uses the single brackets. Alabama also lets taxpayers deduct federal income tax paid, which lowers the effective state rate and is not modeled. HSA: payroll (pre-tax) contributions are already excluded from state wages and personal contributions are deductible. Health FSA: Alabama wages follow Section 125 exclusions in practice (the booklet's cafeteria-plan wording concerns premiums); no explicit FSA sentence was found, so fsa is unconfirmed. Phase-outs, surtaxes and recaptures recorded here are ignored by the estimate. No head-of-household brackets bundled; head of household uses the single amounts. Not confirmed from a state publication (fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "AR": {
+      "name": "Arkansas",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 5599,
+            "rate": 0
+          },
+          {
+            "upTo": 11199,
+            "rate": 0.02
+          },
+          {
+            "upTo": 15999,
+            "rate": 0.03
+          },
+          {
+            "upTo": 26399,
+            "rate": 0.034
+          },
+          {
+            "upTo": null,
+            "rate": 0.037
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 5599,
+            "rate": 0
+          },
+          {
+            "upTo": 11199,
+            "rate": 0.02
+          },
+          {
+            "upTo": 15999,
+            "rate": 0.03
+          },
+          {
+            "upTo": 26399,
+            "rate": 0.034
+          },
+          {
+            "upTo": null,
+            "rate": 0.037
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 5599,
+            "rate": 0
+          },
+          {
+            "upTo": 11199,
+            "rate": 0.02
+          },
+          {
+            "upTo": 15999,
+            "rate": 0.03
+          },
+          {
+            "upTo": 26399,
+            "rate": 0.034
+          },
+          {
+            "upTo": null,
+            "rate": 0.037
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 2470,
+        "marriedJoint": 4940,
+        "headOfHousehold": 2470
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "verified": true,
+      "userNote": "Arkansas 2026 rates from the state's withholding formula (top rate 3.7%); the same brackets apply to every filing status.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://www.dfa.arkansas.gov/",
+      "authority": "Arkansas DFA Withholding Tax Formula Method, effective 01/01/2026 (Tax Year 2026); DFA 2025 AR1000F/AR1000NR instructions; Ark. Code Ann. 26-51-201 (not read).",
+      "source": "https://www.dfa.arkansas.gov/wp-content/uploads/Withholding-Tax-Formula.pdf",
+      "sources": [
+        {
+          "url": "https://www.dfa.arkansas.gov/wp-content/uploads/Withholding-Tax-Formula.pdf",
+          "publisher": "Arkansas Department of Finance and Administration",
+          "what": "Tax Year 2026 withholding bracket table (0% to $5,599; 2% to $11,199; 3% to $15,999; 3.4% to $26,399; 3.7% above, with a stepped 'minus adjustment' between $94,701 and $97,600) and 'Subtract the Standard Deduction of $ 2,470'",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://www.dfa.arkansas.gov/wp-content/uploads/Withholding-Tax-Instructions-for-Employers.pdf",
+          "publisher": "Arkansas Department of Finance and Administration",
+          "what": "'The current withholding tax rate is 3.7%.' and 'The State of Arkansas has adopted the following Internal Revenue Code sections and benefits derived are therefore excluded from gross income' listing 125 Cafeteria Plans (rev. 4/27/26)",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://www.dfa.arkansas.gov/wp-content/uploads/2025_AR1000F_and_AR1000NR_Instructions.pdf",
+          "publisher": "Arkansas Department of Finance and Administration",
+          "what": "2025: 'Marginal Income Tax rates for 2025 are 3.9%'; standard deduction table Single $2,470 / Married Filing Joint $4,940 / Head of Household $2,470; 'Payments to HSA' listed as an AR1000ADJ adjustment",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": "2025 return instructions give a 3.9% top rate for 2025; the 2026 withholding formula and employer instructions use 3.7% for 2026. Not a conflict between sources for the same year, but the 2026 return tax tables (which can differ slightly from the withholding formula) were not yet published; 3.7% for 2026 is taken from the DFA withholding publications. The statute (Act changing the rate for 2026) was not read.",
+      "unmodeled": null,
+      "note": "One rate table for every filing status (joint filers use the same brackets on combined income; married couples may file separately on the same return to use the brackets twice). Above about $94,700 of net taxable income the DFA formula removes the benefit of the lower brackets in $100 steps up to $97,600 (marginal rate in that band about 13.7%), not modeled. Personal tax credit $29 per exemption (not modeled). The 2026 standard deduction in the formula is $2,470; the joint amount ($4,940) is the 2025 return figure. Section 125 (cafeteria plans, which covers premium conversion and health FSAs) is on DFA's list of adopted IRC sections excluded from wages."
+    },
+    "AZ": {
+      "name": "Arizona",
+      "type": "flat",
+      "year": 2026,
+      "flatRate": 0.025,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 15750,
+        "marriedJoint": 31500,
+        "headOfHousehold": 23625
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "verified": true,
+      "userNote": "Arizona taxes wages at a flat 2.5% (2026).",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://azdor.gov/",
+      "authority": "Repository source https://azdor.gov/forms/individual-income-tax-highlights plus the sources listed",
+      "source": "https://azdor.gov/forms/individual-income-tax-highlights",
+      "sources": [
+        {
+          "url": "https://azdor.gov/forms/individual-income-tax-highlights",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        },
+        {
+          "url": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf",
+          "publisher": "Arizona Department of Revenue",
+          "what": "2025 Form 140 instructions: standard deduction single $15,750, married filing joint $31,500, head of household $23,625; Arizona gross income is federal adjusted gross income; additions list has no HSA, cafeteria-plan or FSA item",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Standard deduction figures are for 2025; Arizona sets the 2026/2027 amounts by its conformity legislation (not confirmed). HSA/125/FSA follow federal (state, derived from the federal-AGI starting point and the additions list)."
+    },
+    "CA": {
+      "name": "California",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 11456,
+            "rate": 0.01
+          },
+          {
+            "upTo": 27157,
+            "rate": 0.02
+          },
+          {
+            "upTo": 42861,
+            "rate": 0.04
+          },
+          {
+            "upTo": 59498,
+            "rate": 0.06
+          },
+          {
+            "upTo": 75197,
+            "rate": 0.08
+          },
+          {
+            "upTo": 384109,
+            "rate": 0.093
+          },
+          {
+            "upTo": 460927,
+            "rate": 0.103
+          },
+          {
+            "upTo": 768213,
+            "rate": 0.113
+          },
+          {
+            "upTo": null,
+            "rate": 0.123
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 22912,
+            "rate": 0.01
+          },
+          {
+            "upTo": 54314,
+            "rate": 0.02
+          },
+          {
+            "upTo": 85722,
+            "rate": 0.04
+          },
+          {
+            "upTo": 118996,
+            "rate": 0.06
+          },
+          {
+            "upTo": 150394,
+            "rate": 0.08
+          },
+          {
+            "upTo": 768218,
+            "rate": 0.093
+          },
+          {
+            "upTo": 921854,
+            "rate": 0.103
+          },
+          {
+            "upTo": 1536426,
+            "rate": 0.113
+          },
+          {
+            "upTo": null,
+            "rate": 0.123
+          }
+        ]
+      },
+      "headOfHouseholdUses": "single",
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 5900,
+        "marriedJoint": 11800
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": false,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "California taxes wages at graduated rates from 1% to 12.3% (2026). HSA contributions are assumed to be taxed by the state (California is reported not to follow the federal HSA exclusion); payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://www.ftb.ca.gov/",
+      "authority": "Repository source https://www.ftb.ca.gov/forms/2026/2026-540-tax-rate-schedules.pdf",
+      "source": "https://www.ftb.ca.gov/forms/2026/2026-540-tax-rate-schedules.pdf",
+      "sources": [
+        {
+          "url": "https://www.ftb.ca.gov/forms/2026/2026-540-tax-rate-schedules.pdf",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "HSA: California does not conform to IRC 223, so employer and payroll HSA contributions are added back to California wages and the personal HSA deduction is not allowed (general knowledge; ftb.ca.gov blocks automated clients and leginfo.legislature.ca.gov returned a 403 challenge page in this pass, so neither the FTB Schedule CA instructions nor R&TC 17215.4 could be read; search-result snippets of FTB documents say the same but are not a recorded source). Section 125 premiums and health FSAs: California conforms to IRC 125 (general knowledge; not read). Repository rates and standard deduction kept (2026 figures read in the repository pass). No head-of-household brackets or standard deduction bundled; head of household uses the single amounts. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "CO": {
+      "name": "Colorado",
+      "type": "graduated",
+      "year": 2027,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 25000,
+            "rate": 0.037
+          },
+          {
+            "upTo": 100000,
+            "rate": 0.042
+          },
+          {
+            "upTo": 500000,
+            "rate": 0.044
+          },
+          {
+            "upTo": 750000,
+            "rate": 0.074
+          },
+          {
+            "upTo": 1000000,
+            "rate": 0.079
+          },
+          {
+            "upTo": null,
+            "rate": 0.084
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 25000,
+            "rate": 0.037
+          },
+          {
+            "upTo": 100000,
+            "rate": 0.042
+          },
+          {
+            "upTo": 500000,
+            "rate": 0.044
+          },
+          {
+            "upTo": 750000,
+            "rate": 0.074
+          },
+          {
+            "upTo": 1000000,
+            "rate": 0.079
+          },
+          {
+            "upTo": null,
+            "rate": 0.084
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 25000,
+            "rate": 0.037
+          },
+          {
+            "upTo": 100000,
+            "rate": 0.042
+          },
+          {
+            "upTo": 500000,
+            "rate": 0.044
+          },
+          {
+            "upTo": 750000,
+            "rate": 0.074
+          },
+          {
+            "upTo": 1000000,
+            "rate": 0.079
+          },
+          {
+            "upTo": null,
+            "rate": 0.084
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "federal",
+      "standardDeduction": {
+        "single": 16600,
+        "marriedJoint": 33200,
+        "headOfHousehold": 24925
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "unconfirmed",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "verified": false,
+      "userNote": "A 2027 change to graduated rates (3.7% to 8.4%, Amendment 87) was reported and should be confirmed with the state; the previous flat rate was 4.4%.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": "No local income tax on wages. Denver, Aurora, Glendale, Greenwood Village and Sheridan levy flat monthly occupational privilege ('head') taxes on employees working there (not modeled).",
+      "agencyUrl": "https://tax.colorado.gov/",
+      "authority": "C.R.S. 39-22-104(1.8) as added by Amendment 87 (citizen initiative, approved 2026-11-03; certified by the Secretary of State 2026-11-27). Before 2027: 39-22-104(1.7)(c), 4.4% flat.",
+      "source": "https://leg.colorado.gov/ballots/graduated-income-tax-2/files/text-of-measure",
+      "sources": [
+        {
+          "url": "https://leg.colorado.gov/ballots/graduated-income-tax-2/files/text-of-measure",
+          "publisher": "Colorado General Assembly, Legislative Council Staff",
+          "what": "Text of Amendment 87 amending 39-22-104: '(1.8)(a) ... with respect to taxable years commencing on or after January 1, 2027, a graduated tax is imposed on federal taxable income, as determined by section 63 of the internal revenue code, of every individual ...' with rates 3.70% / 4.20% / 4.40% / 7.40% / 7.90% / 8.40%",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://leg.colorado.gov/ballots/graduated-income-tax-2/files/blue-book",
+          "publisher": "Colorado Legislative Council Staff (2026 Blue Book)",
+          "what": "Table 1: $25,000 or less 3.7%; $25,001-$100,000 4.2%; $100,001-$500,000 4.4%; $500,001-$750,000 7.4%; $750,001-$1,000,000 7.9%; more than $1,000,000 8.4%; 'the new state income tax brackets are not adjusted for inflation'; current flat rate 4.4%",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://www.coloradosos.gov/pubs/elections/Results/2026/2026GeneralStateAbstractofResultsCast.pdf",
+          "publisher": "Colorado Secretary of State",
+          "what": "Certified 2026 abstract (image PDF, read visually page 46-47): 'Amendment 87 (PASSED)' Yes 1,372,882 (51.72%); 'Proposition 136 (FAILED)'",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://content.leg.colorado.gov/sites/default/files/2026-09/sept2026-forecast-with-cover-for-remediation-and-posting-accessible.pdf",
+          "publisher": "Colorado Legislative Council Staff",
+          "what": "September 2026 forecast: 'This forecast anticipates that the income tax rate reduction mechanism will not be triggered in tax years 2027 or 2028' (TABOR temporary rate cut)",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Colorado taxes federal taxable income, so the federal standard deduction (2027: $16,600 / $33,200 / $24,925 from Rev. Proc. 2026-35 as recorded in the repository's federal block) is the deduction, and HSA contributions, Section 125 premiums and health FSA reductions excluded federally are excluded for Colorado. Colorado adds back part of the federal deduction for taxpayers with federal AGI of $300,000+ (39-22-104(3)(p), not read in this pass). One bracket table for every filing status (not indexed). tax.colorado.gov returned 403 to one request for the 2026 withholding guide (DR 1098) and was not retried. The 2027 withholding tables reflecting Amendment 87 were not available to read. Rates marked unconfirmed by the maintainer: the 2027 graduated schedule rests on the measure text, Blue Book and certified abstract, but no 2027 Department of Revenue publication applying it was read. The previous flat rate was 4.4%."
+    },
+    "CT": {
+      "name": "Connecticut",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 10000,
+            "rate": 0.02
+          },
+          {
+            "upTo": 50000,
+            "rate": 0.045
+          },
+          {
+            "upTo": 100000,
+            "rate": 0.055
+          },
+          {
+            "upTo": 200000,
+            "rate": 0.06
+          },
+          {
+            "upTo": 250000,
+            "rate": 0.065
+          },
+          {
+            "upTo": 500000,
+            "rate": 0.069
+          },
+          {
+            "upTo": null,
+            "rate": 0.0699
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 20000,
+            "rate": 0.02
+          },
+          {
+            "upTo": 100000,
+            "rate": 0.045
+          },
+          {
+            "upTo": 200000,
+            "rate": 0.055
+          },
+          {
+            "upTo": 400000,
+            "rate": 0.06
+          },
+          {
+            "upTo": 500000,
+            "rate": 0.065
+          },
+          {
+            "upTo": 1000000,
+            "rate": 0.069
+          },
+          {
+            "upTo": null,
+            "rate": 0.0699
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 16000,
+            "rate": 0.02
+          },
+          {
+            "upTo": 80000,
+            "rate": 0.045
+          },
+          {
+            "upTo": 160000,
+            "rate": 0.055
+          },
+          {
+            "upTo": 320000,
+            "rate": 0.06
+          },
+          {
+            "upTo": 400000,
+            "rate": 0.065
+          },
+          {
+            "upTo": 800000,
+            "rate": 0.069
+          },
+          {
+            "upTo": null,
+            "rate": 0.0699
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "personalExemption",
+      "standardDeduction": null,
+      "personalExemption": {
+        "single": 15000,
+        "marriedJoint": 24000,
+        "headOfHousehold": 19000,
+        "perDependent": null,
+        "note": "Personal exemption by filing status (no standard deduction); it phases out quickly with income ($0 at $44,000 single / $71,000 joint / $56,000 head of household), which the estimate ignores."
+      },
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "verified": true,
+      "userNote": "Connecticut rates 2% to 6.99% with separate single, joint and head-of-household brackets; the personal exemption phases out at modest incomes.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://portal.ct.gov/drs",
+      "authority": "Conn. Gen. Stat. 12-700 (rates, not indexed) and 12-702 (personal exemption); DRS Form CT-1040 TCS 2025 and Circular CT IP 2026(1).",
+      "source": "https://portal.ct.gov/-/media/drs/forms/2025/income/ct-1040-tcs_1225.pdf",
+      "sources": [
+        {
+          "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/ct-1040-tcs_1225.pdf",
+          "publisher": "Connecticut Department of Revenue Services",
+          "what": "2025 Table A personal exemptions ($15,000 single to $30,000 AGI ... $0 at $44,000+; $24,000 joint to $48,000 ... $0 at $71,000+; $19,000 HoH to $38,000 ... $0 at $56,000+); Table B rate schedules for single, joint and HoH (2.00% to 6.99%); Table C 2% phase-out add-back; Table D recapture; Table E personal credits",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://portal.ct.gov/-/media/drs/publications/pubsip/2026/ip-2026-1.pdf",
+          "publisher": "Connecticut Department of Revenue Services",
+          "what": "Circular CT for 2026: What's New lists no rate change; 'In general, Connecticut law follows the federal law in determining what income is subject to withholding'; CT-W4 codes still use $15,000 / $24,000 / $19,000",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://portal.ct.gov/-/media/drs/forms/2025/income/2025-ct-1040-instructions_1225.pdf",
+          "publisher": "Connecticut Department of Revenue Services",
+          "what": "Return starts from federal adjusted gross income; the additions to federal AGI do not include HSA contributions",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": {
+        "deductionPhaseOut": {
+          "single": [
+            30000,
+            44000
+          ],
+          "marriedJoint": [
+            48000,
+            71000
+          ],
+          "headOfHousehold": [
+            38000,
+            56000
+          ],
+          "rule": "reduced $1,000 for each $1,000 (or part) of Connecticut AGI above the first figure; zero at the second figure"
+        }
+      },
+      "note": "The 2025 schedule is used for 2026: Connecticut rates and bracket thresholds are statutory and not indexed, and the 2026 Circular CT lists no change. Connecticut has no standard deduction; the personal exemption phases out quickly (gone at $44,000 single / $71,000 joint / $56,000 HoH), so most employees in a plan comparison get no exemption. Not modeled: the 2% bracket phase-out add-back (up to $250 single / $500 joint, starting at $56,500 / $100,500 AGI), the tax recapture that removes the benefit of lower brackets above $105,000 single / $210,000 joint / $168,000 HoH AGI, and the income-tested personal tax credit (Table E). HSA/Section 125/FSA follow federal because the return starts from federal AGI and wages follow federal withholding rules. Phase-outs, surtaxes and recaptures recorded here are ignored by the estimate."
+    },
+    "DC": {
+      "name": "District of Columbia",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 10000,
+            "rate": 0.04
+          },
+          {
+            "upTo": 40000,
+            "rate": 0.06
+          },
+          {
+            "upTo": 60000,
+            "rate": 0.065
+          },
+          {
+            "upTo": 250000,
+            "rate": 0.085
+          },
+          {
+            "upTo": 500000,
+            "rate": 0.0925
+          },
+          {
+            "upTo": 1000000,
+            "rate": 0.0975
+          },
+          {
+            "upTo": null,
+            "rate": 0.1075
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 10000,
+            "rate": 0.04
+          },
+          {
+            "upTo": 40000,
+            "rate": 0.06
+          },
+          {
+            "upTo": 60000,
+            "rate": 0.065
+          },
+          {
+            "upTo": 250000,
+            "rate": 0.085
+          },
+          {
+            "upTo": 500000,
+            "rate": 0.0925
+          },
+          {
+            "upTo": 1000000,
+            "rate": 0.0975
+          },
+          {
+            "upTo": null,
+            "rate": 0.1075
+          }
+        ]
+      },
+      "headOfHouseholdUses": "single",
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 15000,
+        "marriedJoint": 30000,
+        "headOfHousehold": 22500
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "District of Columbia taxes wages at graduated rates from 4% to 10.75% (2026). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": "DC is a single jurisdiction; no separate local tax.",
+      "agencyUrl": "https://otr.cfo.dc.gov/",
+      "authority": "Repository source https://otr.cfo.dc.gov/page/dc-individual-and-fiduciary-income-tax-rates plus the sources listed",
+      "source": "https://otr.cfo.dc.gov/page/dc-individual-and-fiduciary-income-tax-rates",
+      "sources": [
+        {
+          "url": "https://otr.cfo.dc.gov/page/dc-individual-and-fiduciary-income-tax-rates",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        },
+        {
+          "url": "https://otr.cfo.dc.gov/sites/default/files/dc/sites/otr/publication/attachments/2025_D40ES_Booklet_121824.pdf",
+          "publisher": "DC Office of Tax and Revenue",
+          "what": "2025 D-40ES worksheet: standard deduction \"enter $15,000 if single ... Enter $22,500 if head of household. Enter $30,000 if married/registered domestic partner filing jointly\"",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": "The 2025 D-40 booklet link found by search returned 404 and the 2025 D-40 form text is font-encoded (unreadable), so whether DC adopted the higher 2025 federal amounts or decoupled was not read directly; a search snippet says DC decoupled from the federal amounts for 2025, consistent with the $15,000 / $30,000 / $22,500 in the D-40ES. 2026/2027 amounts not found.",
+      "unmodeled": null,
+      "note": "Standard deduction is the 2025 figure. HSA/125/FSA: DC income starts from federal AGI and no DC addition for these was found, but no DC document addressing them was read in this pass, so these flags are unconfirmed (assumed to follow federal). No head-of-household brackets bundled; head of household uses the single amounts. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "DE": {
+      "name": "Delaware",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 2000,
+            "rate": 0
+          },
+          {
+            "upTo": 5000,
+            "rate": 0.022
+          },
+          {
+            "upTo": 10000,
+            "rate": 0.039
+          },
+          {
+            "upTo": 20000,
+            "rate": 0.048
+          },
+          {
+            "upTo": 25000,
+            "rate": 0.052
+          },
+          {
+            "upTo": 60000,
+            "rate": 0.0555
+          },
+          {
+            "upTo": null,
+            "rate": 0.066
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 2000,
+            "rate": 0
+          },
+          {
+            "upTo": 5000,
+            "rate": 0.022
+          },
+          {
+            "upTo": 10000,
+            "rate": 0.039
+          },
+          {
+            "upTo": 20000,
+            "rate": 0.048
+          },
+          {
+            "upTo": 25000,
+            "rate": 0.052
+          },
+          {
+            "upTo": 60000,
+            "rate": 0.0555
+          },
+          {
+            "upTo": null,
+            "rate": 0.066
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 2000,
+            "rate": 0
+          },
+          {
+            "upTo": 5000,
+            "rate": 0.022
+          },
+          {
+            "upTo": 10000,
+            "rate": 0.039
+          },
+          {
+            "upTo": 20000,
+            "rate": 0.048
+          },
+          {
+            "upTo": 25000,
+            "rate": 0.052
+          },
+          {
+            "upTo": 60000,
+            "rate": 0.0555
+          },
+          {
+            "upTo": null,
+            "rate": 0.066
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 3250,
+        "marriedJoint": 6500,
+        "headOfHousehold": 3250
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "verified": true,
+      "userNote": "Delaware rates 2.2% to 6.6% (top rate from $60,000) with a $3,250 / $6,500 standard deduction; Wilmington adds a city wage tax.",
+      "localIncomeTax": true,
+      "localIncomeTaxNote": "City of Wilmington levies a 1.25% earned income tax on residents and on non-residents working in the city (general knowledge; not read from a city source in this pass; not modeled).",
+      "agencyUrl": "https://revenue.delaware.gov/",
+      "authority": "30 Del. C. 1102 (rates); 30 Del. C. 1108 (standard deduction); Division of Revenue publications.",
+      "source": "https://revenue.delaware.gov/software-developer/tax-rate-changes/",
+      "sources": [
+        {
+          "url": "https://revenue.delaware.gov/software-developer/tax-rate-changes/",
+          "publisher": "Delaware Division of Revenue",
+          "what": "'For tax years 2014 and later': $0-$2,000 0; $2,000-$5,000 2.2%; $5,000-$10,000 3.9%; $10,000-$20,000 4.8%; $20,000-$25,000 5.2%; $25,000-$60,000 5.55%; $60,000+ 6.6%",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://revenue.delaware.gov/employers-guide-withholding-regulations-employers-duties/",
+          "publisher": "Delaware Division of Revenue",
+          "what": "'Tax Computation Table Effective January 1, 2025' (same rates); standard deduction '$3,250 if the taxpayer is single, $6,500 for married filing jointly'; $110 credit per exemption",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://revenuefiles.delaware.gov/2025/PITForms_Instructions/Instructions/PIT-RES_Instructions_2025-01.pdf",
+          "publisher": "Delaware Division of Revenue",
+          "what": "2025 resident instructions: Line 1 starts from federal adjusted gross income; standard deduction table filing status 1 $3,250, 2 $6,500, 3 and 4 $3,250, 5 (head of household) $3,250",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "One rate schedule for all filing statuses (married couples may file separately on one return to use it twice). Standard deduction not indexed. Personal credit $110 per person (not modeled). HSA, Section 125 premiums and health FSA follow federal because the return starts from federal AGI and no addition for them appears in the 2025 instructions."
+    },
+    "FL": {
+      "name": "Florida",
+      "type": "none",
+      "year": 2027,
+      "flatRate": null,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "none",
+      "standardDeduction": null,
+      "personalExemption": null,
+      "hsaContributionsDeductible": null,
+      "payrollDeductionsPreTax": null,
+      "fsaPreTax": null,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "n/a",
+        "hsa": "n/a",
+        "premiums": "n/a",
+        "fsa": "n/a"
+      },
+      "verified": true,
+      "userNote": "Florida does not tax individuals' wages.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://floridarevenue.com/",
+      "authority": "Florida Constitution, Article VII, Section 5(a)",
+      "source": "https://www.flsenate.gov/Laws/Constitution",
+      "sources": [
+        {
+          "url": "https://www.flsenate.gov/Laws/Constitution",
+          "publisher": "The Florida Senate",
+          "what": "Art. VII s.5(a): 'No tax upon estates or inheritances or upon the income of natural persons who are residents or citizens of the state shall be levied by the state, or under its authority, in excess of the aggregate of amounts which may be allowed to be credited upon or deducted from any similar tax levied by the United States or any state.'",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "No state tax on individuals' income (the constitutional limit is the federal credit, which does not exist for income tax, so the effective rate is zero); no local income taxes."
+    },
+    "GA": {
+      "name": "Georgia",
+      "type": "flat",
+      "year": 2026,
+      "flatRate": 0.0499,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 15000,
+        "marriedJoint": 30000,
+        "headOfHousehold": 15000
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "verified": true,
+      "userNote": "Georgia taxes wages at a flat 4.99% (2026) after a $15,000 / $30,000 standard deduction.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://dor.georgia.gov/",
+      "authority": "O.C.G.A. 48-7-20 as amended by HB 463 (2026), retroactive to taxable years beginning on or after 2026-01-01; Georgia DOR 2026 Employer's Tax Guide.",
+      "source": "https://dor.georgia.gov/document/document/2026-employers-tax-guide-updated-september-2026/download",
+      "sources": [
+        {
+          "url": "https://dor.georgia.gov/document/document/2026-employers-tax-guide-updated-september-2026/download",
+          "publisher": "Georgia Department of Revenue",
+          "what": "What's New for Tax Year 2026: 'effective upon signature of HB 463, but retroactive to taxable years beginning on or after January 1, 2026: The income tax rate has been reduced from a flat rate of 5.19% to a flat rate of 4.99%'; standard deductions '$30,000 for taxpayers filing Married Filing Jointly and $15,000 for Single, Head of Household, and Married Filing Separate'; dependent deduction raised from $4,000 to $5,000",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://dor.georgia.gov/taxes/important-tax-updates",
+          "publisher": "Georgia Department of Revenue",
+          "what": "'2026 Income Tax Changes: The Georgia income tax rate has been reduced to a flat rate of 4.99%' and the $15,000 / $30,000 standard deduction",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": "Resolved the pass-1 conflict: the 5.09% that a 2025 summary implied for 2026 under HB 111 was superseded by HB 463 (2026), which set 4.99% for 2026. Pass 1's 4.99% stands.",
+      "unmodeled": null,
+      "note": "Flat 4.99% for 2026; no further scheduled cut for 2027 was found in the sources read (any cut would need new legislation). Georgia starts from federal AGI and the guide notes no decoupling for HSA or Section 125, so they follow federal (derived; no explicit DOR sentence on HSA/125 was found). Dependent deduction $5,000 (not modeled)."
+    },
+    "HI": {
+      "name": "Hawaii",
+      "type": "graduated",
+      "year": 2027,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 14400,
+            "rate": 0.014
+          },
+          {
+            "upTo": 19200,
+            "rate": 0.025
+          },
+          {
+            "upTo": 24000,
+            "rate": 0.05
+          },
+          {
+            "upTo": 36000,
+            "rate": 0.064
+          },
+          {
+            "upTo": 48000,
+            "rate": 0.068
+          },
+          {
+            "upTo": 125000,
+            "rate": 0.072
+          },
+          {
+            "upTo": 175000,
+            "rate": 0.076
+          },
+          {
+            "upTo": 225000,
+            "rate": 0.0825
+          },
+          {
+            "upTo": 275000,
+            "rate": 0.09
+          },
+          {
+            "upTo": 325000,
+            "rate": 0.1
+          },
+          {
+            "upTo": 500000,
+            "rate": 0.11
+          },
+          {
+            "upTo": null,
+            "rate": 0.13
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 28800,
+            "rate": 0.014
+          },
+          {
+            "upTo": 38400,
+            "rate": 0.025
+          },
+          {
+            "upTo": 48000,
+            "rate": 0.05
+          },
+          {
+            "upTo": 72000,
+            "rate": 0.064
+          },
+          {
+            "upTo": 96000,
+            "rate": 0.068
+          },
+          {
+            "upTo": 250000,
+            "rate": 0.072
+          },
+          {
+            "upTo": 350000,
+            "rate": 0.076
+          },
+          {
+            "upTo": 450000,
+            "rate": 0.0825
+          },
+          {
+            "upTo": 550000,
+            "rate": 0.09
+          },
+          {
+            "upTo": 650000,
+            "rate": 0.1
+          },
+          {
+            "upTo": 1000000,
+            "rate": 0.11
+          },
+          {
+            "upTo": null,
+            "rate": 0.13
+          }
+        ]
+      },
+      "headOfHouseholdUses": "single",
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 8000,
+        "marriedJoint": 16000,
+        "headOfHousehold": 12000
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "Hawaii taxes wages at graduated rates from 1.4% to 13% (2027). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://tax.hawaii.gov/",
+      "authority": "Repository source https://files.hawaii.gov/tax/news/announce/ann26-06.pdf plus the sources listed",
+      "source": "https://files.hawaii.gov/tax/news/announce/ann26-06.pdf",
+      "sources": [
+        {
+          "url": "https://files.hawaii.gov/tax/news/announce/ann26-06.pdf",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        },
+        {
+          "url": "https://files.hawaii.gov/tax/news/announce/ann24-03.pdf",
+          "publisher": "Hawaii Department of Taxation",
+          "what": "Announcement 2024-03: tax year 2026 standard deduction includes \"Head of Household $12,000\"; \"For tax year 2027, the standard deductions amounts will be the same as in tax year 2026\"",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://files.hawaii.gov/tax/news/announce/ann26-06.pdf",
+          "publisher": "Hawaii Department of Taxation",
+          "what": "Announcement 2026-06: Act 24 new top bracket applies above $500,000 single, $750,000 head of household, $1 million joint; Act 35 conforms Hawaii to the IRC as amended as of December 31, 2025 (except sections listed in HRS 235-2.3(b))",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Head-of-household standard deduction added ($12,000 for 2027). Hawaii has a separate head-of-household bracket schedule (HRS 235-51); its 2027 thresholds under Act 24 were not extracted in this pass (only the $750,000 top-bracket start), so HoH falls back to the single schedule in the engine. HSA/125/FSA: Hawaii generally conforms to the IRC (Act 35) and IRC 223 and 125 are believed operative, but the HRS 235-2.3(b) non-operative list was not read, so these are unconfirmed. No head-of-household brackets bundled; head of household uses the single amounts. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "IA": {
+      "name": "Iowa",
+      "type": "flat",
+      "year": 2027,
+      "flatRate": 0.038,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "federal",
+      "standardDeduction": {
+        "single": 16600,
+        "marriedJoint": 33200,
+        "headOfHousehold": 24925
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "verified": true,
+      "userNote": "Iowa taxes wages at a flat 3.8% (2027).",
+      "localIncomeTax": true,
+      "localIncomeTaxNote": "Many Iowa school districts levy a school district income surtax (a percentage of state tax liability, not of wages) (general knowledge; not modeled).",
+      "agencyUrl": "https://revenue.iowa.gov/",
+      "authority": "Repository source https://revenue.iowa.gov/press-release/2025-10-21/idr-announces-2026-individual-income-tax-and-interest-rates plus the sources listed",
+      "source": "https://revenue.iowa.gov/press-release/2025-10-21/idr-announces-2026-individual-income-tax-and-interest-rates",
+      "sources": [
+        {
+          "url": "https://revenue.iowa.gov/press-release/2025-10-21/idr-announces-2026-individual-income-tax-and-interest-rates",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        },
+        {
+          "url": "https://revenue.iowa.gov/taxes/tax-guidance/withholding-tax/iowa-withholding-tax-information",
+          "publisher": "Iowa Department of Revenue",
+          "what": "Withholding information: Iowa withholds at 3.8% (the highest rate applicable to individuals); \"Our tax withholding tables have been designed to allow for a standard deduction for all taxpayers\"; employees not allowed the federal standard deduction (some nonresident aliens) need extra Iowa withholding, i.e. Iowa uses the federal standard deduction",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://revenue.iowa.gov/press-release/2026-11-17/idr-releases-2027-individual-income-tax-withholding-formulas-tables",
+          "publisher": "Iowa Department of Revenue",
+          "what": "2027 withholding formulas effective 2027-01-01 \"reflect inflation adjustments to the deduction amounts\"; no rate change announced",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Flat 3.8% applies for tax years 2025 and later under SF 2442 (2024); the repository year is moved from 2026 to 2027 because no change is scheduled. Since 2023 Iowa taxable income starts from federal taxable income, so the federal standard deduction applies (2027 federal amounts from the repository federal block) and HSA, Section 125 premiums and health FSAs follow federal treatment (state, derived from the federal starting point)."
+    },
+    "ID": {
+      "name": "Idaho",
+      "type": "graduated",
+      "year": 2025,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 4811,
+            "rate": 0.0
+          },
+          {
+            "upTo": null,
+            "rate": 0.053
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 9622,
+            "rate": 0.0
+          },
+          {
+            "upTo": null,
+            "rate": 0.053
+          }
+        ]
+      },
+      "headOfHouseholdUses": "single",
+      "deductionKind": "federal",
+      "standardDeduction": {
+        "single": 16600,
+        "marriedJoint": 33200,
+        "headOfHousehold": 24925
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "Idaho taxes wages at 5.3% above a tax-free first band (2025 thresholds). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://tax.idaho.gov/",
+      "authority": "Repository source https://tax.idaho.gov/taxes/income-tax/individual-income/individual-income-tax-rate-schedule/ plus the sources listed",
+      "source": "https://tax.idaho.gov/taxes/income-tax/individual-income/individual-income-tax-rate-schedule/",
+      "sources": [
+        {
+          "url": "https://tax.idaho.gov/taxes/income-tax/individual-income/individual-income-tax-rate-schedule/",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        },
+        {
+          "url": "https://tax.idaho.gov/wp-content/uploads/pubs/EPB00744/EPB00744_07-23-2026.pdf",
+          "publisher": "Idaho State Tax Commission",
+          "what": "2026 percentage withholding table (rev. 07-23-2026): single and head of household \"5.3% of the amount over $16,100\"; married \"5.3% of the amount over $32,200\" (the zero band equals the 2026 federal standard deduction)",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "The 5.3% rate is confirmed for 2026 (2026 withholding table); no 2027 change confirmed. The 0% band thresholds in the brackets are the repository 2025 figures ($4,811 / $9,622, indexed, so 2026/2027 will be slightly higher); head of household uses the single schedule in withholding but the return has its own HoH bracket (not added). Idaho uses the federal standard deduction (withholding zero band matches federal 2026 amounts); 2027 federal amounts shown. HSA/125/FSA: Idaho starts from federal AGI and is believed to conform, but no Idaho page addressing them was read: unconfirmed. No head-of-household brackets bundled; head of household uses the single amounts. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "IL": {
+      "name": "Illinois",
+      "type": "flat",
+      "year": 2026,
+      "flatRate": 0.0495,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "personalExemption",
+      "standardDeduction": null,
+      "personalExemption": {
+        "single": 2925,
+        "marriedJoint": 5850,
+        "headOfHousehold": 2925,
+        "perDependent": 2925,
+        "note": "$2,925 per person (2026), including dependents; not allowed above $250,000 AGI ($500,000 joint), which the estimate ignores."
+      },
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "Illinois taxes wages at a flat 4.95% (2026). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://tax.illinois.gov/",
+      "authority": "Repository source https://tax.illinois.gov/research/taxrates/income.html plus the sources listed",
+      "source": "https://tax.illinois.gov/research/taxrates/income.html",
+      "sources": [
+        {
+          "url": "https://tax.illinois.gov/research/taxrates/income.html",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        },
+        {
+          "url": "https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/withholding/documents/currentyear/il-700-t.pdf",
+          "publisher": "Illinois Department of Revenue",
+          "what": "2026 IL-700-T: \"The income tax rate is 4.95 percent and the exemption allowance is $2,925\"",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Illinois has no standard deduction; the $2,925 per-person exemption (2026, indexed) is recorded in standardDeduction as its equivalent (joint = two exemptions). Exemption disallowed when AGI exceeds $250,000 ($500,000 joint) per IDOR guidance (search snippet; not read). HSA/125/FSA: Illinois starts from federal AGI and is believed to follow federal treatment, but no IDOR page addressing them was read in this pass: unconfirmed. Phase-outs, surtaxes and recaptures recorded here are ignored by the estimate. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "IN": {
+      "name": "Indiana",
+      "type": "flat",
+      "year": 2027,
+      "flatRate": 0.029,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "none",
+      "standardDeduction": null,
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "n/a",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "Indiana taxes wages at a flat 2.9% (2027). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": true,
+      "localIncomeTaxNote": "Every Indiana county levies a county income tax on residents (roughly 0.5% to 3%), not included in flatRate (general knowledge; not modeled).",
+      "agencyUrl": "https://www.in.gov/dor/",
+      "authority": "Repository source https://www.in.gov/dor/resources/tax-rates-and-reports/rates-fees-and-penalties/",
+      "source": "https://www.in.gov/dor/resources/tax-rates-and-reports/rates-fees-and-penalties/",
+      "sources": [
+        {
+          "url": "https://www.in.gov/dor/resources/tax-rates-and-reports/rates-fees-and-penalties/",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Repository figures kept (2.90% for 2027). No standard deduction; $1,000 personal exemptions not modeled. HSA/125/FSA: this state starts from federal AGI (or federal wages) and is believed to follow federal treatment; no state page addressing them was read in this pass, so the flags are unconfirmed (assumed true). Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "KS": {
+      "name": "Kansas",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 23000,
+            "rate": 0.052
+          },
+          {
+            "upTo": null,
+            "rate": 0.0558
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 46000,
+            "rate": 0.052
+          },
+          {
+            "upTo": null,
+            "rate": 0.0558
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 23000,
+            "rate": 0.052
+          },
+          {
+            "upTo": null,
+            "rate": 0.0558
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 3605,
+        "marriedJoint": 8240,
+        "headOfHousehold": 6180
+      },
+      "personalExemption": {
+        "single": 9160,
+        "marriedJoint": 18320,
+        "headOfHousehold": 11480,
+        "perDependent": 2320,
+        "note": "exemption allowance $9,160 single/HoH/MFS, $18,320 joint, plus $2,320 extra for head of household and $2,320 per dependent; does not phase out; NOT included in standardDeduction"
+      },
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "verified": true,
+      "userNote": "Kansas taxes wages at 5.2% and 5.58% (no cut for 2026 or 2027); a personal exemption allowance applies in addition to the standard deduction.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://www.ksrevenue.gov/",
+      "authority": "K.S.A. 79-32,110 (rates), 79-32,119 (standard deduction), 79-32,121 (exemptions); K.S.A. 79-32,110c (contingent reductions).",
+      "source": "https://www.ksrevenue.gov/pdf/k-40es26.pdf",
+      "sources": [
+        {
+          "url": "https://www.ksrevenue.gov/pdf/k-40es26.pdf",
+          "publisher": "Kansas Department of Revenue",
+          "what": "2026 K-40ES: standard deduction Single $3,605 / Married Filing Joint $8,240 / Head of Household $6,180; Schedule I joint 5.2% to $46,000 then 5.58%; Schedule II single/HoH/MFS 5.2% to $23,000 then 5.58%",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://www.ksrevenue.gov/taxnotices/notice26-11.pdf",
+          "publisher": "Kansas Department of Revenue",
+          "what": "Notice 26-11 (2026-10-15): 'the Secretary of Revenue will not calculate and publish new income tax rates, and there will be no rate reduction for tax year 2027'",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://ksrevenue.gov/taxnotices/notice25-06.pdf",
+          "publisher": "Kansas Department of Revenue",
+          "what": "Notice 25-06: 'there will be no rate reduction for tax year 2026'",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://www.ksrevenue.gov/pdf/ip25.pdf",
+          "publisher": "Kansas Department of Revenue",
+          "what": "2025 booklet: exemption allowance $18,320 joint, $9,160 single/HoH/MFS; additional $2,320 for head of household and per dependent; Schedule S lists 'Health Savings Account Deduction' (return starts from federal AGI)",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": "Pass 1's Kansas conflict is resolved: Notice 26-11 confirms no reduction for 2027 and Notice 25-06 none for 2026, so the 2025 schedule (5.2% / 5.58%) applies to 2026 and 2027.",
+      "unmodeled": null,
+      "note": "Rates and bracket thresholds unchanged for 2027 (Notice 26-11). Whether the standard deduction is indexed for 2027 was not confirmed; the 2026 K-40ES shows the same amounts as 2025. Head of household uses the single schedule. HSA/125/FSA follow federal (return starts from federal AGI; HSA deduction is part of federal AGI)."
+    },
+    "KY": {
+      "name": "Kentucky",
+      "type": "flat",
+      "year": 2027,
+      "flatRate": 0.035,
+      "brackets": null,
+      "headOfHouseholdUses": "single",
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 3470,
+        "marriedJoint": 3470
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "Kentucky taxes wages at a flat 3.5% (2027). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": true,
+      "localIncomeTaxNote": "Many Kentucky cities and counties levy occupational license taxes on wages (for example Louisville Metro about 2.2%, Lexington 2.25%) (general knowledge; not modeled).",
+      "agencyUrl": "https://revenue.ky.gov/",
+      "authority": "Repository source https://revenue.ky.gov/News/Pages/Kentucky-DOR-Announces-2027-Standard-Deduction.aspx",
+      "source": "https://revenue.ky.gov/News/Pages/Kentucky-DOR-Announces-2027-Standard-Deduction.aspx",
+      "sources": [
+        {
+          "url": "https://revenue.ky.gov/News/Pages/Kentucky-DOR-Announces-2027-Standard-Deduction.aspx",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Repository figures kept (3.5%; 2027 standard deduction $3,470 per return). HSA/125/FSA: this state starts from federal AGI (or federal wages) and is believed to follow federal treatment; no state page addressing them was read in this pass, so the flags are unconfirmed (assumed true). No head-of-household standard deduction bundled; head of household uses the single amounts. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "LA": {
+      "name": "Louisiana",
+      "type": "flat",
+      "year": 2026,
+      "flatRate": 0.03,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 12875,
+        "marriedJoint": 25750,
+        "headOfHousehold": 25750
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "unconfirmed",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "confidenceDetail": {
+        "standardDeduction": "head-of-household standard deduction"
+      },
+      "verified": true,
+      "userNote": "Louisiana taxes wages at a flat 3% (2026). The head-of-household standard deduction is from general knowledge. HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://revenue.louisiana.gov/",
+      "authority": "Repository source https://revenue.louisiana.gov/tax-education-and-faqs/faqs/income-tax-reform/what-are-the-individual-income-tax-rates-and-brackets/",
+      "source": "https://revenue.louisiana.gov/tax-education-and-faqs/faqs/income-tax-reform/what-are-the-individual-income-tax-rates-and-brackets/",
+      "sources": [
+        {
+          "url": "https://revenue.louisiana.gov/tax-education-and-faqs/faqs/income-tax-reform/what-are-the-individual-income-tax-rates-and-brackets/",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Repository 2026 figures kept. Head of household added at the joint amount ($25,750): Louisiana's combined standard deduction gives heads of household the same amount as joint filers (general knowledge; the DOR FAQ page fetched in this pass loads its answers dynamically and the text was not readable). HSA/125/FSA: this state starts from federal AGI (or federal wages) and is believed to follow federal treatment; no state page addressing them was read in this pass, so the flags are unconfirmed (assumed true). Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "MA": {
+      "name": "Massachusetts",
+      "type": "flat",
+      "year": 2027,
+      "flatRate": 0.05,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "personalExemption",
+      "standardDeduction": null,
+      "personalExemption": {
+        "single": 4400,
+        "marriedJoint": 8800,
+        "headOfHousehold": 6800,
+        "perDependent": null,
+        "note": "Personal exemption by filing status (no standard deduction); does not phase out; dependent exemptions not included."
+      },
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "verified": true,
+      "userNote": "Massachusetts taxes wages at a flat 5% (plus 4% on income over about $1.1 million) after a personal exemption.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://www.mass.gov/orgs/massachusetts-department-of-revenue",
+      "authority": "M.G.L. c.62 s.4(b) (Part B rate 'not less than 5 per cent', reached in 2020) and s.4(d) (4% surtax over $1,000,000, indexed); c.62 s.3(B)(b) (personal exemptions); c.62 s.2(a) and (d)(1) (federal gross income; deductions allowable under section 62 of the Code).",
+      "source": "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleIX/Chapter62/Section4",
+      "sources": [
+        {
+          "url": "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleIX/Chapter62/Section4",
+          "publisher": "Massachusetts General Court",
+          "what": "s.4(b): 'Part B taxable income shall be taxed at a rate of not less than 5 per cent'; s.4(d): taxable income 'exceeding $1,000,000 ... shall be taxed at the rates specified ... plus an additional 4 per cent'",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleIX/Chapter62/Section3",
+          "publisher": "Massachusetts General Court",
+          "what": "s.3(B)(b): 'The personal exemption shall not exceed $4,400' (single), '$6,800' (head of household), '$8,800' (joint)",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleIX/Chapter62/Section2",
+          "publisher": "Massachusetts General Court",
+          "what": "s.2(a): 'Massachusetts gross income shall mean the federal gross income' (so federal wage exclusions such as Section 125 and employer/cafeteria HSA contributions carry over); s.2(d)(1): 'The deductions allowable under section sixty-two ... of the Code' with listed exceptions that do not include the HSA deduction",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": {
+        "surtax": {
+          "rate": 0.04,
+          "threshold": "$1,000,000 in the statute, indexed annually since 2023 (2026 and 2027 indexed amounts not read in this pass)",
+          "appliesTo": "total taxable income above the threshold; same threshold for every filing status"
+        }
+      },
+      "note": "Wages (Part B) are taxed at 5%, the statutory floor. A citizen petition to cut the rate to 4.67% for 2027 was reported (news reports, June 2026) to have been removed from the November 2026 ballot by the Supreme Judicial Court; this was not confirmed from a state source, but no statute change is in force, so 5% is recorded for 2027. mass.gov returned 403 in earlier passes and was not requested in this pass; the indexed surtax threshold (about $1.1 million) therefore was not read and is not given as a figure. Exemptions are not a standard deduction; dependents add $1,000 each. HSA: the statute allows the federal section 62 deductions (HSA is not among the disallowed ones), but whether the DOR adds anything back was not read on mass.gov. Phase-outs, surtaxes and recaptures recorded here are ignored by the estimate."
+    },
+    "MD": {
+      "name": "Maryland",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 1000,
+            "rate": 0.02
+          },
+          {
+            "upTo": 2000,
+            "rate": 0.03
+          },
+          {
+            "upTo": 3000,
+            "rate": 0.04
+          },
+          {
+            "upTo": 100000,
+            "rate": 0.0475
+          },
+          {
+            "upTo": 125000,
+            "rate": 0.05
+          },
+          {
+            "upTo": 150000,
+            "rate": 0.0525
+          },
+          {
+            "upTo": 250000,
+            "rate": 0.055
+          },
+          {
+            "upTo": 500000,
+            "rate": 0.0575
+          },
+          {
+            "upTo": 1000000,
+            "rate": 0.0625
+          },
+          {
+            "upTo": null,
+            "rate": 0.065
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 1000,
+            "rate": 0.02
+          },
+          {
+            "upTo": 2000,
+            "rate": 0.03
+          },
+          {
+            "upTo": 3000,
+            "rate": 0.04
+          },
+          {
+            "upTo": 150000,
+            "rate": 0.0475
+          },
+          {
+            "upTo": 175000,
+            "rate": 0.05
+          },
+          {
+            "upTo": 225000,
+            "rate": 0.0525
+          },
+          {
+            "upTo": 300000,
+            "rate": 0.055
+          },
+          {
+            "upTo": 600000,
+            "rate": 0.0575
+          },
+          {
+            "upTo": 1200000,
+            "rate": 0.0625
+          },
+          {
+            "upTo": null,
+            "rate": 0.065
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 1000,
+            "rate": 0.02
+          },
+          {
+            "upTo": 2000,
+            "rate": 0.03
+          },
+          {
+            "upTo": 3000,
+            "rate": 0.04
+          },
+          {
+            "upTo": 150000,
+            "rate": 0.0475
+          },
+          {
+            "upTo": 175000,
+            "rate": 0.05
+          },
+          {
+            "upTo": 225000,
+            "rate": 0.0525
+          },
+          {
+            "upTo": 300000,
+            "rate": 0.055
+          },
+          {
+            "upTo": 600000,
+            "rate": 0.0575
+          },
+          {
+            "upTo": 1200000,
+            "rate": 0.0625
+          },
+          {
+            "upTo": null,
+            "rate": 0.065
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 3350,
+        "marriedJoint": 6700,
+        "headOfHousehold": 6700
+      },
+      "personalExemption": {
+        "single": 3200,
+        "marriedJoint": 6400,
+        "headOfHousehold": 3200,
+        "perDependent": 3200,
+        "note": "$3,200 per taxpayer, spouse and dependent; single filers: full to $100,000 FAGI, $1,600 to $125,000, $800 to $150,000, $0 above; joint/HoH: full to $150,000, $1,600 to $175,000, $800 to $200,000, $0 above. NOT included in standardDeduction The estimate ignores the phase-out."
+      },
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "verified": true,
+      "userNote": "Maryland state rates 2% to 6.5% (most wages taxed at 4.75%) plus a county income tax of about 2.25% to 3.3%.",
+      "localIncomeTax": true,
+      "localIncomeTaxNote": "Every Maryland county and Baltimore City levies a local income tax on residents (2026 rates 2.25% to 3.30%; Anne Arundel and Frederick use graduated local rates). This is often larger than the state's marginal rate difference between plans and is not in the state brackets. Nonresidents working in Maryland pay a special 2.25% nonresident tax instead.",
+      "agencyUrl": "https://www.marylandcomptroller.gov/",
+      "authority": "Md. Code, Tax-General 10-105 (rates, including the 6.25% and 6.5% brackets added in 2025), 10-217 (standard deduction), 10-211 (exemptions); Comptroller of Maryland 2026 publications.",
+      "source": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/forms/worksheets/2026-pv-worksheet.pdf",
+      "sources": [
+        {
+          "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/tax/forms/worksheets/2026-pv-worksheet.pdf",
+          "publisher": "Comptroller of Maryland",
+          "what": "2026 estimated tax worksheet: Tax Rate Schedule I (single/MFS) and II (joint, head of household, surviving spouse), 2% to 6.50%; standard deduction '$3,350' (single, dependent, MFS) and '$6,700' (joint, head of household, surviving spouse); exemption $3,200 with phase-down table; 2% additional tax on net capital gain when FAGI > $350,000; county local rate notes",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://www.marylandcomptroller.gov/content/dam/mdcomp/md/state-payroll/memos/2026/2026-maryland-state-and-local-withholding-information.pdf",
+          "publisher": "Comptroller of Maryland, Central Payroll Bureau",
+          "what": "2026 rate chart for both schedules (matches the worksheet; 6.25% and 6.5% marked 'new'); default local rate for 2026 'will be 3.30%'; nonresident rate 7.0% including the special 2.25% nonresident rate",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": "A search-result snippet of the Comptroller's 2026 Employer Withholding Guide reads 'The standard Deduction is $3,400' (withholding formula). That document was not read in this pass, so the figure is not used; the 2026 estimated-tax worksheet (read) gives $3,350 / $6,700. If the guide does say $3,400 it may reflect withholding rounding or indexing; a person should check.",
+      "unmodeled": null,
+      "note": "Head of household uses the joint schedule and joint standard deduction. HSA, Section 125 premiums and health FSA follow federal (Maryland AGI starts from federal AGI; no addition for them was seen). The county tax is a separate add-on not modeled by the state brackets."
+    },
+    "ME": {
+      "name": "Maine",
+      "type": "graduated",
+      "year": 2027,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 26800,
+            "rate": 0.058
+          },
+          {
+            "upTo": 63450,
+            "rate": 0.0675
+          },
+          {
+            "upTo": null,
+            "rate": 0.0715
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 53600,
+            "rate": 0.058
+          },
+          {
+            "upTo": 126900,
+            "rate": 0.0675
+          },
+          {
+            "upTo": null,
+            "rate": 0.0715
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 40200,
+            "rate": 0.058
+          },
+          {
+            "upTo": 95150,
+            "rate": 0.0675
+          },
+          {
+            "upTo": null,
+            "rate": 0.0715
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "federal",
+      "standardDeduction": {
+        "single": 16600,
+        "marriedJoint": 33200,
+        "headOfHousehold": 24925
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "unconfirmed",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "confidenceDetail": {
+        "rates": "bracket thresholds"
+      },
+      "verified": false,
+      "userNote": "Maine rates 5.8% / 6.75% / 7.15%; from 2027 the standard deduction equals the federal one. Bracket thresholds shown are 2025 figures and need checking.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://www.maine.gov/revenue/",
+      "authority": "36 M.R.S. 5111 (rates; subsections 1-F, 2-F, 3-F base brackets, indexed under 5403; subsection 7 surcharge), 5124-C (standard deduction), 5122 (modifications).",
+      "source": "https://legislature.maine.gov/statutes/36/title36sec5124-C.html",
+      "sources": [
+        {
+          "url": "https://legislature.maine.gov/statutes/36/title36sec5124-C.html",
+          "publisher": "Maine Legislature, Office of the Revisor of Statutes",
+          "what": "5124-C(1-D): 'For tax years beginning on or after January 1, 2027, the standard deduction of a resident individual is equal to the federal standard deduction, subject to the phase-out under subsection 2'; phase-out from $80,000 (single), $120,000 (HoH), $160,000 (joint) over $75,000 / $112,500 / $150,000 (indexed)",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://legislature.maine.gov/statutes/36/title36sec5111.html",
+          "publisher": "Maine Legislature, Office of the Revisor of Statutes",
+          "what": "Rates 5.8% / 6.75% / 7.15% on statutory 2017 base brackets (joint: less than $42,100; $42,100-$100,000; $100,000+) indexed annually; 5111(7): 2% surcharge from 2026 on Maine taxable income over $1,000,000 single, $1,500,000 HoH and joint",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://legislature.maine.gov/statutes/36/title36sec5122.html",
+          "publisher": "Maine Legislature, Office of the Revisor of Statutes",
+          "what": "Modifications to federal AGI: no addition for HSA contributions, cafeteria plans or FSAs",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": {
+        "standardDeductionPhaseOut": {
+          "single": [
+            80000,
+            155000
+          ],
+          "marriedJoint": [
+            160000,
+            310000
+          ],
+          "headOfHousehold": [
+            120000,
+            232500
+          ],
+          "note": "statutory base amounts; indexed under 36 MRSA 5403, so 2027 thresholds are higher"
+        },
+        "surtax": {
+          "rate": 0.02,
+          "thresholds": {
+            "single": 1000000,
+            "marriedJoint": 1500000,
+            "headOfHousehold": 1500000
+          },
+          "from": "tax years beginning on or after 2026-01-01"
+        }
+      },
+      "note": "Bracket THRESHOLDS are unconfirmed: maine.gov returned 403 to one request for the 2026 rate schedule (not retried) and the Tax Policy Center returned 403, so the 2025 indexed thresholds shown are from general knowledge (single $26,800 / $63,450; joint $53,600 / $126,900; HoH $40,200 / $95,150); the 2026 and 2027 thresholds are indexed upward (likely a few percent higher). The rates themselves are statutory (state). The 2027 standard deduction equals the federal amount (Rev. Proc. 2026-35 figures from the repository's federal block) and phases out at higher incomes (not modeled). Personal exemption (about $5,000+, indexed, phased out at high incomes) not recorded: not read. Phase-outs, surtaxes and recaptures recorded here are ignored by the estimate. Bracket thresholds are 2025 figures."
+    },
+    "MI": {
+      "name": "Michigan",
+      "type": "flat",
+      "year": 2026,
+      "flatRate": 0.0425,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "personalExemption",
+      "standardDeduction": null,
+      "personalExemption": {
+        "single": 5800,
+        "marriedJoint": 11600,
+        "headOfHousehold": 5800,
+        "perDependent": 5800,
+        "note": "$5,800 per person (2025 amount), including dependents; indexed."
+      },
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "unconfirmed",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "confidenceDetail": {
+        "standardDeduction": "personal exemption amount"
+      },
+      "verified": true,
+      "userNote": "Michigan taxes wages at a flat 4.25% after a per-person exemption; many cities (such as Detroit) add a city income tax. The $5,800 per-person exemption is the 2025 amount.",
+      "localIncomeTax": true,
+      "localIncomeTaxNote": "About two dozen Michigan cities levy a city income tax on residents and on non-residents working there (Detroit 2.4% resident / 1.2% non-resident; most others 1% / 0.5%) (general knowledge; not read from a city source; not modeled).",
+      "agencyUrl": "https://www.michigan.gov/treasury",
+      "authority": "MCL 206.51(1)(b)-(c) (4.25% with a revenue-triggered temporary reduction); MCL 206.30(2),(7) (personal exemption, indexed, plus $600 from 2022).",
+      "source": "https://legislature.mi.gov/Laws/MCL?objectName=mcl-206-51",
+      "sources": [
+        {
+          "url": "https://legislature.mi.gov/Laws/MCL?objectName=mcl-206-51",
+          "publisher": "Michigan Legislature",
+          "what": "206.51(1)(b): 'on and after October 1, 2012, 4.25%', subject to (c): for each tax year from 2023 a reduction when general fund revenue growth exceeds inflation (determined by the treasurer and the fiscal agencies)",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://legislature.mi.gov/Laws/MCL?objectName=mcl-206-30",
+          "publisher": "Michigan Legislature",
+          "what": "206.30(2): personal exemption of $3,700 per personal and dependency exemption, adjusted under (7) by CPI since 2012 'increased by an additional $600.00' from 2022, rounded to $100; taxable income starts from federal AGI",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "michigan.gov's terms prohibit automated access, so Treasury's determination of whether the 206.51(1)(c) trigger reduces the rate for 2026 or 2027 could not be read; the trigger cut the rate to 4.05% for 2023 only, and 4.25% is recorded as the statutory rate. The exemption amount for 2026/2027 is indexed and was not published in the statute; $5,800 per person (the 2025 amount, general knowledge) is shown and the 2026/2027 amount is likely $100-$300 higher. The Michigan Legislature's automated data collection policy permits automated requests at no more than 1 per second (read 2026-12-02). HSA/125/FSA follow federal (Michigan taxable income starts from federal AGI; no addition for them in 206.30)."
+    },
+    "MN": {
+      "name": "Minnesota",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 33310,
+            "rate": 0.0535
+          },
+          {
+            "upTo": 109430,
+            "rate": 0.068
+          },
+          {
+            "upTo": 203150,
+            "rate": 0.0785
+          },
+          {
+            "upTo": null,
+            "rate": 0.0985
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 48700,
+            "rate": 0.0535
+          },
+          {
+            "upTo": 193480,
+            "rate": 0.068
+          },
+          {
+            "upTo": 337930,
+            "rate": 0.0785
+          },
+          {
+            "upTo": null,
+            "rate": 0.0985
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 41010,
+            "rate": 0.0535
+          },
+          {
+            "upTo": 164800,
+            "rate": 0.068
+          },
+          {
+            "upTo": 270060,
+            "rate": 0.0785
+          },
+          {
+            "upTo": null,
+            "rate": 0.0985
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 15300,
+        "marriedJoint": 30600,
+        "headOfHousehold": 23000
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "Minnesota taxes wages at graduated rates from 5.35% to 9.85% (2026). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://www.revenue.state.mn.us/",
+      "authority": "Repository source https://www.revenue.state.mn.us/minnesota-income-tax-rates-and-brackets plus the sources listed",
+      "source": "https://www.revenue.state.mn.us/minnesota-income-tax-rates-and-brackets",
+      "sources": [
+        {
+          "url": "https://www.revenue.state.mn.us/minnesota-income-tax-rates-and-brackets",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        },
+        {
+          "url": "https://www.revenue.state.mn.us/minnesota-income-tax-rates-and-brackets",
+          "publisher": "Minnesota Department of Revenue",
+          "what": "Income Tax Rates for 2026 (re-read; single first bracket to $33,310, joint to $48,700, HoH to $41,010 as in the repository)",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://www.revenue.state.mn.us/sites/default/files/2025-12/inflation-adjusted-amounts-2026.pdf",
+          "publisher": "Minnesota Department of Revenue",
+          "what": "Tax Year 2026 inflation-adjusted amounts, M.S. 290.0123 subd. 1 standard deduction: Married Joint $30,600; Head of Household $23,000; Single/Married Separate $15,300; limitation thresholds $244,400 / $337,800",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": {
+        "standardDeductionPhaseOut": {
+          "note": "reduced above $244,400 (2026) federal AGI; 80% limitation; not modeled"
+        }
+      },
+      "note": "2026 standard deduction added (2027 indexed, not yet published). HSA/125/FSA: Minnesota starts from federal AGI and is believed to follow federal treatment; no MDOR page addressing them was read: unconfirmed. Phase-outs, surtaxes and recaptures recorded here are ignored by the estimate. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "MO": {
+      "name": "Missouri",
+      "type": "graduated",
+      "year": 2025,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 1313,
+            "rate": 0.0
+          },
+          {
+            "upTo": 2626,
+            "rate": 0.02
+          },
+          {
+            "upTo": 3939,
+            "rate": 0.025
+          },
+          {
+            "upTo": 5252,
+            "rate": 0.03
+          },
+          {
+            "upTo": 6565,
+            "rate": 0.035
+          },
+          {
+            "upTo": 7878,
+            "rate": 0.04
+          },
+          {
+            "upTo": 9191,
+            "rate": 0.045
+          },
+          {
+            "upTo": null,
+            "rate": 0.047
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 1313,
+            "rate": 0.0
+          },
+          {
+            "upTo": 2626,
+            "rate": 0.02
+          },
+          {
+            "upTo": 3939,
+            "rate": 0.025
+          },
+          {
+            "upTo": 5252,
+            "rate": 0.03
+          },
+          {
+            "upTo": 6565,
+            "rate": 0.035
+          },
+          {
+            "upTo": 7878,
+            "rate": 0.04
+          },
+          {
+            "upTo": 9191,
+            "rate": 0.045
+          },
+          {
+            "upTo": null,
+            "rate": 0.047
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 1313,
+            "rate": 0.0
+          },
+          {
+            "upTo": 2626,
+            "rate": 0.02
+          },
+          {
+            "upTo": 3939,
+            "rate": 0.025
+          },
+          {
+            "upTo": 5252,
+            "rate": 0.03
+          },
+          {
+            "upTo": 6565,
+            "rate": 0.035
+          },
+          {
+            "upTo": 7878,
+            "rate": 0.04
+          },
+          {
+            "upTo": 9191,
+            "rate": 0.045
+          },
+          {
+            "upTo": null,
+            "rate": 0.047
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 15750,
+        "marriedJoint": 31500,
+        "headOfHousehold": 23625
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "Missouri taxes wages at graduated rates from 2% to 4.7% (2025). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": true,
+      "localIncomeTaxNote": "Kansas City and St. Louis levy a 1% earnings tax on residents and on non-residents working in the city (general knowledge; not modeled).",
+      "agencyUrl": "https://dor.mo.gov/",
+      "authority": "Repository source https://dor.mo.gov/taxation/individual/tax-types/income/year-changes/",
+      "source": "https://dor.mo.gov/taxation/individual/tax-types/income/year-changes/",
+      "sources": [
+        {
+          "url": "https://dor.mo.gov/taxation/individual/tax-types/income/year-changes/",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Repository 2025 tables kept (one table for all filing statuses; standard deduction follows the federal amounts). HSA/125/FSA: this state starts from federal AGI (or federal wages) and is believed to follow federal treatment; no state page addressing them was read in this pass, so the flags are unconfirmed (assumed true). Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "MS": {
+      "name": "Mississippi",
+      "type": "graduated",
+      "year": 2027,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 10000,
+            "rate": 0.0
+          },
+          {
+            "upTo": null,
+            "rate": 0.0375
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 20000,
+            "rate": 0.0
+          },
+          {
+            "upTo": null,
+            "rate": 0.0375
+          }
+        ]
+      },
+      "headOfHouseholdUses": "single",
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 2300,
+        "marriedJoint": 4600,
+        "headOfHousehold": 3400
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "unconfirmed",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "confidenceDetail": {
+        "standardDeduction": "head-of-household standard deduction"
+      },
+      "verified": true,
+      "userNote": "Mississippi taxes wages at 3.75% above a tax-free first $10,000 ($20,000 joint) (2027). The head-of-household standard deduction is from general knowledge. HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://www.dor.ms.gov/",
+      "authority": "Repository source https://www.dor.ms.gov/general-information",
+      "source": "https://www.dor.ms.gov/general-information",
+      "sources": [
+        {
+          "url": "https://www.dor.ms.gov/general-information",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Repository figures kept (2027: 3.75% above $10,000). Head-of-household standard deduction $3,400 added from general knowledge (statutory, not indexed; not read in this pass). HSA/125/FSA: this state starts from federal AGI (or federal wages) and is believed to follow federal treatment; no state page addressing them was read in this pass, so the flags are unconfirmed (assumed true). No head-of-household brackets bundled; head of household uses the single amounts. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "MT": {
+      "name": "Montana",
+      "type": "graduated",
+      "year": 2027,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 65000,
+            "rate": 0.047
+          },
+          {
+            "upTo": null,
+            "rate": 0.054
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 130000,
+            "rate": 0.047
+          },
+          {
+            "upTo": null,
+            "rate": 0.054
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 97500,
+            "rate": 0.047
+          },
+          {
+            "upTo": null,
+            "rate": 0.054
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "federal",
+      "standardDeduction": {
+        "single": 16600,
+        "marriedJoint": 33200,
+        "headOfHousehold": 24925
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "unconfirmed",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "Montana taxes wages at graduated rates from 4.7% to 5.4% (2027). The deduction is assumed to equal the federal standard deduction. HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://revenue.mt.gov/",
+      "authority": "Repository source https://revenue.mt.gov/news/recent-news/HB-337 plus the sources listed",
+      "source": "https://revenue.mt.gov/news/recent-news/HB-337",
+      "sources": [
+        {
+          "url": "https://revenue.mt.gov/news/recent-news/HB-337",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        },
+        {
+          "url": "https://revenue.mt.gov/news/recent-news/HB-337",
+          "publisher": "Montana Department of Revenue",
+          "what": "HB337 tax year 2027 brackets: lower rate on $0 to $130,000 (joint), $0 to $97,500 (head of household), $0 to $65,000 (single); upper rate above (2026: $95,000 / $71,250 / $47,500); \"4.7% on taxable income\" and \"5.4% on taxable income\"",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Head-of-household 2027 bracket added ($97,500). Rates 4.7% / 5.4% confirmed on the same page (\"4.7% on taxable income\" / \"5.4% on taxable income\"). Montana taxable income starts from federal taxable income since 2024, so the federal standard deduction applies (general knowledge; not read on a Montana page in this pass: unconfirmed); 2027 federal amounts shown. HSA/125/FSA follow federal on the same basis (unconfirmed). Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "NC": {
+      "name": "North Carolina",
+      "type": "flat",
+      "year": 2026,
+      "flatRate": 0.0399,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 12750,
+        "marriedJoint": 25500,
+        "headOfHousehold": 19125
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "North Carolina taxes wages at a flat 3.99% (2026). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://www.ncdor.gov/",
+      "authority": "Repository source https://www.ncdor.gov/taxes-forms/individual-income-tax/tax-rate-schedules plus the sources listed",
+      "source": "https://www.ncdor.gov/taxes-forms/individual-income-tax/tax-rate-schedules",
+      "sources": [
+        {
+          "url": "https://www.ncdor.gov/taxes-forms/individual-income-tax/tax-rate-schedules",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        },
+        {
+          "url": "https://www.ncdor.gov/taxes-forms/individual-income-tax/filing-topics/north-carolina-standard-deduction-or-north-carolina-itemized-deductions",
+          "publisher": "North Carolina Department of Revenue",
+          "what": "Standard deduction: Single $12,750; Married Filing Jointly/Qualifying Widow(er)/Surviving Spouse $25,500; Head of Household $19,125",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "HoH standard deduction added. Rate 3.99% for 2026 per the repository (NCDOR rate page); a 2027 cut depends on statutory revenue triggers (not confirmed). HSA/125/FSA: North Carolina starts from federal AGI and is believed to follow federal treatment; not read in this pass: unconfirmed. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "ND": {
+      "name": "North Dakota",
+      "type": "graduated",
+      "year": 2025,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 48475,
+            "rate": 0.0
+          },
+          {
+            "upTo": 244825,
+            "rate": 0.0195
+          },
+          {
+            "upTo": null,
+            "rate": 0.025
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 80975,
+            "rate": 0.0
+          },
+          {
+            "upTo": 298075,
+            "rate": 0.0195
+          },
+          {
+            "upTo": null,
+            "rate": 0.025
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 64950,
+            "rate": 0.0
+          },
+          {
+            "upTo": 271450,
+            "rate": 0.0195
+          },
+          {
+            "upTo": null,
+            "rate": 0.025
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "federal",
+      "standardDeduction": {
+        "single": 16600,
+        "marriedJoint": 33200,
+        "headOfHousehold": 24925
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "unconfirmed",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "North Dakota taxes wages at graduated rates from 1.95% to 2.5% (2025). The deduction is assumed to equal the federal standard deduction. HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://www.tax.nd.gov/",
+      "authority": "Repository source https://www.tax.nd.gov/individual-income-tax plus the sources listed",
+      "source": "https://www.tax.nd.gov/individual-income-tax",
+      "sources": [
+        {
+          "url": "https://www.tax.nd.gov/individual-income-tax",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        },
+        {
+          "url": "https://www.tax.nd.gov/individual-income-tax",
+          "publisher": "North Dakota Office of State Tax Commissioner",
+          "what": "Re-read 2026-12-02: still shows only \"the tax rates applicable to each filing status for the 2025 tax year\" (single 0% to $48,475, 1.95%, 2.5%), matching the repository",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Brackets are the 2025 indexed figures (2026/2027 not published on the page). North Dakota taxable income starts from federal taxable income, so the federal standard deduction applies and HSA/125/FSA follow federal (general knowledge; not read in this pass: unconfirmed); 2027 federal amounts shown. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "NE": {
+      "name": "Nebraska",
+      "type": "graduated",
+      "year": 2027,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 4270,
+            "rate": 0.0246
+          },
+          {
+            "upTo": 25570,
+            "rate": 0.0351
+          },
+          {
+            "upTo": null,
+            "rate": 0.0399
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 8520,
+            "rate": 0.0246
+          },
+          {
+            "upTo": 51150,
+            "rate": 0.0351
+          },
+          {
+            "upTo": null,
+            "rate": 0.0399
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 7960,
+            "rate": 0.0246
+          },
+          {
+            "upTo": 40910,
+            "rate": 0.0351
+          },
+          {
+            "upTo": null,
+            "rate": 0.0399
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 9100,
+        "marriedJoint": 18200,
+        "headOfHousehold": 13400
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "verified": true,
+      "userNote": "Nebraska 2027 rates 2.46% / 3.51% / 3.99% (from a draft state form) with a $9,100 / $18,200 standard deduction.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://revenue.nebraska.gov/",
+      "authority": "Neb. Rev. Stat. 77-2715.03 (rates; (2)(c)(v) sets the 2027 third and fourth bracket rates at 3.99%; brackets indexed); 77-2716.01 (standard deduction, indexed).",
+      "source": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/drafts/f_1040n-es.pdf",
+      "sources": [
+        {
+          "url": "https://revenue.nebraska.gov/sites/default/files/doc/tax-forms/drafts/f_1040n-es.pdf",
+          "publisher": "Nebraska Department of Revenue",
+          "what": "2027 Form 1040N-ES, marked 'DRAFT AS OF 9/25/2026 - DO NOT FILE': standard deduction Single $9,100 / Married Filing Jointly $18,200 / Head of Household $13,400; 2027 estimated rate schedule (single 2.46% to $4,270, 3.51% to $25,570, 3.99% above; HoH $7,960 / $40,910; joint $8,520 / $51,150); 'The tax year 2027 individual income tax rates for the third and fourth brackets are at the same rate of 3.99% per Neb. Rev. Stat. 77-2715.03(2)(c)(v)'; personal exemption credit $181",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Figures come from a DRAFT 2027 estimated-tax booklet (dated 9/25/2026); final 2027 forms may differ slightly. The 2027 schedule has four brackets but the top two are both 3.99%, so three are shown. Personal exemption credit $181 per exemption (a credit, not modeled). Nebraska taxable income starts from federal AGI, so HSA/125/FSA follow federal (no addition found; derived). revenue.nebraska.gov robots.txt allows these paths; no terms page is linked from the site (the repository's policy table treats that as 'not read')."
+    },
+    "NH": {
+      "name": "New Hampshire",
+      "type": "none",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "none",
+      "standardDeduction": null,
+      "personalExemption": null,
+      "hsaContributionsDeductible": null,
+      "payrollDeductionsPreTax": null,
+      "fsaPreTax": null,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "n/a",
+        "hsa": "n/a",
+        "premiums": "n/a",
+        "fsa": "n/a"
+      },
+      "verified": true,
+      "userNote": "New Hampshire does not tax wages.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://www.revenue.nh.gov/",
+      "authority": "Repository source https://gc.nh.gov/lba/Revenues/FY 26-27/HWM Agency Presentations/2025 Overview of NH DRA Taxes_1.21.2025.pdf",
+      "source": "https://gc.nh.gov/lba/Revenues/FY%2026-27/HWM%20Agency%20Presentations/2025%20Overview%20of%20NH%20DRA%20Taxes_1.21.2025.pdf",
+      "sources": [
+        {
+          "url": "https://gc.nh.gov/lba/Revenues/FY%2026-27/HWM%20Agency%20Presentations/2025%20Overview%20of%20NH%20DRA%20Taxes_1.21.2025.pdf",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "No state tax on wages; repository entry kept (read 2026-11-22, not re-read in this pass). HSA/125/FSA flags do not apply."
+    },
+    "NJ": {
+      "name": "New Jersey",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 20000,
+            "rate": 0.014
+          },
+          {
+            "upTo": 35000,
+            "rate": 0.0175
+          },
+          {
+            "upTo": 40000,
+            "rate": 0.035
+          },
+          {
+            "upTo": 75000,
+            "rate": 0.05525
+          },
+          {
+            "upTo": 500000,
+            "rate": 0.0637
+          },
+          {
+            "upTo": 1000000,
+            "rate": 0.0897
+          },
+          {
+            "upTo": null,
+            "rate": 0.1075
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 20000,
+            "rate": 0.014
+          },
+          {
+            "upTo": 50000,
+            "rate": 0.0175
+          },
+          {
+            "upTo": 70000,
+            "rate": 0.0245
+          },
+          {
+            "upTo": 80000,
+            "rate": 0.035
+          },
+          {
+            "upTo": 150000,
+            "rate": 0.05525
+          },
+          {
+            "upTo": 500000,
+            "rate": 0.0637
+          },
+          {
+            "upTo": 1000000,
+            "rate": 0.0897
+          },
+          {
+            "upTo": null,
+            "rate": 0.1075
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 20000,
+            "rate": 0.014
+          },
+          {
+            "upTo": 50000,
+            "rate": 0.0175
+          },
+          {
+            "upTo": 70000,
+            "rate": 0.0245
+          },
+          {
+            "upTo": 80000,
+            "rate": 0.035
+          },
+          {
+            "upTo": 150000,
+            "rate": 0.05525
+          },
+          {
+            "upTo": 500000,
+            "rate": 0.0637
+          },
+          {
+            "upTo": 1000000,
+            "rate": 0.0897
+          },
+          {
+            "upTo": null,
+            "rate": 0.1075
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "personalExemption",
+      "standardDeduction": null,
+      "personalExemption": {
+        "single": 1000,
+        "marriedJoint": 2000,
+        "headOfHousehold": 1000,
+        "perDependent": null,
+        "note": "$1,000 per taxpayer and spouse (2025 NJ-1040 instructions); dependent exemptions not included."
+      },
+      "hsaContributionsDeductible": false,
+      "payrollDeductionsPreTax": false,
+      "fsaPreTax": false,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "verified": true,
+      "userNote": "New Jersey taxes wages at graduated rates from 1.4% to 10.75% (2026).",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": "No local tax on employees' wages (Newark's payroll tax is paid by employers).",
+      "agencyUrl": "https://www.nj.gov/treasury/taxation/",
+      "authority": "Repository source https://www.nj.gov/treasury/taxation/pdf/current/njtaxratesch.pdf plus the sources listed",
+      "source": "https://www.nj.gov/treasury/taxation/pdf/current/njtaxratesch.pdf",
+      "sources": [
+        {
+          "url": "https://www.nj.gov/treasury/taxation/pdf/current/njtaxratesch.pdf",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        },
+        {
+          "url": "https://www.nj.gov/treasury/taxation/pdf/current/1040i.pdf",
+          "publisher": "New Jersey Division of Taxation",
+          "what": "2025 NJ-1040 instructions: income not taxed in NJ includes 'Some benefits received from certain employer-provided cafeteria plans (but not salary reduction or premium conversion plans). See Technical Bulletin TB-39' and 'Contributions to and distributions from Archer MSAs if they are excluded for federal income tax purposes' (no HSA exclusion); Line 15: 'if you had a Section 125 cafeteria plan that is taxable for New Jersey purposes but is not included in box 16 of your W-2, you must add that amount back into your State wages'",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://www.nj.gov/treasury/taxation/njit13.shtml",
+          "publisher": "New Jersey Division of Taxation",
+          "what": "Deductions page: 'New Jersey follows the federal rules for deducting qualified Archer MSA contributions'; no HSA deduction listed",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Section 125 salary reductions (premium conversion and health FSAs) are taxable for New Jersey (state). HSA: New Jersey's law excludes Archer MSA contributions only; the instructions list no HSA exclusion or deduction, so HSA payroll contributions are added to NJ wages (state, by the instructions' omission; bills to conform have been introduced repeatedly but none was found enacted). Repository brackets kept (statutory since 2020)."
+    },
+    "NM": {
+      "name": "New Mexico",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 5500,
+            "rate": 0.015
+          },
+          {
+            "upTo": 16500,
+            "rate": 0.032
+          },
+          {
+            "upTo": 33500,
+            "rate": 0.043
+          },
+          {
+            "upTo": 66500,
+            "rate": 0.047
+          },
+          {
+            "upTo": 210000,
+            "rate": 0.049
+          },
+          {
+            "upTo": null,
+            "rate": 0.059
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 8000,
+            "rate": 0.015
+          },
+          {
+            "upTo": 25000,
+            "rate": 0.032
+          },
+          {
+            "upTo": 50000,
+            "rate": 0.043
+          },
+          {
+            "upTo": 100000,
+            "rate": 0.047
+          },
+          {
+            "upTo": 315000,
+            "rate": 0.049
+          },
+          {
+            "upTo": null,
+            "rate": 0.059
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 8000,
+            "rate": 0.015
+          },
+          {
+            "upTo": 25000,
+            "rate": 0.032
+          },
+          {
+            "upTo": 50000,
+            "rate": 0.043
+          },
+          {
+            "upTo": 100000,
+            "rate": 0.047
+          },
+          {
+            "upTo": 315000,
+            "rate": 0.049
+          },
+          {
+            "upTo": null,
+            "rate": 0.059
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "federal",
+      "standardDeduction": {
+        "single": 16600,
+        "marriedJoint": 33200,
+        "headOfHousehold": 24925
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "verified": true,
+      "userNote": "New Mexico rates 1.5% to 5.9% (head of household uses the joint brackets) with the federal standard deduction.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://www.tax.newmexico.gov/",
+      "authority": "NMSA 1978 7-2-7 (rates as amended by HB 252 (2024), tax years 2025+); 7-2-2 (New Mexico taxable income uses the federal standard deduction).",
+      "source": "https://realfile.tax.newmexico.gov/FYI-104.pdf",
+      "sources": [
+        {
+          "url": "https://realfile.tax.newmexico.gov/FYI-104.pdf",
+          "publisher": "New Mexico Taxation and Revenue Department",
+          "what": "FYI-104 Rev. 11/2025, tables 'For wages paid on or after January 1, 2026': rates 1.5% / 3.2% / 4.3% / 4.7% / 4.9% / 5.9%; annualized band widths for single ($5,500 / $11,000 / $17,000 / $33,000 / $143,500) and married ($8,000 / $17,000 / $25,000 / $50,000 / $215,000); head-of-household table uses the married band widths",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://realfile.tax.newmexico.gov/2025pit-1-ins.pdf",
+          "publisher": "New Mexico Taxation and Revenue Department",
+          "what": "2025 PIT-1 instructions, Line 12: 'If you did not itemize deductions on your 2025 federal return, enter the allowable federal standard deduction'; return starts from federal AGI; $4,000 deduction per qualified dependent beyond the first",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": "The 2026 withholding tables' zero-tax bands (about $8,060 single / $16,120 married / $12,060 HoH a year) are well below the federal standard deduction; they appear to be a withholding allowance, not the return deduction. The return uses the federal standard deduction per the PIT-1 instructions.",
+      "unmodeled": null,
+      "note": "Bracket thresholds were derived from the FYI-104 annualized percentage-method bands (weekly bands x 52, which match round statutory figures within rounding) and agree with the HB 252 schedule as generally known; the 2025 Tax Rate Table (2025trt.pdf) was not read. Head of household uses the married-joint brackets. Thresholds are not indexed. Standard deduction shown is the 2027 federal amount (repository federal block). HSA/125/FSA follow federal (return starts from federal AGI; no addition for them). Low- and middle-income exemption and the dependent deduction are not modeled."
+    },
+    "NV": {
+      "name": "Nevada",
+      "type": "none",
+      "year": 2027,
+      "flatRate": null,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "none",
+      "standardDeduction": null,
+      "personalExemption": null,
+      "hsaContributionsDeductible": null,
+      "payrollDeductionsPreTax": null,
+      "fsaPreTax": null,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "n/a",
+        "hsa": "n/a",
+        "premiums": "n/a",
+        "fsa": "n/a"
+      },
+      "verified": true,
+      "userNote": "Nevada does not tax individuals' wages.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://tax.nv.gov/",
+      "authority": "Nevada Constitution, Article 10, Section 1(9)",
+      "source": "https://www.leg.state.nv.us/Const/NvConst.html",
+      "sources": [
+        {
+          "url": "https://www.leg.state.nv.us/Const/NvConst.html",
+          "publisher": "Nevada Legislature",
+          "what": "Art. 10 s.1(9): 'No income tax shall be levied upon the wages or personal income of natural persons.'",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "No state or local tax on wages. The Modified Business Tax is paid by employers on payroll and is not withheld from wages."
+    },
+    "NY": {
+      "name": "New York",
+      "type": "graduated",
+      "year": 2027,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 8500,
+            "rate": 0.038
+          },
+          {
+            "upTo": 11700,
+            "rate": 0.043
+          },
+          {
+            "upTo": 13900,
+            "rate": 0.0505
+          },
+          {
+            "upTo": 80650,
+            "rate": 0.053
+          },
+          {
+            "upTo": 215400,
+            "rate": 0.058
+          },
+          {
+            "upTo": 1077550,
+            "rate": 0.0685
+          },
+          {
+            "upTo": 5000000,
+            "rate": 0.0965
+          },
+          {
+            "upTo": 25000000,
+            "rate": 0.103
+          },
+          {
+            "upTo": null,
+            "rate": 0.109
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 17150,
+            "rate": 0.038
+          },
+          {
+            "upTo": 23600,
+            "rate": 0.043
+          },
+          {
+            "upTo": 27900,
+            "rate": 0.0505
+          },
+          {
+            "upTo": 161550,
+            "rate": 0.053
+          },
+          {
+            "upTo": 323200,
+            "rate": 0.058
+          },
+          {
+            "upTo": 2155350,
+            "rate": 0.0685
+          },
+          {
+            "upTo": 5000000,
+            "rate": 0.0965
+          },
+          {
+            "upTo": 25000000,
+            "rate": 0.103
+          },
+          {
+            "upTo": null,
+            "rate": 0.109
+          }
+        ]
+      },
+      "headOfHouseholdUses": "single",
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 8000,
+        "marriedJoint": 16050,
+        "headOfHousehold": 11200
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "unconfirmed",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "confidenceDetail": {
+        "standardDeduction": "head-of-household standard deduction"
+      },
+      "verified": true,
+      "userNote": "New York taxes wages at graduated rates from 3.8% to 10.9% (2027). The head-of-household standard deduction is from general knowledge. HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": true,
+      "localIncomeTaxNote": "New York City (about 3.1% to 3.9% for residents) and Yonkers (a surcharge on state tax for residents; 0.5% of wages for non-residents) levy local income taxes (general knowledge; not modeled).",
+      "agencyUrl": "https://www.tax.ny.gov/",
+      "authority": "Repository source https://www.nysenate.gov/legislation/laws/TAX/601",
+      "source": "https://www.nysenate.gov/legislation/laws/TAX/601",
+      "sources": [
+        {
+          "url": "https://www.nysenate.gov/legislation/laws/TAX/601",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Repository 2027 figures kept. Head-of-household standard deduction $11,200 added from general knowledge (Tax Law 614; nysenate.gov returned a 403 challenge page in this pass). New York has a separate head-of-household bracket schedule (Tax Law 601(b)) that is not recorded. HSA/125/FSA: this state starts from federal AGI (or federal wages) and is believed to follow federal treatment; no state page addressing them was read in this pass, so the flags are unconfirmed (assumed true). No head-of-household brackets bundled; head of household uses the single amounts. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "OH": {
+      "name": "Ohio",
+      "type": "graduated",
+      "year": 2027,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 26050,
+            "rate": 0.0
+          },
+          {
+            "upTo": null,
+            "rate": 0.0275
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 26050,
+            "rate": 0.0
+          },
+          {
+            "upTo": null,
+            "rate": 0.0275
+          }
+        ]
+      },
+      "headOfHouseholdUses": "single",
+      "deductionKind": "none",
+      "standardDeduction": null,
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "n/a",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "Ohio taxes wages at 2.75% above a tax-free first $26,050 (2027). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": true,
+      "localIncomeTaxNote": "Most Ohio municipalities levy an income tax on wages earned there (commonly 1% to 2.5%, e.g. Columbus and Cleveland 2.5%), and some school districts levy an income tax on residents (general knowledge; not modeled).",
+      "agencyUrl": "https://tax.ohio.gov/",
+      "authority": "Repository source https://codes.ohio.gov/ohio-revised-code/section-5747.02/9-30-2025",
+      "source": "https://codes.ohio.gov/ohio-revised-code/section-5747.02/9-30-2025",
+      "sources": [
+        {
+          "url": "https://codes.ohio.gov/ohio-revised-code/section-5747.02/9-30-2025",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Repository 2027 figures kept (0% to $26,050, then 2.75%). No standard deduction; income-tested exemptions not modeled. HSA/125/FSA: this state starts from federal AGI (or federal wages) and is believed to follow federal treatment; no state page addressing them was read in this pass, so the flags are unconfirmed (assumed true). No head-of-household brackets bundled; head of household uses the single amounts. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "OK": {
+      "name": "Oklahoma",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 3750,
+            "rate": 0
+          },
+          {
+            "upTo": 4900,
+            "rate": 0.025
+          },
+          {
+            "upTo": 7200,
+            "rate": 0.035
+          },
+          {
+            "upTo": null,
+            "rate": 0.045
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 7500,
+            "rate": 0
+          },
+          {
+            "upTo": 9800,
+            "rate": 0.025
+          },
+          {
+            "upTo": 14400,
+            "rate": 0.035
+          },
+          {
+            "upTo": null,
+            "rate": 0.045
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 7500,
+            "rate": 0
+          },
+          {
+            "upTo": 9800,
+            "rate": 0.025
+          },
+          {
+            "upTo": 14400,
+            "rate": 0.035
+          },
+          {
+            "upTo": null,
+            "rate": 0.045
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 6350,
+        "marriedJoint": 12700,
+        "headOfHousehold": 9350
+      },
+      "personalExemption": {
+        "single": 1000,
+        "marriedJoint": 2000,
+        "headOfHousehold": 1000,
+        "perDependent": 1000,
+        "note": "$1,000 per exemption claimed (taxpayer, spouse, dependents); not included in standardDeduction"
+      },
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "verified": true,
+      "userNote": "Oklahoma 2026 rates top out at 4.5% (from $7,200 single / $14,400 joint taxable income); head of household uses the joint brackets.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://oklahoma.gov/tax.html",
+      "authority": "68 O.S. 2355 (rates as amended by HB 2764 (2025), top rate 4.5% from tax year 2026, further 0.25-point cuts contingent on revenue triggers); 68 O.S. 2358 (standard deduction, exemptions).",
+      "source": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/individuals/current/511-Pkt.pdf",
+      "sources": [
+        {
+          "url": "https://oklahoma.gov/content/dam/ok/en/tax/documents/forms/individuals/current/511-Pkt.pdf",
+          "publisher": "Oklahoma Tax Commission",
+          "what": "2026 Form 511 packet: 'The top individual income tax rate decreased to 4.5%'; standard deduction '$6,350' single/MFS, '$9,350' head of household, '$12,700' joint; '$1,000 for each exemption'; 2026 tax table with one column for 'married filing joint or head of household'; for taxable income of $95,000 or more: '$4,060 plus 0.045 over $95,000' (single/MFS) and '$3,845 plus 0.045 over $95,000' (joint/HoH)",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": "Pass 1 recorded a 4.75% top rate from a snippet of the OTC 'Pay Taxes' page; that is the 2025 rate. The 2026 Form 511 packet (read) confirms 4.5% for 2026. Bracket thresholds were derived from the 2026 table and $95,000 formulas: single 0% to $3,750, 2.5% to $4,900, 3.5% to $7,200, 4.5% above reproduces $4,060 at $95,000 and the table rows checked (for example $14,725 -> $448); joint/HoH 0% to $7,500, 2.5% to $9,800, 3.5% to $14,400 reproduces $3,845 and $233.",
+      "unmodeled": null,
+      "note": "Head of household uses the married-joint tax column. A further rate cut for 2027 depends on HB 2764 revenue triggers; none was confirmed. HSA/125/FSA follow federal (return starts from federal AGI; no addition for them). The $1,000 personal exemption is separate from the standard deduction."
+    },
+    "OR": {
+      "name": "Oregon",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 4550,
+            "rate": 0.0475
+          },
+          {
+            "upTo": 11400,
+            "rate": 0.0675
+          },
+          {
+            "upTo": 125000,
+            "rate": 0.0875
+          },
+          {
+            "upTo": null,
+            "rate": 0.099
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 9100,
+            "rate": 0.0475
+          },
+          {
+            "upTo": 22800,
+            "rate": 0.0675
+          },
+          {
+            "upTo": 250000,
+            "rate": 0.0875
+          },
+          {
+            "upTo": null,
+            "rate": 0.099
+          }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 9100,
+            "rate": 0.0475
+          },
+          {
+            "upTo": 22800,
+            "rate": 0.0675
+          },
+          {
+            "upTo": 250000,
+            "rate": 0.0875
+          },
+          {
+            "upTo": null,
+            "rate": 0.099
+          }
+        ]
+      },
+      "headOfHouseholdUses": null,
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 2900,
+        "marriedJoint": 5800,
+        "headOfHousehold": 4650
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "Oregon taxes wages at graduated rates from 4.75% to 9.9% (2026). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": true,
+      "localIncomeTaxNote": "Portland-area residents/workers may owe the Metro Supportive Housing Services tax (1%) and Multnomah County Preschool for All tax (1.5% to 3%) on income above $125,000 single / $200,000 joint; the statewide transit tax (0.1%) is withheld from all wages (general knowledge; not modeled).",
+      "agencyUrl": "https://www.oregon.gov/dor/",
+      "authority": "Repository source https://www.oregon.gov/dor/forms/FormsPubs/publication-or-estimate_101-026_2026.pdf plus the sources listed",
+      "source": "https://www.oregon.gov/dor/forms/FormsPubs/publication-or-estimate_101-026_2026.pdf",
+      "sources": [
+        {
+          "url": "https://www.oregon.gov/dor/forms/FormsPubs/publication-or-estimate_101-026_2026.pdf",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        },
+        {
+          "url": "https://www.oregon.gov/dor/forms/FormsPubs/publication-or-estimate_101-026_2026.pdf",
+          "publisher": "Oregon Department of Revenue",
+          "what": "2026 OR-ESTIMATE: standard deduction \"Single or married filing separately: $2,900. Head of household: $4,650. Married filing jointly or Qualifying surviving spouse: $5,800\"; rate chart \"Married filing jointly, Head of household, or Qualifying surviving spouse\" share one schedule; personal exemption credit $260",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Head of household uses the joint brackets (added) and has its own standard deduction ($4,650). Oregon also lets taxpayers subtract part of their federal income tax (up to about $8,750 in the publication example; phased out at higher incomes), not modeled. HSA/125/FSA: Oregon starts from federal AGI and is believed to follow federal treatment; no ODR page addressing them was read: unconfirmed. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "PA": {
+      "name": "Pennsylvania",
+      "type": "flat",
+      "year": 2026,
+      "flatRate": 0.0307,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "none",
+      "standardDeduction": null,
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "n/a",
+        "hsa": "state",
+        "premiums": "state",
+        "fsa": "state"
+      },
+      "verified": true,
+      "userNote": "Pennsylvania taxes wages at a flat 3.07% (2026).",
+      "localIncomeTax": true,
+      "localIncomeTaxNote": "Most Pennsylvania municipalities and school districts levy a local earned income tax (commonly 1%-2% combined); Philadelphia's wage tax is about 3.7% for residents. Local compensation rules can differ from state rules for cafeteria plans (not modeled).",
+      "agencyUrl": "https://www.revenue.pa.gov/",
+      "authority": "Repository source https://www.pa.gov/en/agencies/revenue/resources/tax-types-and-information/personal-income-tax plus the sources listed",
+      "source": "https://www.pa.gov/en/agencies/revenue/resources/tax-types-and-information/personal-income-tax",
+      "sources": [
+        {
+          "url": "https://www.pa.gov/en/agencies/revenue/resources/tax-types-and-information/personal-income-tax",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        },
+        {
+          "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/formsandpublications/papersonalincometaxguide/documents/pitguide_grosscompensation.pdf",
+          "publisher": "Pennsylvania Department of Revenue",
+          "what": "PIT Guide, Gross Compensation (DSM-12 08-2025): 'Employee contributions to a qualified IRC Section 125 plan for coverage for hospitalization, sickness, disability or death ... are exempt, but only to the extent they are exempt for federal income tax purposes' and 'Employee payments and contributions for other benefits, including dependent care ... are not excludable'",
+          "accessed": "2026-12-02"
+        },
+        {
+          "url": "https://www.pa.gov/content/dam/copapwp-pagov/en/revenue/documents/taxlawpoliciesbulletinsnotices/letterrulings/pit/documents/pit-06-005.pdf",
+          "publisher": "Pennsylvania Department of Revenue",
+          "what": "Letter ruling PIT-06-005: HSA contributions 'are excluded from compensation and are not subject to withholding when they are made through the employer's cafeteria plan. All other contributions made by the employee to an HSA are included in compensation'",
+          "accessed": "2026-12-02"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Health FSA salary reductions are treated as Section 125 contributions for sickness coverage and excluded (state, by the guide's wording; dependent-care FSAs are taxable). Repository rate and flags kept."
+    },
+    "RI": {
+      "name": "Rhode Island",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 82050,
+            "rate": 0.0375
+          },
+          {
+            "upTo": 186450,
+            "rate": 0.0475
+          },
+          {
+            "upTo": null,
+            "rate": 0.0599
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 82050,
+            "rate": 0.0375
+          },
+          {
+            "upTo": 186450,
+            "rate": 0.0475
+          },
+          {
+            "upTo": null,
+            "rate": 0.0599
+          }
+        ]
+      },
+      "headOfHouseholdUses": "single",
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 11200,
+        "marriedJoint": 22400
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "Rhode Island taxes wages at graduated rates from 3.75% to 5.99% (2026). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://tax.ri.gov/",
+      "authority": "Repository source https://tax.ri.gov/sites/g/files/xkgbur541/files/2025-11/ADV_2025_22_Inflation_Adjustments.pdf",
+      "source": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2025-11/ADV_2025_22_Inflation_Adjustments.pdf",
+      "sources": [
+        {
+          "url": "https://tax.ri.gov/sites/g/files/xkgbur541/files/2025-11/ADV_2025_22_Inflation_Adjustments.pdf",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Repository 2026 figures kept (one schedule for all filers). Rhode Island has a separate head-of-household standard deduction (not recorded); the standard deduction phases out at higher incomes (not modeled). The scheduled 2027 surtax on income over $1 million is not in the brackets. HSA/125/FSA: this state starts from federal AGI (or federal wages) and is believed to follow federal treatment; no state page addressing them was read in this pass, so the flags are unconfirmed (assumed true). Phase-outs, surtaxes and recaptures recorded here are ignored by the estimate. No head-of-household brackets or standard deduction bundled; head of household uses the single amounts. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "SC": {
+      "name": "South Carolina",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 30000,
+            "rate": 0.0199
+          },
+          {
+            "upTo": null,
+            "rate": 0.0521
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 30000,
+            "rate": 0.0199
+          },
+          {
+            "upTo": null,
+            "rate": 0.0521
+          }
+        ]
+      },
+      "headOfHouseholdUses": "single",
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 15000,
+        "marriedJoint": 30000
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "South Carolina taxes wages at graduated rates from 1.99% to 5.21% (2026). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://dor.sc.gov/",
+      "authority": "Repository source https://www.dor.sc.gov/news/information-about-h-4216",
+      "source": "https://www.dor.sc.gov/news/information-about-h-4216",
+      "sources": [
+        {
+          "url": "https://www.dor.sc.gov/news/information-about-h-4216",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Repository 2026 figures kept (H.4216: 1.99% / 5.21%). HSA/125/FSA: this state starts from federal AGI (or federal wages) and is believed to follow federal treatment; no state page addressing them was read in this pass, so the flags are unconfirmed (assumed true). No head-of-household brackets or standard deduction bundled; head of household uses the single amounts. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "SD": {
+      "name": "South Dakota",
+      "type": "none",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "none",
+      "standardDeduction": null,
+      "personalExemption": null,
+      "hsaContributionsDeductible": null,
+      "payrollDeductionsPreTax": null,
+      "fsaPreTax": null,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "n/a",
+        "hsa": "n/a",
+        "premiums": "n/a",
+        "fsa": "n/a"
+      },
+      "verified": true,
+      "userNote": "South Dakota does not tax wages.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://dor.sd.gov/",
+      "authority": "Repository source https://dor.sd.gov/individuals/taxes/",
+      "source": "https://dor.sd.gov/individuals/taxes/",
+      "sources": [
+        {
+          "url": "https://dor.sd.gov/individuals/taxes/",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "No state tax on wages; repository entry kept (read 2026-11-22, not re-read in this pass). HSA/125/FSA flags do not apply."
+    },
+    "TN": {
+      "name": "Tennessee",
+      "type": "none",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "none",
+      "standardDeduction": null,
+      "personalExemption": null,
+      "hsaContributionsDeductible": null,
+      "payrollDeductionsPreTax": null,
+      "fsaPreTax": null,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "n/a",
+        "hsa": "n/a",
+        "premiums": "n/a",
+        "fsa": "n/a"
+      },
+      "verified": true,
+      "userNote": "Tennessee does not tax wages.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://www.tn.gov/revenue.html",
+      "authority": "Repository source https://revenue.support.tn.gov/hc/en-us/sections/200489699-Hall-Income-Tax",
+      "source": "https://revenue.support.tn.gov/hc/en-us/sections/200489699-Hall-Income-Tax",
+      "sources": [
+        {
+          "url": "https://revenue.support.tn.gov/hc/en-us/sections/200489699-Hall-Income-Tax",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "No state tax on wages; repository entry kept (read 2026-11-22, not re-read in this pass). HSA/125/FSA flags do not apply."
+    },
+    "TX": {
+      "name": "Texas",
+      "type": "none",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "none",
+      "standardDeduction": null,
+      "personalExemption": null,
+      "hsaContributionsDeductible": null,
+      "payrollDeductionsPreTax": null,
+      "fsaPreTax": null,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "n/a",
+        "hsa": "n/a",
+        "premiums": "n/a",
+        "fsa": "n/a"
+      },
+      "verified": true,
+      "userNote": "Texas does not tax wages.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://comptroller.texas.gov/",
+      "authority": "Repository source https://statutes.capitol.texas.gov/docviewer/?docName=CN.8.24-a.htm",
+      "source": "https://statutes.capitol.texas.gov/docviewer/?docName=CN.8.24-a.htm",
+      "sources": [
+        {
+          "url": "https://statutes.capitol.texas.gov/docviewer/?docName=CN.8.24-a.htm",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "No state tax on wages; repository entry kept (read 2026-11-22, not re-read in this pass). HSA/125/FSA flags do not apply."
+    },
+    "UT": {
+      "name": "Utah",
+      "type": "flat",
+      "year": 2026,
+      "flatRate": 0.0445,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "none",
+      "standardDeduction": null,
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "n/a",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "Utah taxes wages at a flat 4.45% (2026). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://tax.utah.gov/",
+      "authority": "Repository source https://le.utah.gov/Session/2026/bills/enrolled/SB0060.pdf",
+      "source": "https://le.utah.gov/Session/2026/bills/enrolled/SB0060.pdf",
+      "sources": [
+        {
+          "url": "https://le.utah.gov/Session/2026/bills/enrolled/SB0060.pdf",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Repository 2026 figures kept (flat 4.45%). No standard deduction; the taxpayer credit (6% of federal deductions, phased out) is not modeled. HSA/125/FSA: this state starts from federal AGI (or federal wages) and is believed to follow federal treatment; no state page addressing them was read in this pass, so the flags are unconfirmed (assumed true). Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "VA": {
+      "name": "Virginia",
+      "type": "graduated",
+      "year": 2027,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 3000,
+            "rate": 0.02
+          },
+          {
+            "upTo": 5000,
+            "rate": 0.03
+          },
+          {
+            "upTo": 17000,
+            "rate": 0.05
+          },
+          {
+            "upTo": null,
+            "rate": 0.0575
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 3000,
+            "rate": 0.02
+          },
+          {
+            "upTo": 5000,
+            "rate": 0.03
+          },
+          {
+            "upTo": 17000,
+            "rate": 0.05
+          },
+          {
+            "upTo": null,
+            "rate": 0.0575
+          }
+        ]
+      },
+      "headOfHouseholdUses": "single",
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 9200,
+        "marriedJoint": 18400,
+        "headOfHousehold": 9200
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "unconfirmed",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "confidenceDetail": {
+        "standardDeduction": "head-of-household standard deduction"
+      },
+      "verified": true,
+      "userNote": "Virginia taxes wages at graduated rates from 2% to 5.75% (2027). The head-of-household standard deduction is from general knowledge. HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": "None (Virginia localities do not levy wage/income taxes).",
+      "agencyUrl": "https://www.tax.virginia.gov/",
+      "authority": "Repository source https://www.tax.virginia.gov/sites/default/files/inline-files/2026-legislative-summary.pdf",
+      "source": "https://www.tax.virginia.gov/sites/default/files/inline-files/2026-legislative-summary.pdf",
+      "sources": [
+        {
+          "url": "https://www.tax.virginia.gov/sites/default/files/inline-files/2026-legislative-summary.pdf",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Repository 2027 figures kept. Head of household added at the single amount ($9,200): Virginia gives heads of household the single standard deduction (general knowledge; not read in this pass). HSA/125/FSA: this state starts from federal AGI (or federal wages) and is believed to follow federal treatment; no state page addressing them was read in this pass, so the flags are unconfirmed (assumed true). No head-of-household brackets bundled; head of household uses the single amounts. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "VT": {
+      "name": "Vermont",
+      "type": "graduated",
+      "year": 2025,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 49400,
+            "rate": 0.0335
+          },
+          {
+            "upTo": 119700,
+            "rate": 0.066
+          },
+          {
+            "upTo": 249700,
+            "rate": 0.076
+          },
+          {
+            "upTo": null,
+            "rate": 0.0875
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 82500,
+            "rate": 0.0335
+          },
+          {
+            "upTo": 199450,
+            "rate": 0.066
+          },
+          {
+            "upTo": 304000,
+            "rate": 0.076
+          },
+          {
+            "upTo": null,
+            "rate": 0.0875
+          }
+        ]
+      },
+      "headOfHouseholdUses": "single",
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 7650,
+        "marriedJoint": 15300
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "Vermont taxes wages at graduated rates from 3.35% to 8.75% (2025). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://tax.vermont.gov/",
+      "authority": "Repository source https://tax.vermont.gov/sites/tax/files/documents/RateSched-2025.pdf",
+      "source": "https://tax.vermont.gov/sites/tax/files/documents/RateSched-2025.pdf",
+      "sources": [
+        {
+          "url": "https://tax.vermont.gov/sites/tax/files/documents/RateSched-2025.pdf",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Re-check failed: tax.vermont.gov returned 404 to one request for RateSched-2026.pdf (403 to tools in earlier passes) and was not retried; no permitted third-party source was readable (Tax Policy Center 403; FTA table is tax year 2024). The repository 2025 brackets and standard deduction are kept; 2026/2027 amounts are indexed (likely a few percent higher). Vermont has a separate head-of-household schedule and standard deduction (not recorded). HSA/125/FSA: Vermont starts from federal taxable income and is believed to follow federal treatment: unconfirmed. No head-of-household brackets or standard deduction bundled; head of household uses the single amounts. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "WA": {
+      "name": "Washington",
+      "type": "none",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "none",
+      "standardDeduction": null,
+      "personalExemption": null,
+      "hsaContributionsDeductible": null,
+      "payrollDeductionsPreTax": null,
+      "fsaPreTax": null,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "n/a",
+        "hsa": "n/a",
+        "premiums": "n/a",
+        "fsa": "n/a"
+      },
+      "verified": true,
+      "userNote": "Washington does not tax wages.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://dor.wa.gov/",
+      "authority": "Repository source https://dor.wa.gov/taxes-rates/other-taxes/capital-gains-tax",
+      "source": "https://dor.wa.gov/taxes-rates/other-taxes/capital-gains-tax",
+      "sources": [
+        {
+          "url": "https://dor.wa.gov/taxes-rates/other-taxes/capital-gains-tax",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "No state tax on wages; repository entry kept (read 2026-11-22, not re-read in this pass). HSA/125/FSA flags do not apply."
+    },
+    "WI": {
+      "name": "Wisconsin",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 15110,
+            "rate": 0.035
+          },
+          {
+            "upTo": 51950,
+            "rate": 0.044
+          },
+          {
+            "upTo": 332720,
+            "rate": 0.053
+          },
+          {
+            "upTo": null,
+            "rate": 0.0765
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 20150,
+            "rate": 0.035
+          },
+          {
+            "upTo": 69260,
+            "rate": 0.044
+          },
+          {
+            "upTo": 443630,
+            "rate": 0.053
+          },
+          {
+            "upTo": null,
+            "rate": 0.0765
+          }
+        ]
+      },
+      "headOfHouseholdUses": "single",
+      "deductionKind": "standard",
+      "standardDeduction": {
+        "single": 13960,
+        "marriedJoint": 25840
+      },
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "state",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "Wisconsin taxes wages at graduated rates from 3.5% to 7.65% (2026). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://www.revenue.wi.gov/",
+      "authority": "Repository source https://www.revenue.wi.gov/TaxForms2026/2026-Form1-ES-Inst.pdf",
+      "source": "https://www.revenue.wi.gov/TaxForms2026/2026-Form1-ES-Inst.pdf",
+      "sources": [
+        {
+          "url": "https://www.revenue.wi.gov/TaxForms2026/2026-Form1-ES-Inst.pdf",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Repository 2026 figures kept. Wisconsin's head-of-household filers use the single brackets but have their own sliding standard deduction (not recorded); the standard deduction phases out with income (not modeled). HSA/125/FSA: this state starts from federal AGI (or federal wages) and is believed to follow federal treatment; no state page addressing them was read in this pass, so the flags are unconfirmed (assumed true). Phase-outs, surtaxes and recaptures recorded here are ignored by the estimate. No head-of-household brackets or standard deduction bundled; head of household uses the single amounts. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "WV": {
+      "name": "West Virginia",
+      "type": "graduated",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": {
+        "single": [
+          {
+            "upTo": 10000,
+            "rate": 0.0211
+          },
+          {
+            "upTo": 25000,
+            "rate": 0.0281
+          },
+          {
+            "upTo": 40000,
+            "rate": 0.0316
+          },
+          {
+            "upTo": 60000,
+            "rate": 0.0422
+          },
+          {
+            "upTo": null,
+            "rate": 0.0458
+          }
+        ],
+        "marriedJoint": [
+          {
+            "upTo": 10000,
+            "rate": 0.0211
+          },
+          {
+            "upTo": 25000,
+            "rate": 0.0281
+          },
+          {
+            "upTo": 40000,
+            "rate": 0.0316
+          },
+          {
+            "upTo": 60000,
+            "rate": 0.0422
+          },
+          {
+            "upTo": null,
+            "rate": 0.0458
+          }
+        ]
+      },
+      "headOfHouseholdUses": "single",
+      "deductionKind": "none",
+      "standardDeduction": null,
+      "personalExemption": null,
+      "hsaContributionsDeductible": true,
+      "payrollDeductionsPreTax": true,
+      "fsaPreTax": true,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "n/a",
+        "hsa": "unconfirmed",
+        "premiums": "unconfirmed",
+        "fsa": "unconfirmed"
+      },
+      "verified": true,
+      "userNote": "West Virginia taxes wages at graduated rates from 2.11% to 4.58% (2026). HSA contributions, payroll-deducted premiums and FSA elections are assumed to be pre-tax for state tax, as under federal rules.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": "No local income tax; some cities charge a weekly municipal service fee; not included here.",
+      "agencyUrl": "https://tax.wv.gov/",
+      "authority": "Repository source https://tax.wv.gov/Individuals/Pages/PersonalIncomeTaxReductionBill.aspx/1000",
+      "source": "https://tax.wv.gov/Individuals/Pages/PersonalIncomeTaxReductionBill.aspx/1000",
+      "sources": [
+        {
+          "url": "https://tax.wv.gov/Individuals/Pages/PersonalIncomeTaxReductionBill.aspx/1000",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "Repository 2026 figures kept (SB 392 rates). No standard deduction; $2,000 personal exemptions not modeled. HSA/125/FSA: this state starts from federal AGI (or federal wages) and is believed to follow federal treatment; no state page addressing them was read in this pass, so the flags are unconfirmed (assumed true). No head-of-household brackets bundled; head of household uses the single amounts. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+    },
+    "WY": {
+      "name": "Wyoming",
+      "type": "none",
+      "year": 2026,
+      "flatRate": null,
+      "brackets": null,
+      "headOfHouseholdUses": null,
+      "deductionKind": "none",
+      "standardDeduction": null,
+      "personalExemption": null,
+      "hsaContributionsDeductible": null,
+      "payrollDeductionsPreTax": null,
+      "fsaPreTax": null,
+      "confidence": {
+        "rates": "state",
+        "standardDeduction": "n/a",
+        "hsa": "n/a",
+        "premiums": "n/a",
+        "fsa": "n/a"
+      },
+      "verified": true,
+      "userNote": "Wyoming does not tax wages.",
+      "localIncomeTax": false,
+      "localIncomeTaxNote": null,
+      "agencyUrl": "https://revenue.wyo.gov/",
+      "authority": "Repository source https://www.wyo.gov/about-wyoming",
+      "source": "https://www.wyo.gov/about-wyoming",
+      "sources": [
+        {
+          "url": "https://www.wyo.gov/about-wyoming",
+          "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
+          "what": "source of the repository figures kept in this entry",
+          "accessed": "2026-11-22"
+        }
+      ],
+      "disagreements": null,
+      "unmodeled": null,
+      "note": "No state tax on wages; repository entry kept (read 2026-11-22, not re-read in this pass). HSA/125/FSA flags do not apply."
+    }
+  }
+}

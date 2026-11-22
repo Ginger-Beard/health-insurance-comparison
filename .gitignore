@@ -1,0 +1,34 @@
+node_modules/
+.env
+.DS_Store
+*.log
+npm-debug.log*
+.npm
+.nyc_output
+coverage/
+.next/
+tsconfig.tsbuildinfo
+
+# User-private workspace presets (served from /local/workspace.json)
+public/local/
+# Files a maintainer downloads by hand for the data refresh (local/data/<source>/<year>/); never committed
+local/
+
+# Static export output
+out/
+
+# Playwright MCP session files
+.playwright-mcp/
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+.next-demo/
+
+__pycache__/
+*.pyc
+
+# Local research notes and reports (not part of the project)
+research_notes/
+reports/

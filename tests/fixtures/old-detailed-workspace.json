@@ -1,0 +1,1180 @@
+{
+  "schemaVersion": 2,
+  "planSet": {
+    "schemaVersion": 2,
+    "name": "Old Detailed Example 2027",
+    "planYear": 2027,
+    "paychecksPerYear": 26,
+    "plans": [
+      {
+        "id": "copay-epo",
+        "name": "Sample Copay EPO",
+        "type": "EPO",
+        "hsaEligible": false,
+        "network": "Sample Network",
+        "hasOutOfNetworkCoverage": false,
+        "deductibleIndividual": 600,
+        "deductibleFamily": 1200,
+        "oopMaxIndividual": 3750,
+        "oopMaxFamily": 7500,
+        "familyAccumulation": "embedded",
+        "premiumPerPaycheck": {
+          "employee": 85,
+          "employeeSpouse": 245,
+          "employeeChildren": 190,
+          "family": 345
+        },
+        "employerHSA": {
+          "employee": 0,
+          "employeeSpouse": 0,
+          "employeeChildren": 0,
+          "family": 0
+        },
+        "services": {
+          "pcp": {
+            "kind": "copay",
+            "amount": 30
+          },
+          "specialist": {
+            "kind": "copay",
+            "amount": 55
+          },
+          "telehealth": {
+            "kind": "copay",
+            "amount": 15
+          },
+          "urgentCare": {
+            "kind": "copay",
+            "amount": 65
+          },
+          "emergencyRoom": {
+            "kind": "copay",
+            "amount": 325
+          },
+          "inpatient": {
+            "kind": "perDayCopay",
+            "amount": 400,
+            "maxDays": 4,
+            "perYear": true,
+            "deductibleShare": 0.25
+          },
+          "outpatientSurgery": {
+            "kind": "copay",
+            "amount": 400,
+            "deductibleShare": 0.25
+          },
+          "mentalHealth": {
+            "kind": "copay",
+            "amount": 30
+          },
+          "physicalTherapy": {
+            "kind": "copay",
+            "amount": 40
+          },
+          "chiroAcupuncture": {
+            "kind": "copay",
+            "amount": 40
+          },
+          "labXray": {
+            "kind": "coinsurance",
+            "rate": 0
+          },
+          "echo": {
+            "kind": "coinsurance",
+            "rate": 0
+          },
+          "imaging": {
+            "kind": "coinsurance",
+            "rate": 0.1
+          },
+          "rxGeneric": {
+            "kind": "copay",
+            "amount": 5
+          },
+          "rxPreferred": {
+            "kind": "copay",
+            "amount": 40
+          },
+          "rxNonPreferred": {
+            "kind": "copay",
+            "amount": 75
+          },
+          "rxSpecialty": {
+            "kind": "specialty",
+            "rate": 0.25,
+            "maxPerFill": 200,
+            "afterDeductible": false
+          }
+        },
+        "mailOrder": {
+          "rxGeneric": {
+            "kind": "copay",
+            "amount": 10
+          },
+          "rxPreferred": {
+            "kind": "copay",
+            "amount": 100
+          },
+          "rxNonPreferred": {
+            "kind": "copay",
+            "amount": 180
+          }
+        },
+        "notes": [
+          "In-network care only: this plan does not cover out-of-network care except emergencies.",
+          "Hospital stays: $400 copay per day for up to 4 days per person per year.",
+          "Doctor and surgeon fees for hospital stays and outpatient surgery are modeled as 25% of the bill, counted toward the deductible and then covered in full.",
+          "Lab tests and X-rays: full price until the deductible is met, then no charge. MRI and CT scans: 10% after the deductible."
+        ],
+        "sbc": {
+          "outOfNetwork": {
+            "covered": false,
+            "emergencyCovered": true
+          },
+          "notInOopLimit": [
+            "Premiums",
+            "Health care this plan doesn't cover"
+          ],
+          "coveredBeforeDeductible": [
+            "Preventive care",
+            "Office and telehealth visits",
+            "Urgent care visits",
+            "Emergency room visits",
+            "Hospital and surgery facility copays",
+            "Prescription drugs"
+          ],
+          "otherRows": [
+            {
+              "label": "Durable medical equipment",
+              "inNetwork": "10% coinsurance",
+              "outOfNetwork": "Not covered"
+            },
+            {
+              "label": "Home health care",
+              "inNetwork": "$30 copay/visit",
+              "outOfNetwork": "Not covered",
+              "limits": "Limited to 60 visits per year."
+            },
+            {
+              "label": "Ambulance (emergency transportation)",
+              "inNetwork": "$200 copay/trip",
+              "outOfNetwork": "$200 copay/trip"
+            },
+            {
+              "label": "Skilled nursing care",
+              "inNetwork": "$400 copay/day",
+              "outOfNetwork": "Not covered",
+              "limits": "Limited to 45 days per year."
+            },
+            {
+              "label": "Hospice services",
+              "inNetwork": "No charge",
+              "outOfNetwork": "Not covered"
+            },
+            {
+              "label": "Habilitation services",
+              "inNetwork": "$40 copay/visit",
+              "outOfNetwork": "Not covered",
+              "limits": "Limited to 30 visits per year."
+            },
+            {
+              "label": "Childbirth: facility services",
+              "inNetwork": "$400 copay/day, up to 4 days per year",
+              "outOfNetwork": "Not covered"
+            },
+            {
+              "label": "Children's eye exam",
+              "inNetwork": "$15 copay",
+              "outOfNetwork": "Not covered",
+              "limits": "One exam per year."
+            },
+            {
+              "label": "Children's glasses",
+              "inNetwork": "Not covered",
+              "outOfNetwork": "Not covered"
+            },
+            {
+              "label": "Children's dental check-up",
+              "inNetwork": "Not covered",
+              "outOfNetwork": "Not covered"
+            }
+          ],
+          "excludedServices": [
+            "Acupuncture",
+            "Cosmetic surgery",
+            "Dental care (Adult)",
+            "Hearing aids",
+            "Long-term care",
+            "Private-duty nursing",
+            "Routine foot care",
+            "Weight loss programs"
+          ],
+          "otherCoveredServices": [
+            "Chiropractic care (24 visits per year)",
+            "Infertility diagnosis only",
+            "Routine eye care (Adult)"
+          ],
+          "limits": [
+            {
+              "service": "emergencyRoom",
+              "text": "Copay waived if admitted."
+            },
+            {
+              "service": "physicalTherapy",
+              "text": "Limited to 30 visits per year."
+            },
+            {
+              "service": "chiroAcupuncture",
+              "text": "Limited to 24 visits per year."
+            }
+          ],
+          "examples": [
+            {
+              "key": "baby",
+              "youPay": 1880,
+              "totalCost": 12700
+            },
+            {
+              "key": "diabetes",
+              "youPay": 920,
+              "totalCost": 5600
+            },
+            {
+              "key": "fracture",
+              "youPay": 1140,
+              "totalCost": 2800
+            }
+          ]
+        }
+      },
+      {
+        "id": "choice-ppo",
+        "name": "Sample Choice PPO",
+        "type": "PPO",
+        "hsaEligible": false,
+        "network": "Sample Network",
+        "hasOutOfNetworkCoverage": true,
+        "deductibleIndividual": 1200,
+        "deductibleFamily": 2400,
+        "oopMaxIndividual": 4800,
+        "oopMaxFamily": 9600,
+        "familyAccumulation": "embedded",
+        "premiumPerPaycheck": {
+          "employee": 190,
+          "employeeSpouse": 430,
+          "employeeChildren": 380,
+          "family": 590
+        },
+        "employerHSA": {
+          "employee": 0,
+          "employeeSpouse": 0,
+          "employeeChildren": 0,
+          "family": 0
+        },
+        "services": {
+          "pcp": {
+            "kind": "copay",
+            "amount": 20
+          },
+          "specialist": {
+            "kind": "copay",
+            "amount": 45
+          },
+          "telehealth": {
+            "kind": "copay",
+            "amount": 10
+          },
+          "urgentCare": {
+            "kind": "copay",
+            "amount": 50
+          },
+          "emergencyRoom": {
+            "kind": "copayPlusCoinsurance",
+            "copay": 200,
+            "rate": 0.15
+          },
+          "inpatient": {
+            "kind": "coinsurance",
+            "rate": 0.15
+          },
+          "outpatientSurgery": {
+            "kind": "coinsurance",
+            "rate": 0.15
+          },
+          "mentalHealth": {
+            "kind": "copay",
+            "amount": 20
+          },
+          "physicalTherapy": {
+            "kind": "copay",
+            "amount": 35
+          },
+          "chiroAcupuncture": {
+            "kind": "copay",
+            "amount": 35
+          },
+          "labXray": {
+            "kind": "coinsurance",
+            "rate": 0
+          },
+          "echo": {
+            "kind": "coinsurance",
+            "rate": 0
+          },
+          "imaging": {
+            "kind": "coinsurance",
+            "rate": 0.15
+          },
+          "rxGeneric": {
+            "kind": "copay",
+            "amount": 8
+          },
+          "rxPreferred": {
+            "kind": "copay",
+            "amount": 35
+          },
+          "rxNonPreferred": {
+            "kind": "copay",
+            "amount": 65
+          },
+          "rxSpecialty": {
+            "kind": "specialty",
+            "rate": 0.25,
+            "maxPerFill": 300,
+            "afterDeductible": false
+          }
+        },
+        "tier1": {
+          "pcp": {
+            "kind": "copay",
+            "amount": 5
+          },
+          "specialist": {
+            "kind": "copay",
+            "amount": 25
+          }
+        },
+        "mailOrder": {
+          "rxGeneric": {
+            "kind": "copay",
+            "amount": 16
+          },
+          "rxPreferred": {
+            "kind": "copay",
+            "amount": 90
+          },
+          "rxNonPreferred": {
+            "kind": "copay",
+            "amount": 160
+          }
+        },
+        "notes": [
+          "Lower office copays apply when your doctor is a Tier 1 provider.",
+          "Emergency room: $200 copay plus 15% of the rest of the bill; the deductible does not apply.",
+          "Lab tests and X-rays: full price until the deductible is met, then no charge.",
+          "Out-of-network care is covered at a higher cost share that this calculator does not model."
+        ],
+        "sbc": {
+          "outOfNetwork": {
+            "covered": true,
+            "emergencyCovered": true,
+            "deductibleIndividual": 2400,
+            "deductibleFamily": 4800,
+            "oopMaxIndividual": 9600,
+            "oopMaxFamily": 19200,
+            "typicalCoinsurance": 0.35
+          },
+          "notInOopLimit": [
+            "Premiums",
+            "Balance-billing charges",
+            "Penalties for not getting prior authorization",
+            "Health care this plan doesn't cover"
+          ],
+          "coveredBeforeDeductible": [
+            "Preventive care",
+            "Office and telehealth visits",
+            "Urgent care visits",
+            "Emergency room visits",
+            "Prescription drugs"
+          ],
+          "otherRows": [
+            {
+              "label": "Durable medical equipment",
+              "inNetwork": "15% coinsurance",
+              "outOfNetwork": "35% coinsurance",
+              "limits": "Prior authorization required; $300 penalty out-of-network without it."
+            },
+            {
+              "label": "Home health care",
+              "inNetwork": "15% coinsurance",
+              "outOfNetwork": "35% coinsurance",
+              "limits": "Limited to 60 visits per year."
+            },
+            {
+              "label": "Ambulance (emergency transportation)",
+              "inNetwork": "15% coinsurance",
+              "outOfNetwork": "15% coinsurance"
+            },
+            {
+              "label": "Skilled nursing care",
+              "inNetwork": "15% coinsurance",
+              "outOfNetwork": "35% coinsurance",
+              "limits": "Limited to 45 days per year."
+            },
+            {
+              "label": "Hospice services",
+              "inNetwork": "No charge",
+              "outOfNetwork": "35% coinsurance"
+            },
+            {
+              "label": "Habilitation services",
+              "inNetwork": "$35 copay/visit; deductible does not apply",
+              "outOfNetwork": "35% coinsurance",
+              "limits": "Limited to 30 visits per year."
+            },
+            {
+              "label": "Childbirth: facility services",
+              "inNetwork": "15% coinsurance",
+              "outOfNetwork": "35% coinsurance"
+            },
+            {
+              "label": "Children's eye exam",
+              "inNetwork": "Not covered",
+              "outOfNetwork": "Not covered"
+            },
+            {
+              "label": "Children's glasses",
+              "inNetwork": "Not covered",
+              "outOfNetwork": "Not covered"
+            },
+            {
+              "label": "Children's dental check-up",
+              "inNetwork": "Not covered",
+              "outOfNetwork": "Not covered"
+            }
+          ],
+          "excludedServices": [
+            "Cosmetic surgery",
+            "Dental care (Adult)",
+            "Hearing aids",
+            "Long-term care",
+            "Private-duty nursing",
+            "Routine foot care",
+            "Weight loss programs"
+          ],
+          "otherCoveredServices": [
+            "Acupuncture (12 visits per year)",
+            "Bariatric surgery",
+            "Chiropractic care (24 visits per year)",
+            "Infertility treatment"
+          ],
+          "limits": [
+            {
+              "service": "emergencyRoom",
+              "text": "Copay waived if admitted."
+            },
+            {
+              "service": "inpatient",
+              "text": "Prior authorization required; $300 penalty out-of-network without it."
+            },
+            {
+              "service": "outpatientSurgery",
+              "text": "Prior authorization required; $300 penalty out-of-network without it."
+            },
+            {
+              "service": "imaging",
+              "text": "Prior authorization required; $300 penalty out-of-network without it."
+            },
+            {
+              "service": "physicalTherapy",
+              "text": "Limited to 30 visits per year."
+            },
+            {
+              "service": "chiroAcupuncture",
+              "text": "Limited to 24 visits per year."
+            }
+          ],
+          "examples": [
+            {
+              "key": "baby",
+              "youPay": 2860,
+              "totalCost": 12700
+            },
+            {
+              "key": "diabetes",
+              "youPay": 780,
+              "totalCost": 5600
+            },
+            {
+              "key": "fracture",
+              "youPay": 1590,
+              "totalCost": 2800
+            }
+          ]
+        }
+      },
+      {
+        "id": "value-ppo",
+        "name": "Sample Value PPO",
+        "type": "PPO",
+        "hsaEligible": false,
+        "network": "Sample Network",
+        "hasOutOfNetworkCoverage": true,
+        "deductibleIndividual": 2000,
+        "deductibleFamily": 4000,
+        "oopMaxIndividual": 7000,
+        "oopMaxFamily": 14000,
+        "familyAccumulation": "embedded",
+        "premiumPerPaycheck": {
+          "employee": 120,
+          "employeeSpouse": 330,
+          "employeeChildren": 260,
+          "family": 450
+        },
+        "employerHSA": {
+          "employee": 0,
+          "employeeSpouse": 0,
+          "employeeChildren": 0,
+          "family": 0
+        },
+        "services": {
+          "pcp": {
+            "kind": "copay",
+            "amount": 15
+          },
+          "specialist": {
+            "kind": "copay",
+            "amount": 35
+          },
+          "telehealth": {
+            "kind": "copay",
+            "amount": 5
+          },
+          "urgentCare": {
+            "kind": "copay",
+            "amount": 40
+          },
+          "emergencyRoom": {
+            "kind": "copayPlusCoinsurance",
+            "copay": 275,
+            "rate": 0.25
+          },
+          "inpatient": {
+            "kind": "coinsurance",
+            "rate": 0.25
+          },
+          "outpatientSurgery": {
+            "kind": "coinsurance",
+            "rate": 0.25
+          },
+          "mentalHealth": {
+            "kind": "copay",
+            "amount": 25
+          },
+          "physicalTherapy": {
+            "kind": "copay",
+            "amount": 45
+          },
+          "chiroAcupuncture": {
+            "kind": "copay",
+            "amount": 45
+          },
+          "labXray": {
+            "kind": "coinsurance",
+            "rate": 0
+          },
+          "echo": {
+            "kind": "coinsurance",
+            "rate": 0
+          },
+          "imaging": {
+            "kind": "coinsurance",
+            "rate": 0.25
+          },
+          "rxGeneric": {
+            "kind": "copay",
+            "amount": 7
+          },
+          "rxPreferred": {
+            "kind": "copay",
+            "amount": 38
+          },
+          "rxNonPreferred": {
+            "kind": "copay",
+            "amount": 80
+          },
+          "rxSpecialty": {
+            "kind": "specialty",
+            "rate": 0.15,
+            "maxPerFill": 175,
+            "afterDeductible": false
+          }
+        },
+        "tier1": {
+          "pcp": {
+            "kind": "copay",
+            "amount": 0
+          },
+          "specialist": {
+            "kind": "copay",
+            "amount": 20
+          }
+        },
+        "mailOrder": {
+          "rxGeneric": {
+            "kind": "copay",
+            "amount": 14
+          },
+          "rxPreferred": {
+            "kind": "copay",
+            "amount": 95
+          },
+          "rxNonPreferred": {
+            "kind": "copay",
+            "amount": 200
+          }
+        },
+        "notes": [
+          "Lower office copays apply when your doctor is a Tier 1 provider.",
+          "Emergency room: $275 copay plus 25% of the rest of the bill; the deductible does not apply.",
+          "Lab tests and X-rays: full price until the deductible is met, then no charge.",
+          "Out-of-network care is covered at a higher cost share that this calculator does not model."
+        ],
+        "sbc": {
+          "outOfNetwork": {
+            "covered": true,
+            "emergencyCovered": true,
+            "deductibleIndividual": 4000,
+            "deductibleFamily": 8000,
+            "oopMaxIndividual": 14000,
+            "oopMaxFamily": 28000,
+            "typicalCoinsurance": 0.45,
+            "note": "Not covered out-of-network: specialty drugs."
+          },
+          "notInOopLimit": [
+            "Premiums",
+            "Balance-billing charges",
+            "Penalties for not getting prior authorization",
+            "Health care this plan doesn't cover"
+          ],
+          "coveredBeforeDeductible": [
+            "Preventive care",
+            "Office and telehealth visits",
+            "Urgent care visits",
+            "Emergency room visits",
+            "Prescription drugs"
+          ],
+          "otherRows": [
+            {
+              "label": "Durable medical equipment",
+              "inNetwork": "25% coinsurance",
+              "outOfNetwork": "45% coinsurance",
+              "limits": "Prior authorization required; $300 penalty out-of-network without it."
+            },
+            {
+              "label": "Home health care",
+              "inNetwork": "25% coinsurance",
+              "outOfNetwork": "45% coinsurance",
+              "limits": "Limited to 60 visits per year."
+            },
+            {
+              "label": "Ambulance (emergency transportation)",
+              "inNetwork": "25% coinsurance",
+              "outOfNetwork": "25% coinsurance"
+            },
+            {
+              "label": "Skilled nursing care",
+              "inNetwork": "25% coinsurance",
+              "outOfNetwork": "45% coinsurance",
+              "limits": "Limited to 45 days per year."
+            },
+            {
+              "label": "Hospice services",
+              "inNetwork": "No charge",
+              "outOfNetwork": "45% coinsurance"
+            },
+            {
+              "label": "Habilitation services",
+              "inNetwork": "$45 copay/visit; deductible does not apply",
+              "outOfNetwork": "45% coinsurance",
+              "limits": "Limited to 30 visits per year."
+            },
+            {
+              "label": "Childbirth: facility services",
+              "inNetwork": "25% coinsurance",
+              "outOfNetwork": "45% coinsurance"
+            },
+            {
+              "label": "Children's eye exam",
+              "inNetwork": "Not covered",
+              "outOfNetwork": "Not covered"
+            },
+            {
+              "label": "Children's glasses",
+              "inNetwork": "Not covered",
+              "outOfNetwork": "Not covered"
+            },
+            {
+              "label": "Children's dental check-up",
+              "inNetwork": "Not covered",
+              "outOfNetwork": "Not covered"
+            }
+          ],
+          "excludedServices": [
+            "Bariatric surgery",
+            "Cosmetic surgery",
+            "Dental care (Adult)",
+            "Hearing aids",
+            "Long-term care",
+            "Private-duty nursing",
+            "Routine foot care",
+            "Weight loss programs"
+          ],
+          "otherCoveredServices": [
+            "Acupuncture (12 visits per year)",
+            "Chiropractic care (24 visits per year)"
+          ],
+          "limits": [
+            {
+              "service": "emergencyRoom",
+              "text": "Copay waived if admitted."
+            },
+            {
+              "service": "inpatient",
+              "text": "Prior authorization required; $300 penalty out-of-network without it."
+            },
+            {
+              "service": "outpatientSurgery",
+              "text": "Prior authorization required; $300 penalty out-of-network without it."
+            },
+            {
+              "service": "imaging",
+              "text": "Prior authorization required; $300 penalty out-of-network without it."
+            },
+            {
+              "service": "physicalTherapy",
+              "text": "Limited to 30 visits per year."
+            },
+            {
+              "service": "chiroAcupuncture",
+              "text": "Limited to 24 visits per year."
+            }
+          ],
+          "examples": [
+            {
+              "key": "baby",
+              "youPay": 4630,
+              "totalCost": 12700
+            },
+            {
+              "key": "diabetes",
+              "youPay": 860,
+              "totalCost": 5600
+            },
+            {
+              "key": "fracture",
+              "youPay": 1910,
+              "totalCost": 2800
+            }
+          ]
+        }
+      },
+      {
+        "id": "hsa-saver",
+        "name": "Sample HSA Saver",
+        "type": "HDHP",
+        "hsaEligible": true,
+        "network": "Sample Network",
+        "hasOutOfNetworkCoverage": true,
+        "deductibleIndividual": 3000,
+        "deductibleFamily": 6000,
+        "oopMaxIndividual": 6400,
+        "oopMaxFamily": 12800,
+        "familyAccumulation": "embedded",
+        "premiumPerPaycheck": {
+          "employee": 40,
+          "employeeSpouse": 150,
+          "employeeChildren": 110,
+          "family": 205
+        },
+        "employerHSA": {
+          "employee": 600,
+          "employeeSpouse": 1200,
+          "employeeChildren": 1200,
+          "family": 1200
+        },
+        "services": {
+          "pcp": {
+            "kind": "coinsurance",
+            "rate": 0.1
+          },
+          "specialist": {
+            "kind": "coinsurance",
+            "rate": 0.1
+          },
+          "telehealth": {
+            "kind": "coinsurance",
+            "rate": 0
+          },
+          "urgentCare": {
+            "kind": "coinsurance",
+            "rate": 0.1
+          },
+          "emergencyRoom": {
+            "kind": "coinsurance",
+            "rate": 0.1
+          },
+          "inpatient": {
+            "kind": "coinsurance",
+            "rate": 0.1
+          },
+          "outpatientSurgery": {
+            "kind": "coinsurance",
+            "rate": 0.1
+          },
+          "mentalHealth": {
+            "kind": "coinsurance",
+            "rate": 0.1
+          },
+          "physicalTherapy": {
+            "kind": "coinsurance",
+            "rate": 0.1
+          },
+          "chiroAcupuncture": {
+            "kind": "coinsurance",
+            "rate": 0.1
+          },
+          "labXray": {
+            "kind": "coinsurance",
+            "rate": 0.1
+          },
+          "echo": {
+            "kind": "coinsurance",
+            "rate": 0.1
+          },
+          "imaging": {
+            "kind": "coinsurance",
+            "rate": 0.1
+          },
+          "rxGeneric": {
+            "kind": "copayAfterDeductible",
+            "amount": 12
+          },
+          "rxPreferred": {
+            "kind": "copayAfterDeductible",
+            "amount": 50
+          },
+          "rxNonPreferred": {
+            "kind": "copayAfterDeductible",
+            "amount": 90
+          },
+          "rxSpecialty": {
+            "kind": "specialty",
+            "rate": 0.2,
+            "maxPerFill": 350,
+            "afterDeductible": true
+          }
+        },
+        "mailOrder": {
+          "rxGeneric": {
+            "kind": "copayAfterDeductible",
+            "amount": 24
+          },
+          "rxPreferred": {
+            "kind": "copayAfterDeductible",
+            "amount": 125
+          },
+          "rxNonPreferred": {
+            "kind": "copayAfterDeductible",
+            "amount": 225
+          }
+        },
+        "notes": [
+          "HSA-eligible: you can contribute to a health savings account, and the employer adds the amount shown.",
+          "Everything except preventive care is full price until the deductible is met, then 10% (telehealth: no charge).",
+          "All prescriptions are modeled at full price until the deductible is met. Many HSA plans cover drugs on a preventive list before the deductible; check yours."
+        ],
+        "sbc": {
+          "outOfNetwork": {
+            "covered": true,
+            "emergencyCovered": true,
+            "deductibleIndividual": 6000,
+            "deductibleFamily": 12000,
+            "oopMaxIndividual": 12800,
+            "oopMaxFamily": 25600,
+            "typicalCoinsurance": 0.4
+          },
+          "notInOopLimit": [
+            "Premiums",
+            "Balance-billing charges",
+            "Penalties for not getting prior authorization",
+            "Health care this plan doesn't cover"
+          ],
+          "coveredBeforeDeductible": [
+            "Preventive care",
+            "Preventive drugs on the plan's list"
+          ],
+          "otherRows": [
+            {
+              "label": "Durable medical equipment",
+              "inNetwork": "10% coinsurance",
+              "outOfNetwork": "40% coinsurance",
+              "limits": "Prior authorization required; $300 penalty out-of-network without it."
+            },
+            {
+              "label": "Home health care",
+              "inNetwork": "10% coinsurance",
+              "outOfNetwork": "40% coinsurance",
+              "limits": "Limited to 60 visits per year."
+            },
+            {
+              "label": "Ambulance (emergency transportation)",
+              "inNetwork": "10% coinsurance",
+              "outOfNetwork": "10% coinsurance"
+            },
+            {
+              "label": "Skilled nursing care",
+              "inNetwork": "10% coinsurance",
+              "outOfNetwork": "40% coinsurance",
+              "limits": "Limited to 45 days per year."
+            },
+            {
+              "label": "Hospice services",
+              "inNetwork": "10% coinsurance",
+              "outOfNetwork": "40% coinsurance"
+            },
+            {
+              "label": "Habilitation services",
+              "inNetwork": "10% coinsurance",
+              "outOfNetwork": "40% coinsurance",
+              "limits": "Limited to 30 visits per year."
+            },
+            {
+              "label": "Childbirth: facility services",
+              "inNetwork": "10% coinsurance",
+              "outOfNetwork": "40% coinsurance"
+            },
+            {
+              "label": "Children's eye exam",
+              "inNetwork": "Not covered",
+              "outOfNetwork": "Not covered"
+            },
+            {
+              "label": "Children's glasses",
+              "inNetwork": "Not covered",
+              "outOfNetwork": "Not covered"
+            },
+            {
+              "label": "Children's dental check-up",
+              "inNetwork": "Not covered",
+              "outOfNetwork": "Not covered"
+            }
+          ],
+          "excludedServices": [
+            "Cosmetic surgery",
+            "Dental care (Adult)",
+            "Hearing aids",
+            "Long-term care",
+            "Private-duty nursing",
+            "Routine foot care",
+            "Weight loss programs"
+          ],
+          "otherCoveredServices": [
+            "Acupuncture (12 visits per year)",
+            "Bariatric surgery",
+            "Chiropractic care (24 visits per year)",
+            "Infertility treatment"
+          ],
+          "limits": [
+            {
+              "service": "inpatient",
+              "text": "Prior authorization required; $300 penalty out-of-network without it."
+            },
+            {
+              "service": "outpatientSurgery",
+              "text": "Prior authorization required; $300 penalty out-of-network without it."
+            },
+            {
+              "service": "imaging",
+              "text": "Prior authorization required; $300 penalty out-of-network without it."
+            },
+            {
+              "service": "physicalTherapy",
+              "text": "Limited to 30 visits per year."
+            },
+            {
+              "service": "chiroAcupuncture",
+              "text": "Limited to 24 visits per year."
+            }
+          ],
+          "examples": [
+            {
+              "key": "baby",
+              "youPay": 3970,
+              "totalCost": 12700
+            },
+            {
+              "key": "diabetes",
+              "youPay": 3420,
+              "totalCost": 5600
+            },
+            {
+              "key": "fracture",
+              "youPay": 2800,
+              "totalCost": 2800
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "household": {
+    "schemaVersion": 2,
+    "tier": "family",
+    "people": [
+      {
+        "id": "adult-1",
+        "name": "Adult 1",
+        "ageBand": "adult",
+        "riskLevel": "typical",
+        "blocks": [
+          {
+            "blockId": "monthly-generic"
+          }
+        ],
+        "usage": {
+          "pcpVisits": 1,
+          "specialistVisits": 0,
+          "telehealthVisits": 0,
+          "urgentCareVisits": 0,
+          "emergencyRoomVisits": 0,
+          "hospitalStays": 0,
+          "hospitalDaysPerStay": 3,
+          "outpatientSurgeries": 0,
+          "mentalHealthVisits": 0,
+          "physicalTherapyVisits": 0,
+          "chiroAcupunctureVisits": 0,
+          "labXrayCount": 0,
+          "echoCount": 0,
+          "imagingCount": 0,
+          "genericRxPerMonth": 1,
+          "preferredRxPerMonth": 0,
+          "nonPreferredRxPerMonth": 0,
+          "specialtyRxPerMonth": 0,
+          "pregnancy": false
+        }
+      },
+      {
+        "id": "adult-2",
+        "name": "Adult 2",
+        "ageBand": "adult",
+        "riskLevel": "typical",
+        "blocks": [],
+        "usage": {
+          "pcpVisits": 1,
+          "specialistVisits": 2,
+          "telehealthVisits": 0,
+          "urgentCareVisits": 0,
+          "emergencyRoomVisits": 0,
+          "hospitalStays": 0,
+          "hospitalDaysPerStay": 3,
+          "outpatientSurgeries": 0,
+          "mentalHealthVisits": 0,
+          "physicalTherapyVisits": 0,
+          "chiroAcupunctureVisits": 0,
+          "labXrayCount": 0,
+          "echoCount": 0,
+          "imagingCount": 0,
+          "genericRxPerMonth": 0,
+          "preferredRxPerMonth": 0,
+          "nonPreferredRxPerMonth": 0,
+          "specialtyRxPerMonth": 0,
+          "pregnancy": false
+        }
+      },
+      {
+        "id": "child-1",
+        "name": "Child 1",
+        "ageBand": "child",
+        "riskLevel": "typical",
+        "blocks": [],
+        "usage": {
+          "pcpVisits": 2,
+          "specialistVisits": 0,
+          "telehealthVisits": 0,
+          "urgentCareVisits": 0,
+          "emergencyRoomVisits": 0,
+          "hospitalStays": 0,
+          "hospitalDaysPerStay": 3,
+          "outpatientSurgeries": 0,
+          "mentalHealthVisits": 0,
+          "physicalTherapyVisits": 0,
+          "chiroAcupunctureVisits": 0,
+          "labXrayCount": 0,
+          "echoCount": 0,
+          "imagingCount": 0,
+          "genericRxPerMonth": 0,
+          "preferredRxPerMonth": 0,
+          "nonPreferredRxPerMonth": 0,
+          "specialtyRxPerMonth": 0,
+          "pregnancy": false
+        }
+      },
+      {
+        "id": "child-2",
+        "name": "Child 2",
+        "ageBand": "infant",
+        "riskLevel": "typical",
+        "blocks": [],
+        "usage": {
+          "pcpVisits": 2,
+          "specialistVisits": 0,
+          "telehealthVisits": 0,
+          "urgentCareVisits": 1,
+          "emergencyRoomVisits": 0,
+          "hospitalStays": 0,
+          "hospitalDaysPerStay": 3,
+          "outpatientSurgeries": 0,
+          "mentalHealthVisits": 0,
+          "physicalTherapyVisits": 0,
+          "chiroAcupunctureVisits": 0,
+          "labXrayCount": 0,
+          "echoCount": 0,
+          "imagingCount": 0,
+          "genericRxPerMonth": 0,
+          "preferredRxPerMonth": 0,
+          "nonPreferredRxPerMonth": 0,
+          "specialtyRxPerMonth": 0,
+          "pregnancy": false
+        }
+      }
+    ]
+  },
+  "priceBasis": {
+    "overrides": {}
+  },
+  "priceLevel": "typical",
+  "options": {
+    "tier1Providers": false,
+    "mailOrder": false
+  },
+  "tax": {
+    "enabled": true,
+    "mode": "estimate",
+    "income": 100000,
+    "filingStatus": "marriedJoint",
+    "state": null,
+    "federalRate": 22,
+    "stateRate": 0,
+    "payrollRate": 7.65,
+    "hsaContribution": 7000,
+    "fsaContribution": 0,
+    "employerHsaMinPerPaycheck": {
+      "employee": 10,
+      "employeeSpouse": 20,
+      "employeeChildren": 20,
+      "family": 20
+    }
+  },
+  "risks": []
+}

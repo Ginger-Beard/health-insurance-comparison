@@ -1,0 +1,30 @@
+{
+  "_comment": "MEPS HC 2024 file IDs and code values. Every code below was read from the 2024 codebooks (hNNNcb.pdf). For a new data year, copy this file, change year/yy/file ids, and RE-CHECK every code in the new codebooks: MEPS renames variables (2-digit year suffix, _M18-style suffixes) and recodes categories.",
+  "year": "2024",
+  "yy": "24",
+  "files": {
+    "fyc": {"id": "h256", "dat": "h256.dat", "puf": "HC-256", "title": "2024 Full Year Consolidated Data File"},
+    "rx":  {"id": "h254a", "dat": "h254a.dat", "puf": "HC-254A", "title": "2024 Prescribed Medicines File"},
+    "ip":  {"id": "h254d", "dat": "h254d.dat", "puf": "HC-254D", "title": "2024 Hospital Inpatient Stays File"},
+    "er":  {"id": "h254e", "dat": "h254e.dat", "puf": "HC-254E", "title": "2024 Emergency Room Visits File"},
+    "op":  {"id": "h254f", "dat": "h254f.dat", "puf": "HC-254F", "title": "2024 Outpatient Visits File"},
+    "ob":  {"id": "h254g", "dat": "h254g.dat", "puf": "HC-254G", "title": "2024 Office-Based Medical Provider Visits File"}
+  },
+  "ageBands": {"infant": [0, 1], "child": [2, 17], "adult": [18, 64]},
+  "regions": {"1": "Northeast", "2": "Midwest", "3": "South", "4": "West"},
+  "codes": {
+    "insurcAnyPrivateUnder65": 1,
+    "pcpSpecialties": [6, 8, 10, 14, 21, 24],
+    "specialistSpecialties": [1, 3, 4, 5, 7, 9, 11, 12, 15, 16, 18, 19, 20, 22, 25, 26, 27, 29, 31, 32, 33],
+    "problemVisitCategories": [2, 3, 5],
+    "npPaTypes": [8, 11],
+    "vstMentalHealth": 4,
+    "vstEmergencyOffice": 3,
+    "medpPT": 10,
+    "medpChiro": 2,
+    "medpAcupuncture": 1,
+    "rsnGiveBirthMother": 4,
+    "rsnBirthRelated": [4, 5, 6],
+    "oncologyHematologySpecialties": [12, 18]
+  }
+}

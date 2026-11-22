@@ -1,0 +1,101 @@
+# Synthetic SBC: invented insurer and plan. An exclusive-provider plan with NO out-of-network
+# coverage ("Not covered" down the whole column), "$X copay/visit" cells whose deductible
+# status comes only from the page-1 list (office visits, urgent care, emergency room,
+# generic drugs), a copay after the deductible on imaging, a per-admission hospital copay,
+# a capped specialty drug with the deductible waived, telehealth inside the office-visit
+# cell, and chiropractic care that is not covered.
+=== HEADER
+Summary of Benefits and Coverage: What this Plan Covers & What You Pay For Covered Services
+Coverage Period: Beginning on or after 01/01/2027
+Harborline Health Plan, Inc.: Coastal Select EPO
+Coverage for: Individual + Family | Plan Type: EPO
+=== QUESTIONS
+What is the overall deductible? | $750 individual / $1,500 family | Generally, you must pay all of the costs from providers up to the deductible amount before this plan begins to pay. If you have other family members on the plan, each family member must meet their own individual deductible until the total amount of deductible expenses paid by all family members meets the overall family deductible.
+Are there services covered before you meet your deductible? | Yes. Office visits, urgent care, emergency room services, generic drugs and preventive care are covered before you meet your deductible. | This plan covers some items and services even if you haven't yet met the deductible amount.
+Are there other deductibles for specific services? | No. | You don't have to meet deductibles for specific services.
+What is the out-of-pocket limit for this plan? | $5,000 individual / $10,000 family | The out-of-pocket limit is the most you could pay in a year for covered services. If you have other family members in this plan, they have to meet their own out-of-pocket limits until the overall family out-of-pocket limit has been met.
+What is not included in the out-of-pocket limit? | Premiums and health care this plan doesn't cover. | Even though you pay these expenses, they don't count toward the out-of-pocket limit.
+Will you pay less if you use a network provider? | Yes. This plan only covers network providers except in an emergency. | This plan uses a provider network.
+Do you need a referral to see a specialist? | No. | You can see the specialist you choose without a referral.
+=== SERVICES
+Common Medical Event | Services You May Need | In-Network Provider (You will pay the least) | Out-of-Network Provider (You will pay the most) | Limitations, Exceptions, & Other Important Information
+If you visit a health care provider's office or clinic | Primary care visit to treat an injury or illness | $25 copay/office visit<br>$10 copay/virtual visit | Not covered | None
+| Specialist visit | $45 copay/office visit | Not covered | None
+| Preventive care/screening/immunization | No charge | Not covered | None
+If you have a test | Diagnostic test (x-ray, blood work) | No charge | Not covered | None
+| Imaging (CT/PET scans, MRIs) | $150 copay/procedure after deductible | Not covered | Prior authorization required.
+If you need drugs to treat your illness or condition | Generic drugs | $15 copay (30-day supply)<br>$30 copay (90-day supply via mail) | Not covered | None
+| Preferred brand drugs | $40 copay (30-day supply)<br>$80 copay (90-day supply via mail) | Not covered | None
+| Non-preferred brand drugs | $80 copay (30-day supply)<br>$160 copay (90-day supply via mail) | Not covered | None
+| Specialty drugs | 50% coinsurance, up to $500 per fill<br>Deductible does not apply | Not covered | None
+If you have outpatient surgery | Facility fee (e.g., ambulatory surgery center) | $300 copay<br>Deductible does not apply | Not covered | None
+| Physician/surgeon fees | No charge | Not covered | None
+If you need immediate medical attention | Emergency room care | $350 copay/visit | $350 copay/visit | Copay waived if admitted.
+| Emergency medical transportation | $100 copay/trip | $100 copay/trip | None
+| Urgent care | $50 copay/visit | Not covered | None
+If you have a hospital stay | Facility fee (e.g., hospital room) | $1,000 copay/admission<br>Deductible does not apply | Not covered | None
+| Physician/surgeon fees | No charge | Not covered | None
+If you need mental health, behavioral health, or substance abuse services | Outpatient services | $25 copay/office visit<br>No charge/other outpatient services | Not covered | None
+| Inpatient services | $1,000 copay/admission<br>Deductible does not apply | Not covered | None
+If you are pregnant | Office visits | No charge | Not covered | None
+| Childbirth/delivery professional services | No charge | Not covered | None
+| Childbirth/delivery facility services | $1,000 copay/admission<br>Deductible does not apply | Not covered | None
+If you need help recovering or have other special health needs | Home health care | No charge | Not covered | None
+| Rehabilitation services | $25 copay/visit | Not covered | 30 visits per year.
+| Habilitation services | $25 copay/visit | Not covered | None
+| Chiropractic care | Not covered | Not covered | None
+| Skilled nursing care | No charge | Not covered | None
+| Durable medical equipment | 20% coinsurance | Not covered | None
+| Hospice services | No charge | Not covered | None
+If your child needs dental or eye care | Children's eye exam | Not covered | Not covered | None
+| Children's glasses | Not covered | Not covered | None
+| Children's dental check-up | Not covered | Not covered | None
+=== EXCLUDED
+Acupuncture
+Bariatric surgery
+Chiropractic care
+Cosmetic surgery
+Dental care (Adult)
+Hearing aids
+Infertility treatment
+Long-term care
+Non-emergency care when traveling outside the United States or its territories
+Private-duty nursing
+Routine eye care (Adult)
+Weight loss programs
+=== OTHER_COVERED
+Routine foot care
+=== EXAMPLES
+--- Peg is Having a Baby
+The plan's overall deductible $750
+Specialist copayment $45
+Hospital (facility) copayment $1,000
+Other coinsurance 0%
+Total Example Cost $12,700
+Deductibles $750
+Copayments $1,100
+Coinsurance $0
+Limits or exclusions $60
+The total Peg would pay is $1,910
+--- Managing Joe's Type 2 Diabetes
+The plan's overall deductible $750
+Specialist copayment $45
+Hospital (facility) copayment $1,000
+Other coinsurance 0%
+Total Example Cost $5,600
+Deductibles $200
+Copayments $800
+Coinsurance $0
+Limits or exclusions $20
+The total Joe would pay is $1,020
+--- Mia's Simple Fracture
+The plan's overall deductible $750
+Specialist copayment $45
+Hospital (facility) copayment $1,000
+Other coinsurance 0%
+Total Example Cost $2,800
+Deductibles $750
+Copayments $475
+Coinsurance $0
+Limits or exclusions $0
+The total Mia would pay is $1,225

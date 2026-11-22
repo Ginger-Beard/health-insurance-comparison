@@ -1,0 +1,99 @@
+# Synthetic SBC: invented insurer and plan. An HSA-qualified high-deductible plan with an
+# AGGREGATE family deductible, "No charge after deductible" cells, copays after the
+# deductible on drugs, a separate telehealth row, drug rows named "Preferred generic (Tier 1)"
+# etc. with retail and mail amounts on one line, uncapped specialty coinsurance, and a
+# separate chiropractic row.
+=== HEADER
+Summary of Benefits and Coverage: What this Plan Covers & What You Pay For Covered Services
+Bluepeak Health Cooperative: Summit Saver HSA 3200
+Coverage Period: 07/01/2027 - 06/30/2028
+Coverage for: Self Only and Family | Plan Type: HDHP
+=== QUESTIONS
+What is the overall deductible? | $3,200 self-only coverage / $6,400 family coverage (in-network)<br>$6,400 / $12,800 out-of-network | Generally, you must pay all of the costs from providers up to the deductible amount before this plan begins to pay. If you have other family members on the policy, the overall family deductible must be met before the plan begins to pay.
+Are there services covered before you meet your deductible? | Yes. Preventive care and preventive prescription drugs are covered before you meet your deductible. | This plan covers some items and services even if you haven't yet met the deductible amount.
+Are there other deductibles for specific services? | No. | You don't have to meet deductibles for specific services.
+What is the out-of-pocket limit for this plan? | $6,000 self-only coverage / $12,000 family coverage (in-network); $12,000 / $24,000 out-of-network | The out-of-pocket limit is the most you could pay in a year for covered services. If you have other family members in this plan, the overall family out-of-pocket limit must be met.
+What is not included in the out-of-pocket limit? | Premiums, balance-billing charges, and health care this plan doesn't cover. | Even though you pay these expenses, they don't count toward the out-of-pocket limit.
+Will you pay less if you use a network provider? | Yes. Visit bluepeak.example/find-care. | This plan uses a provider network.
+Do you need a referral to see a specialist? | No. | You can see the specialist you choose without a referral.
+=== SERVICES
+Common Medical Event | Services You May Need | Participating Provider (You will pay the least) | Non-Participating Provider (You will pay the most) | Limitations, Exceptions, & Other Important Information
+If you visit a health care provider's office or clinic | Primary care visit to treat an injury or illness | 10% coinsurance after deductible | 30% coinsurance after deductible | None
+| Specialist visit | 10% coinsurance after deductible | 30% coinsurance after deductible | None
+| Telehealth visit | $10 copay after deductible | Not covered | Through the plan's virtual care vendor.
+| Preventive care/screening/immunization | No charge | 30% coinsurance after deductible | None
+If you have a test | Diagnostic test (x-ray, blood work) | No charge after deductible | 30% coinsurance after deductible | None
+| Imaging (CT/PET scans, MRIs) | 10% coinsurance after deductible | 30% coinsurance after deductible | Prior authorization required.
+If you need drugs to treat your illness or condition | Preferred generic (Tier 1) | $10 copay after deductible (retail); $20 copay after deductible (mail order) | Not covered | Preventive drugs: no charge, deductible does not apply.
+| Preferred brand (Tier 2) | $40 copay after deductible (retail); $80 copay after deductible (mail order) | Not covered | None
+| Non-preferred brand (Tier 3) | $75 copay after deductible (retail); $150 copay after deductible (mail order) | Not covered | None
+| Specialty (Tier 4) | 20% coinsurance after deductible | Not covered | None
+If you have outpatient surgery | Facility fee (e.g., ambulatory surgery center) | 10% coinsurance after deductible | 30% coinsurance after deductible | None
+| Physician/surgeon fees | 10% coinsurance after deductible | 30% coinsurance after deductible | None
+If you need immediate medical attention | Emergency room care | 10% coinsurance after deductible | 10% coinsurance after deductible | None
+| Emergency medical transportation | 10% coinsurance after deductible | 10% coinsurance after deductible | None
+| Urgent care | 10% coinsurance after deductible | 30% coinsurance after deductible | None
+If you have a hospital stay | Facility fee (e.g., hospital room) | 10% coinsurance after deductible | 30% coinsurance after deductible | Prior authorization required.
+| Physician/surgeon fees | 10% coinsurance after deductible | 30% coinsurance after deductible | None
+If you need mental health, behavioral health, or substance abuse services | Outpatient services | 10% coinsurance after deductible | 30% coinsurance after deductible | None
+| Inpatient services | 10% coinsurance after deductible | 30% coinsurance after deductible | None
+If you are pregnant | Office visits | 10% coinsurance after deductible | 30% coinsurance after deductible | None
+| Childbirth/delivery professional services | 10% coinsurance after deductible | 30% coinsurance after deductible | None
+| Childbirth/delivery facility services | 10% coinsurance after deductible | 30% coinsurance after deductible | None
+If you need help recovering or have other special health needs | Home health care | 10% coinsurance after deductible | 30% coinsurance after deductible | None
+| Rehabilitation services | 10% coinsurance after deductible | 30% coinsurance after deductible | 20 visits per year.
+| Chiropractic care | 10% coinsurance after deductible | 30% coinsurance after deductible | 12 visits per year.
+| Habilitation services | 10% coinsurance after deductible | 30% coinsurance after deductible | None
+| Skilled nursing care | 10% coinsurance after deductible | 30% coinsurance after deductible | None
+| Durable medical equipment | 10% coinsurance after deductible | 30% coinsurance after deductible | None
+| Hospice services | No charge after deductible | 30% coinsurance after deductible | None
+If your child needs dental or eye care | Children's eye exam | Not covered | Not covered | None
+| Children's glasses | Not covered | Not covered | None
+| Children's dental check-up | Not covered | Not covered | None
+=== EXCLUDED
+Acupuncture
+Cosmetic surgery
+Dental care (Adult)
+Hearing aids
+Long-term care
+Private-duty nursing
+Routine eye care (Adult)
+Weight loss programs
+=== OTHER_COVERED
+Bariatric surgery
+Chiropractic care (12 visits per year)
+Infertility treatment
+=== EXAMPLES
+--- Peg is Having a Baby
+The plan's overall deductible $3,200
+Specialist coinsurance 10%
+Hospital (facility) coinsurance 10%
+Other coinsurance 10%
+Total Example Cost $12,700
+Deductibles $3,200
+Copayments $0
+Coinsurance $900
+Limits or exclusions $60
+The total Peg would pay is $4,160
+--- Managing Joe's Type 2 Diabetes
+The plan's overall deductible $3,200
+Specialist coinsurance 10%
+Hospital (facility) coinsurance 10%
+Other coinsurance 10%
+Total Example Cost $5,600
+Deductibles $3,200
+Copayments $300
+Coinsurance $100
+Limits or exclusions $20
+The total Joe would pay is $3,620
+--- Mia's Simple Fracture
+The plan's overall deductible $3,200
+Specialist coinsurance 10%
+Hospital (facility) coinsurance 10%
+Other coinsurance 10%
+Total Example Cost $2,800
+Deductibles $2,800
+Copayments $0
+Coinsurance $0
+Limits or exclusions $0
+The total Mia would pay is $2,800

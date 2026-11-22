@@ -1,0 +1,58 @@
+# Data notice
+
+The project's code is licensed under the MIT License ([LICENSE](../LICENSE)). This file lists every data file bundled in the repository, where each figure comes from, the basis on which the project ships it, and the attribution its publisher asks for. Source rules: [docs/SOURCE_POLICIES.md](../docs/SOURCE_POLICIES.md). This is the maintainers' reading of published terms, not legal advice.
+
+Figures are facts restated with a link to their source; no publisher's page text, table layout, PDF or data file is copied into the repository. Government seals and logos are not used. This project is not affiliated with or endorsed by the IRS, CDC, ATSDR, HHS, the United States Government or any state.
+
+## Bundled data files
+
+| File | Contents | Where the figures come from | Basis |
+| --- | --- | --- | --- |
+| `data/tax/2027.json` (`federal`, `payroll`, `hsa`, `fsa`) | Federal brackets and standard deductions, payroll rates and wage base, HSA/HDHP limits, FSA limits | Internal Revenue Service: Rev. Proc. 2026-35, Rev. Proc. 2026-24, Publication 15 (2027, draft), Publication 15-B (2026), Publication 969, Topics no. 751 and 560 | US federal work, not subject to copyright (17 U.S.C. 105); IRS: "may be freely copied. Credit is requested." |
+| `data/tax/2027.json` (`states`) | State rates, brackets, standard deductions and exemptions, HSA, Section 125 and healthcare FSA treatment, local-tax notes, agency links | Each state's own revenue department or statute (or, for Colorado, its legislature's measure text and Secretary of State abstract), with every source per state in [docs/STATE_TAX_SOURCES.md](../docs/STATE_TAX_SOURCES.md). Every entry has figures; field groups not confirmed from the state's own publication are marked `unconfirmed` and labelled in the app | Individual figures are facts taken from the government's own publication (not copied tables or text); no compiled third-party table is used; each state's site terms were read where readable (docs/SOURCE_POLICIES.md) |
+| `data/prices/2024.json` | Typical and high prices per visit, stay and fill (median, mean, quartiles, case count) for privately insured people under 65, national and by census region; small cells suppressed | Estimates computed by this project from AHRQ Medical Expenditure Panel Survey 2024 public-use files (HC-256, HC-254A, HC-254D, HC-254E, HC-254F, HC-254G), downloaded by hand by the maintainer on 2026-12-01 | US federal work; AHRQ asks users to cite AHRQ and MEPS; statistical reporting and analysis only; no small cells |
+| `data/utilization/2024.json` | Everyday care rates by age band (primary care doctor sick visits, emergency visits not admitted, hospital stays per person, share with outpatient surgery) and nights per stay | Same MEPS 2024 files, computed by this project | As above |
+| `data/profiles/2024.json` | Year profiles for the population estimate: within each of eight age bands (under 2 to 55-64), weighted spending bins of at least 11 surveyed people, each holding the bin's average events and payments by care category; bin weights and person-level means for checking | Same MEPS 2024 files, computed by this project (`data/research/scripts/build_profiles.py`) | As above; only bin averages over at least 11 people, no person identifiers or survey rows |
+| `data/research/utilization-v2.json` | Emergency-department visits per 100 people by age band (research note; not used by the app since the MEPS figures replaced it) | CDC National Center for Health Statistics, NCHS Data Brief No. 503 (2022 data) | US federal work; CDC: "is in the public domain, and may be freely used or reproduced without obtaining copyright permission"; attribution required |
+| `data/research/utilization-v2.json` | Spending-concentration figures (research note, not used by the app) | AHRQ Medical Expenditure Panel Survey, Statistical Brief 560 | US federal work; AHRQ asks users to cite AHRQ and MEPS |
+| `data/research/prices.json`, `data/research/scripts/*.json` | No sourced figures (labelled nulls); MEPS 2024 file IDs and code values; census-region state lists | MEPS file documentation (identifiers only) | US federal work |
+| `data/sample-workspace.json`, `tests/fixtures/`, `tests/sbc/fixtures/` | Fictional plans, households and synthetic SBC text | Invented for this project | MIT, like the code |
+| App defaults (`UNSOURCED_DEFAULT_PRICES` in `lib/priceBasis.ts`, urgent-care and care-pattern odds in `lib/riskBlocks.ts`) | Prices the survey cannot answer (urgent care, lab/X-ray, non-preferred brand, specialty drugs), fallbacks for suppressed cells, and the remaining odds | Unsourced round defaults chosen for this project, labelled "unsourced default" in the app | MIT, like the code |
+| `tests/fixtures/ratecommons-mock.ts` | A stand-in for the network-price service, for tests | Invented numbers in the service's response shapes; nothing copied from the service | MIT, like the code |
+
+**Nothing from RateCommons is bundled.** The optional "Network prices" lookup is run by the user's own browser, only when the user starts it; the prices it returns live in that browser (and in workspace files the user exports). See [docs/SOURCE_POLICIES.md](../docs/SOURCE_POLICIES.md).
+
+## Attribution text
+
+**RateCommons** (shown in the app wherever network prices are used; no data bundled):
+> Network prices from RateCommons (ratecommons.org), compiled from insurers' Transparency in Coverage files and hospitals' price files.
+
+Procedure codes appear only as bare numbers with labels written by this project; no code set's descriptor text is included.
+
+**Internal Revenue Service** (credit requested):
+> Source: Internal Revenue Service, Rev. Proc. 2026-35 (https://www.irs.gov/pub/irs-drop/rp-26-35.pdf), Rev. Proc. 2026-24 (https://www.irs.gov/pub/irs-drop/rp-26-24.pdf), Publication 15 (2027) draft (https://www.irs.gov/pub/irs-dft/p15--dft.pdf), Publication 15-B (https://www.irs.gov/publications/p15b), Publication 969 (https://www.irs.gov/publications/p969), Topics no. 751 and 560 (https://www.irs.gov/taxtopics/tc751, https://www.irs.gov/taxtopics/tc560), accessed 2026-11-22. This project is not affiliated with or endorsed by the IRS.
+
+**CDC / National Center for Health Statistics** (attribution and non-endorsement required; research note only, no CDC figure is used by the app):
+> Source: National Center for Health Statistics, Centers for Disease Control and Prevention, NCHS Data Brief No. 503, Emergency Department Visit Rates by Selected Characteristics: United States, 2022, https://www.cdc.gov/nchs/products/databriefs/db503.htm (accessed 2026-11-22). This project is not endorsed by CDC, ATSDR, HHS or the United States Government.
+
+**AHRQ MEPS** (citation requested). For the shipped price and utilization tables (carried in each file's `citation` field, shown in the app's "About this estimate" and in the README):
+> Source: Agency for Healthcare Research and Quality, Medical Expenditure Panel Survey (MEPS), 2024 Full Year Consolidated Data File (HC-256), 2024 Prescribed Medicines File (HC-254A), 2024 Hospital Inpatient Stays File (HC-254D), 2024 Emergency Room Visits File (HC-254E), 2024 Outpatient Visits File (HC-254F), 2024 Office-Based Medical Provider Visits File (HC-254G), https://meps.ahrq.gov/data_stats/download_data_files.jsp. Estimates computed by this project from MEPS public-use data.
+
+For the research note (`data/research/utilization-v2.json`, not used by the app):
+> Source: Agency for Healthcare Research and Quality, Medical Expenditure Panel Survey (MEPS), Statistical Brief 560, https://meps.ahrq.gov/data_files/publications/st560/stat560.shtml.
+
+Any other number the project computes from MEPS files must add: "Estimates computed by this project from MEPS public-use data." The price and utilization tables ship only aggregate estimates over at least 60 cases; the profile table ships only weighted averages over bins of at least 11 people (the script refuses to write a smaller bin). No survey rows, person identifiers or file contents are committed.
+
+**CMS** (no CMS figure is bundled yet; the inflation factors from the NHE projections were not applied, see docs/SOURCE_POLICIES.md). If one is added:
+> Source: Centers for Medicare & Medicaid Services, [dataset, year], [URL] (accessed [date]).
+
+Files carrying CPT descriptors also need the AMA notice; read it before shipping any such file.
+
+**State revenue departments:**
+> Source: [state agency], [publication], [URL] (accessed [date]), as listed in docs/STATE_TAX_SOURCES.md.
+
+District of Columbia: DC government web content is licensed under the Creative Commons Attribution 3.0 License (dc.gov terms and conditions); the DC figures are credited to the DC Office of Tax and Revenue, https://otr.cfo.dc.gov/page/dc-individual-and-fiduciary-income-tax-rates.
+
+Colorado: the bundled Colorado figures come from the Colorado General Assembly's measure text and Blue Book (leg.colorado.gov) and the Secretary of State's certified abstract (coloradosos.gov), not from CDOR open data. If Colorado open data is ever redistributed, the CDOR open-data terms require: "The data made available here may have been modified for use from its original source, which is the State of Colorado."
+
+Michigan: the bundled Michigan figures come from the Michigan Compiled Laws on legislature.mi.gov (not michigan.gov, whose terms prohibit automated access).

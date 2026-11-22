@@ -1,0 +1,746 @@
+{
+ "dataYear": 2024,
+ "population": "People under 65 with any private health insurance during 2024 (MEPS INSURC24 = 1), all census regions; events with a positive total payment, flat-fee legs excluded.",
+ "fileIds": [
+  "h256",
+  "h254a",
+  "h254d",
+  "h254e",
+  "h254f",
+  "h254g"
+ ],
+ "downloadedOn": "2026-12-01",
+ "source": "Agency for Healthcare Research and Quality, Medical Expenditure Panel Survey (MEPS)",
+ "citation": "Source: Agency for Healthcare Research and Quality, Medical Expenditure Panel Survey (MEPS), 2024 Full Year Consolidated Data File (HC-256), 2024 Prescribed Medicines File (HC-254A), 2024 Hospital Inpatient Stays File (HC-254D), 2024 Emergency Room Visits File (HC-254E), 2024 Outpatient Visits File (HC-254F), 2024 Office-Based Medical Provider Visits File (HC-254G), https://meps.ahrq.gov/data_stats/download_data_files.jsp. Estimates computed by this project from MEPS public-use data.",
+ "computedBy": "Estimates computed by this project from MEPS public-use data.",
+ "suppression": "Cells resting on fewer than 60 events or persons, or with a relative standard error above 30%, are suppressed (no numbers); the app falls back to the national figure, then to a labelled unsourced default.",
+ "dollars": "Total payments from all sources (insurer, patient and others) in 2024 dollars, not adjusted for inflation.",
+ "generatedBy": "data/research/scripts/export_tables.py",
+ "units": "Dollars per event (per stay for stays, per night for inpatientPaymentPerNight, nights for inpatientNightsPerStay).",
+ "measures": {
+  "pcpVisit": {
+   "national": {
+    "mean": 251,
+    "median": 158,
+    "p25": 104,
+    "p75": 254,
+    "n": 3668,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "mean": 238,
+     "median": 156,
+     "p25": 103,
+     "p75": 259,
+     "n": 544,
+     "reliability": "reliable"
+    },
+    "Midwest": {
+     "mean": 261,
+     "median": 168,
+     "p25": 105,
+     "p75": 275,
+     "n": 897,
+     "reliability": "reliable"
+    },
+    "South": {
+     "mean": 212,
+     "median": 145,
+     "p25": 103,
+     "p75": 218,
+     "n": 1294,
+     "reliability": "reliable"
+    },
+    "West": {
+     "mean": 305,
+     "median": 173,
+     "p25": 107,
+     "p75": 300,
+     "n": 933,
+     "reliability": "reliable"
+    }
+   },
+   "description": "In-person office visit to a primary care doctor for a problem (not a check-up); total payment for the visit.",
+   "mepsDomain": "pcpSickVisitInPerson"
+  },
+  "specialistVisit": {
+   "national": {
+    "mean": 686,
+    "median": 219,
+    "p25": 125,
+    "p75": 463,
+    "n": 6086,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "mean": 530,
+     "median": 226,
+     "p25": 134,
+     "p75": 371,
+     "n": 995,
+     "reliability": "reliable"
+    },
+    "Midwest": {
+     "mean": 799,
+     "median": 221,
+     "p25": 128,
+     "p75": 509,
+     "n": 1294,
+     "reliability": "reliable"
+    },
+    "South": {
+     "mean": 589,
+     "median": 191,
+     "p25": 116,
+     "p75": 372,
+     "n": 2297,
+     "reliability": "reliable"
+    },
+    "West": {
+     "mean": 872,
+     "median": 309,
+     "p25": 139,
+     "p75": 672,
+     "n": 1500,
+     "reliability": "reliable"
+    }
+   },
+   "description": "In-person office visit to a non-primary-care specialist doctor for a problem; total payment for the visit.",
+   "mepsDomain": "specialistVisitInPerson"
+  },
+  "specialistVisitExclOncHem": {
+   "national": {
+    "mean": 606,
+    "median": 204,
+    "p25": 122,
+    "p75": 421,
+    "n": 5443,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "mean": 532,
+     "median": 226,
+     "p25": 134,
+     "p75": 370,
+     "n": 975,
+     "reliability": "reliable"
+    },
+    "Midwest": {
+     "mean": 552,
+     "median": 211,
+     "p25": 126,
+     "p75": 472,
+     "n": 1204,
+     "reliability": "reliable"
+    },
+    "South": {
+     "mean": 555,
+     "median": 184,
+     "p25": 114,
+     "p75": 361,
+     "n": 2058,
+     "reliability": "reliable"
+    },
+    "West": {
+     "mean": 824,
+     "median": 233,
+     "p25": 127,
+     "p75": 589,
+     "n": 1206,
+     "reliability": "reliable"
+    }
+   },
+   "description": "As specialistVisit, excluding oncology and hematology visits, which include treatment and average about twice the other specialties; used for the high level.",
+   "mepsDomain": "specialistVisitInPersonExclOncHem"
+  },
+  "telehealthVisit": {
+   "national": {
+    "mean": 292,
+    "median": 150,
+    "p25": 100,
+    "p75": 242,
+    "n": 1782,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "mean": 267,
+     "median": 155,
+     "p25": 103,
+     "p75": 262,
+     "n": 321,
+     "reliability": "reliable"
+    },
+    "Midwest": {
+     "mean": 320,
+     "median": 157,
+     "p25": 131,
+     "p75": 223,
+     "n": 355,
+     "reliability": "reliable"
+    },
+    "South": {
+     "mean": 262,
+     "median": 141,
+     "p25": 92,
+     "p75": 213,
+     "n": 617,
+     "reliability": "reliable"
+    },
+    "West": {
+     "mean": 323,
+     "median": 158,
+     "p25": 100,
+     "p75": 247,
+     "n": 489,
+     "reliability": "reliable"
+    }
+   },
+   "description": "Telehealth (phone or video) office-based visit other than counseling; total payment.",
+   "mepsDomain": "telehealthVisitNonMentalHealth"
+  },
+  "mentalHealthVisit": {
+   "national": {
+    "mean": 190,
+    "median": 149,
+    "p25": 109,
+    "p75": 188,
+    "n": 12976,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "mean": 202,
+     "median": 150,
+     "p25": 115,
+     "p75": 195,
+     "n": 3031,
+     "reliability": "reliable"
+    },
+    "Midwest": {
+     "mean": 203,
+     "median": 150,
+     "p25": 106,
+     "p75": 184,
+     "n": 3298,
+     "reliability": "reliable"
+    },
+    "South": {
+     "mean": 167,
+     "median": 137,
+     "p25": 100,
+     "p75": 180,
+     "n": 3270,
+     "reliability": "reliable"
+    },
+    "West": {
+     "mean": 196,
+     "median": 149,
+     "p25": 109,
+     "p75": 200,
+     "n": 3377,
+     "reliability": "reliable"
+    }
+   },
+   "description": "Office-based psychotherapy or counseling visit, in person or telehealth, any provider type; total payment.",
+   "mepsDomain": "mentalHealthVisitOfficeAll"
+  },
+  "physicalTherapyVisit": {
+   "national": {
+    "mean": 213,
+    "median": 135,
+    "p25": 87,
+    "p75": 214,
+    "n": 6126,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "mean": 214,
+     "median": 125,
+     "p25": 86,
+     "p75": 215,
+     "n": 1529,
+     "reliability": "reliable"
+    },
+    "Midwest": {
+     "mean": 228,
+     "median": 150,
+     "p25": 94,
+     "p75": 235,
+     "n": 1244,
+     "reliability": "reliable"
+    },
+    "South": {
+     "mean": 175,
+     "median": 114,
+     "p25": 82,
+     "p75": 175,
+     "n": 1694,
+     "reliability": "reliable"
+    },
+    "West": {
+     "mean": 248,
+     "median": 156,
+     "p25": 103,
+     "p75": 242,
+     "n": 1659,
+     "reliability": "reliable"
+    }
+   },
+   "description": "Office-based visit with a physical or occupational therapist; total payment.",
+   "mepsDomain": "physicalTherapyVisit"
+  },
+  "chiropractorVisit": {
+   "national": {
+    "mean": 149,
+    "median": 86,
+    "p25": 60,
+    "p75": 148,
+    "n": 3979,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "mean": 152,
+     "median": 79,
+     "p25": 60,
+     "p75": 152,
+     "n": 557,
+     "reliability": "reliable"
+    },
+    "Midwest": {
+     "mean": 144,
+     "median": 90,
+     "p25": 61,
+     "p75": 125,
+     "n": 1570,
+     "reliability": "reliable"
+    },
+    "South": {
+     "mean": 135,
+     "median": 75,
+     "p25": 60,
+     "p75": 147,
+     "n": 928,
+     "reliability": "reliable"
+    },
+    "West": {
+     "mean": 170,
+     "median": 90,
+     "p25": 60,
+     "p75": 160,
+     "n": 924,
+     "reliability": "reliable"
+    }
+   },
+   "description": "Office-based visit with a chiropractor; total payment.",
+   "mepsDomain": "chiropractorVisit"
+  },
+  "officeUltrasound": {
+   "national": {
+    "mean": 510,
+    "median": 238,
+    "p25": 148,
+    "p75": 605,
+    "n": 875,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "mean": 371,
+     "median": 186,
+     "p25": 160,
+     "p75": 367,
+     "n": 180,
+     "reliability": "reliable"
+    },
+    "Midwest": {
+     "suppressed": "median too uncertain (relative standard error above 30%)"
+    },
+    "South": {
+     "mean": 378,
+     "median": 227,
+     "p25": 100,
+     "p75": 372,
+     "n": 292,
+     "reliability": "reliable"
+    },
+    "West": {
+     "suppressed": "median too uncertain (relative standard error above 30%)"
+    }
+   },
+   "description": "Office-based visit where an ultrasound was the only test or service reported; total payment for the visit, including the test.",
+   "mepsDomain": "officeVisitWithUltrasoundOnly"
+  },
+  "hospitalOutpatientUltrasound": {
+   "national": {
+    "mean": 840,
+    "median": 580,
+    "p25": 276,
+    "p75": 1020,
+    "n": 229,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "suppressed": "fewer than 60 events or persons"
+    },
+    "Midwest": {
+     "mean": 980,
+     "median": 578,
+     "p25": 240,
+     "p75": 1105,
+     "n": 85,
+     "reliability": "reliable"
+    },
+    "South": {
+     "mean": 884,
+     "median": 616,
+     "p25": 266,
+     "p75": 1231,
+     "n": 63,
+     "reliability": "reliable"
+    },
+    "West": {
+     "suppressed": "fewer than 60 events or persons"
+    }
+   },
+   "description": "Hospital outpatient department visit where an ultrasound was the only test or service reported; facility plus doctor payment.",
+   "mepsDomain": "outpatientDeptWithUltrasoundOnly"
+  },
+  "officeMriCt": {
+   "national": {
+    "mean": 916,
+    "median": 336,
+    "p25": 151,
+    "p75": 1013,
+    "n": 413,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "suppressed": "fewer than 60 events or persons"
+    },
+    "Midwest": {
+     "mean": 1846,
+     "median": 902,
+     "p25": 279,
+     "p75": 3876,
+     "n": 100,
+     "reliability": "reliable"
+    },
+    "South": {
+     "mean": 803,
+     "median": 442,
+     "p25": 181,
+     "p75": 976,
+     "n": 138,
+     "reliability": "reliable"
+    },
+    "West": {
+     "suppressed": "median too uncertain (relative standard error above 30%)"
+    }
+   },
+   "description": "Office-based visit where an MRI or CT scan was the only test or service reported; total payment for the visit.",
+   "mepsDomain": "officeVisitWithMriCtOnly"
+  },
+  "hospitalOutpatientMriCt": {
+   "national": {
+    "mean": 1890,
+    "median": 796,
+    "p25": 348,
+    "p75": 1889,
+    "n": 305,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "suppressed": "fewer than 60 events or persons"
+    },
+    "Midwest": {
+     "suppressed": "relative standard error above 30%"
+    },
+    "South": {
+     "suppressed": "median too uncertain (relative standard error above 30%)"
+    },
+    "West": {
+     "suppressed": "relative standard error above 30%"
+    }
+   },
+   "description": "Hospital outpatient department visit where an MRI or CT scan was the only test or service reported; facility plus doctor payment.",
+   "mepsDomain": "outpatientDeptWithMriCtOnly"
+  },
+  "erVisitNotAdmitted": {
+   "national": {
+    "mean": 2593,
+    "median": 1614,
+    "p25": 621,
+    "p75": 3255,
+    "n": 1059,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "mean": 2733,
+     "median": 1807,
+     "p25": 965,
+     "p75": 3243,
+     "n": 154,
+     "reliability": "reliable"
+    },
+    "Midwest": {
+     "mean": 2601,
+     "median": 1771,
+     "p25": 721,
+     "p75": 3284,
+     "n": 205,
+     "reliability": "reliable"
+    },
+    "South": {
+     "mean": 2464,
+     "median": 1380,
+     "p25": 499,
+     "p75": 2550,
+     "n": 433,
+     "reliability": "reliable"
+    },
+    "West": {
+     "mean": 2700,
+     "median": 1989,
+     "p25": 647,
+     "p75": 4114,
+     "n": 267,
+     "reliability": "reliable"
+    }
+   },
+   "description": "Emergency room visit that did not end in a hospital admission; facility plus doctor payment.",
+   "mepsDomain": "erVisitNotAdmitted"
+  },
+  "outpatientSurgery": {
+   "national": {
+    "mean": 5992,
+    "median": 2576,
+    "p25": 791,
+    "p75": 7021,
+    "n": 558,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "suppressed": "median too uncertain (relative standard error above 30%)"
+    },
+    "Midwest": {
+     "mean": 6290,
+     "median": 2832,
+     "p25": 798,
+     "p75": 7182,
+     "n": 127,
+     "reliability": "reliable"
+    },
+    "South": {
+     "mean": 5778,
+     "median": 2367,
+     "p25": 907,
+     "p75": 6679,
+     "n": 155,
+     "reliability": "reliable"
+    },
+    "West": {
+     "suppressed": "median too uncertain (relative standard error above 30%)"
+    }
+   },
+   "description": "Hospital outpatient department visit with a surgical procedure; facility plus doctor payment.",
+   "mepsDomain": "outpatientSurgery"
+  },
+  "inpatientStayNonChildbirth": {
+   "national": {
+    "mean": 30113,
+    "median": 17798,
+    "p25": 8420,
+    "p75": 34570,
+    "n": 352,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "suppressed": "fewer than 60 events or persons"
+    },
+    "Midwest": {
+     "mean": 38202,
+     "median": 24276,
+     "p25": 10167,
+     "p75": 46578,
+     "n": 77,
+     "reliability": "reliable"
+    },
+    "South": {
+     "mean": 21709,
+     "median": 13824,
+     "p25": 7571,
+     "p75": 24317,
+     "n": 152,
+     "reliability": "reliable"
+    },
+    "West": {
+     "mean": 36861,
+     "median": 18898,
+     "p25": 9591,
+     "p75": 29638,
+     "n": 71,
+     "reliability": "reliable"
+    }
+   },
+   "description": "Hospital stay not related to childbirth or pregnancy; facility plus doctor payment for the whole stay.",
+   "mepsDomain": "inpatientStayNonChildbirth"
+  },
+  "deliveryStay": {
+   "national": {
+    "mean": 19168,
+    "median": 18471,
+    "p25": 9966,
+    "p75": 26657,
+    "n": 64,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "suppressed": "fewer than 60 events or persons"
+    },
+    "Midwest": {
+     "suppressed": "fewer than 60 events or persons"
+    },
+    "South": {
+     "suppressed": "fewer than 60 events or persons"
+    },
+    "West": {
+     "suppressed": "fewer than 60 events or persons"
+    }
+   },
+   "description": "Hospital stay to give birth (mother's record, which carries the newborn's routine care unless the baby stayed longer); facility plus doctor payment.",
+   "mepsDomain": "inpatientStayChildbirthMother"
+  },
+  "inpatientPaymentPerNight": {
+   "national": {
+    "mean": 7479,
+    "median": null,
+    "p25": null,
+    "p75": null,
+    "n": 352,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "suppressed": "fewer than 60 events or persons"
+    },
+    "Midwest": {
+     "mean": 8915,
+     "median": null,
+     "p25": null,
+     "p75": null,
+     "n": 77,
+     "reliability": "reliable"
+    },
+    "South": {
+     "mean": 5912,
+     "median": null,
+     "p25": null,
+     "p75": null,
+     "n": 152,
+     "reliability": "reliable"
+    },
+    "West": {
+     "mean": 9923,
+     "median": null,
+     "p25": null,
+     "p75": null,
+     "n": 71,
+     "reliability": "reliable"
+    }
+   },
+   "description": "Average payment per night across non-childbirth hospital stays (total payments divided by total nights; a mean, no median).",
+   "mepsDomain": "inpatientStayNonChildbirth (ratio of totals)"
+  },
+  "inpatientNightsPerStay": {
+   "national": {
+    "mean": 4.0,
+    "median": 3.0,
+    "p25": 1.0,
+    "p75": 5.0,
+    "n": 352,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "suppressed": "not estimated"
+    },
+    "Midwest": {
+     "suppressed": "not estimated"
+    },
+    "South": {
+     "suppressed": "not estimated"
+    },
+    "West": {
+     "suppressed": "not estimated"
+    }
+   },
+   "description": "Nights per non-childbirth hospital stay (national only).",
+   "mepsDomain": "inpatientStayNonChildbirth (NUMNIGHX)"
+  },
+  "rxFillLowCost": {
+   "national": {
+    "mean": 16,
+    "median": 10,
+    "p25": null,
+    "p75": null,
+    "n": 48861,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "suppressed": "not estimated"
+    },
+    "Midwest": {
+     "suppressed": "not estimated"
+    },
+    "South": {
+     "suppressed": "not estimated"
+    },
+    "West": {
+     "suppressed": "not estimated"
+    }
+   },
+   "description": "Prescription fills ranked by total payment: the cheapest 80% of all fills (national only). The survey has no generic, brand or tier flag.",
+   "mepsDomain": "prescriptionFill (percentile band)"
+  },
+  "rxFillMidCost": {
+   "national": {
+    "mean": 340,
+    "median": 230,
+    "p25": null,
+    "p75": null,
+    "n": 9075,
+    "reliability": "reliable"
+   },
+   "byRegion": {
+    "Northeast": {
+     "suppressed": "not estimated"
+    },
+    "Midwest": {
+     "suppressed": "not estimated"
+    },
+    "South": {
+     "suppressed": "not estimated"
+    },
+    "West": {
+     "suppressed": "not estimated"
+    }
+   },
+   "description": "Prescription fills ranked by total payment: fills between the 80th and 95th percentile (national only). The survey has no generic, brand or tier flag.",
+   "mepsDomain": "prescriptionFill (percentile band)"
+  }
+ }
+}

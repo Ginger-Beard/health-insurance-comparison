@@ -1,0 +1,97 @@
+# Synthetic SBC: invented insurer and plan. Phrasing in the style of several large carriers:
+# "per visit", "deductible waived", tiered providers, drug tiers as separate rows with
+# "Retail: / Mail order:" amounts, copay "then" coinsurance, per-admission day copays,
+# a split lab/x-ray cell, no chiropractic row.
+=== HEADER
+Summary of Benefits and Coverage: What this Plan Covers & What You Pay For Covered Services
+Coverage Period: 01/01/2027 - 12/31/2027
+Northwind Health Alliance: Evergreen Gold PPO
+Coverage for: Individual + Family | Plan Type: PPO
+=== QUESTIONS
+What is the overall deductible? | In-Network: $1,500 Individual / $3,000 Family<br>Out-of-Network: $3,000 Individual / $6,000 Family | Generally, you must pay all of the costs from providers up to the deductible amount before this plan begins to pay. If you have other family members on the plan, each family member must meet their own individual deductible until the total amount of deductible expenses paid by all family members meets the overall family deductible.
+Are there services covered before you meet your deductible? | Yes. Preventive care, primary care, specialist, urgent care and emergency room visits; prescription drugs. | This plan covers some items and services even if you haven't yet met the deductible amount.
+Are there other deductibles for specific services? | No. | You don't have to meet deductibles for specific services.
+What is the out-of-pocket limit for this plan? | In-Network: $6,500 Individual / $13,000 Family<br>Out-of-Network: $13,000 Individual / $26,000 Family | The out-of-pocket limit is the most you could pay in a year for covered services. If you have other family members in this plan, they have to meet their own out-of-pocket limits until the overall family out-of-pocket limit has been met.
+What is not included in the out-of-pocket limit? | Premiums, balance-billed charges, and health care this plan doesn't cover. | Even though you pay these expenses, they don't count toward the out-of-pocket limit.
+Will you pay less if you use a network provider? | Yes. See www.example-northwind.test/providers for a list of network providers. | This plan uses a provider network.
+Do you need a referral to see a specialist? | No. | You can see the specialist you choose without a referral.
+=== SERVICES
+Common Medical Event | Services You May Need | Network Provider (You will pay the least) | Out-of-Network Provider (You will pay the most) | Limitations, Exceptions, & Other Important Information
+If you visit a health care provider's office or clinic | Primary care visit to treat an injury or illness | Tier 1 provider: $15 copay per visit<br>Tier 2 provider: $30 copay per visit<br>Virtual visit: $0 copay | 40% coinsurance after deductible | Tier 1 providers are listed in the directory.
+| Specialist visit | Tier 1 provider: $40 copay per visit<br>Tier 2 provider: $60 copay per visit | 40% coinsurance after deductible | None
+| Preventive care/screening/immunization | No charge | Not covered | You may have to pay for services that aren't preventive.
+If you have a test | Diagnostic test (x-ray, blood work) | Lab: No charge<br>X-ray: 20% coinsurance after deductible | 40% coinsurance after deductible | None
+| Imaging (CT/PET scans, MRIs) | 20% coinsurance after deductible | 40% coinsurance after deductible | Preauthorization required.
+If you need drugs to treat your illness or condition | Tier 1 - Generic drugs | Retail: $10 copay; Mail order: $25 copay | Not covered | Up to a 30-day supply retail; 90-day supply mail order.
+| Tier 2 - Preferred brand drugs | Retail: $35 copay; Mail order: $87.50 copay | Not covered | None
+| Tier 3 - Non-preferred brand drugs | Retail: $70 copay; Mail order: $175 copay | Not covered | None
+| Tier 4 - Specialty drugs | 30% coinsurance up to $200 per prescription | Not covered | Specialty pharmacy only.
+If you have outpatient surgery | Facility fee (e.g., ambulatory surgery center) | 20% coinsurance after deductible | 40% coinsurance after deductible | Preauthorization required.
+| Physician/surgeon fees | 20% coinsurance after deductible | 40% coinsurance after deductible | None
+If you need immediate medical attention | Emergency room care | $300 copay per visit, then 20% coinsurance; deductible waived | $300 copay per visit, then 20% coinsurance; deductible waived | Copay waived if admitted.
+| Emergency medical transportation | 20% coinsurance after deductible | 20% coinsurance after deductible | None
+| Urgent care | $50 copay per visit | 40% coinsurance after deductible | None
+If you have a hospital stay | Facility fee (e.g., hospital room) | $250 copay per day up to 5 days per admission, deductible waived | 40% coinsurance after deductible | Preauthorization required.
+| Physician/surgeon fees | 20% coinsurance after deductible | 40% coinsurance after deductible | None
+If you need mental health, behavioral health, or substance abuse services | Outpatient services | Office visit: $30 copay per visit, deductible waived<br>Other outpatient services: 20% coinsurance after deductible | 40% coinsurance after deductible | None
+| Inpatient services | 20% coinsurance after deductible | 40% coinsurance after deductible | None
+If you are pregnant | Office visits | No charge | 40% coinsurance after deductible | None
+| Childbirth/delivery professional services | 20% coinsurance after deductible | 40% coinsurance after deductible | None
+| Childbirth/delivery facility services | 20% coinsurance after deductible | 40% coinsurance after deductible | None
+If you need help recovering or have other special health needs | Home health care | 20% coinsurance after deductible | 40% coinsurance after deductible | 60 visits per year.
+| Rehabilitation services | $40 copay per visit (physical, occupational and speech therapy), deductible waived | 40% coinsurance after deductible | 30 visits per year.
+| Habilitation services | $40 copay per visit, deductible waived | 40% coinsurance after deductible | 30 visits per year.
+| Skilled nursing care | 20% coinsurance after deductible | 40% coinsurance after deductible | 60 days per year.
+| Durable medical equipment | 20% coinsurance after deductible | 40% coinsurance after deductible | None
+| Hospice services | No charge | 40% coinsurance after deductible | None
+If your child needs dental or eye care | Children's eye exam | No charge | Not covered | One exam per year.
+| Children's glasses | Not covered | Not covered | None
+| Children's dental check-up | Not covered | Not covered | None
+=== EXCLUDED
+Cosmetic surgery
+Dental care (Adult)
+Long-term care
+Private-duty nursing
+Routine foot care
+Weight loss programs
+=== OTHER_COVERED
+Acupuncture (12 visits per year)
+Bariatric surgery
+Chiropractic care
+Hearing aids (one pair every 36 months)
+Infertility treatment (diagnosis only)
+Non-emergency care when traveling outside the U.S.
+=== EXAMPLES
+--- Peg is Having a Baby
+The plan's overall deductible $1,500
+Specialist copayment $40
+Hospital (facility) copayment $250
+Other coinsurance 20%
+Total Example Cost $12,700
+Deductibles $1,500
+Copayments $700
+Coinsurance $1,700
+Limits or exclusions $60
+The total Peg would pay is $3,960
+--- Managing Joe's Type 2 Diabetes
+The plan's overall deductible $1,500
+Specialist copayment $40
+Hospital (facility) copayment $250
+Other coinsurance 20%
+Total Example Cost $5,600
+Deductibles $100
+Copayments $1,200
+Coinsurance $50
+Limits or exclusions $20
+The total Joe would pay is $1,370
+--- Mia's Simple Fracture
+The plan's overall deductible $1,500
+Specialist copayment $40
+Hospital (facility) copayment $250
+Other coinsurance 20%
+Total Example Cost $2,800
+Deductibles $600
+Copayments $500
+Coinsurance $150
+Limits or exclusions $0
+The total Mia would pay is $1,250

@@ -1,0 +1,27 @@
+# Deterministic data freshness check. No AI, no network: it reads data/tax/*.json and
+# data/sources.json and fails (with a job summary) when, between October 1 and January 31, there
+# is no tax file for the upcoming year, or when any source was last checked over 14 months ago.
+# Runs on every push to main, monthly, and on demand. It only reports staleness; the refresh itself is a
+# local task a maintainer starts by hand (docs/DATA_REFRESH.md).
+
+name: Data check
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 14 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/check-data-freshness.mjs

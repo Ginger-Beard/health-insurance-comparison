@@ -1,0 +1,433 @@
+{
+  "asOf": "2026-11-22",
+  "status": "Partial. Verified figures are limited to NHAMCS 2022 ED visit rates, one adult ED share (both NCHS Data Brief No. 503), and MEPS Statistical Brief 560 2022 spending thresholds and age-group shares. Everything else is null. Source bands differ from the requested bands and are recorded as published, not re-binned.",
+  "populationCaveats": {
+    "NHAMCS": "All-payer (not privately insured only), civilian noninstitutionalized, all ages in the source tables. Use as a relative index only.",
+    "MEPS SB 560": "All-payer, civilian noninstitutionalized population 2018-2022; not privately insured only. Age groups 0-17, 18-44, 45-64, 65+."
+  },
+  "bands": {
+    "infant": {
+      "sourceAgeBand": "younger than 1 year (requested band is under 2; mismatch)",
+      "officeVisitsPerPerson": {
+        "value": null,
+        "verified": false,
+        "note": "NAMCS 2019 (NHSR 184) by-age table not extracted. The PDF was not readable with available tools. NAMCS 2022 did not field the physician office survey (per NCHS documentation page, not re-opened this pass)."
+      },
+      "sickOrProblemVisitShare": {
+        "value": null,
+        "verified": false
+      },
+      "preventiveVisitShare": {
+        "value": null,
+        "verified": false
+      },
+      "urgentCareVisitsPer100": {
+        "value": null,
+        "verified": false,
+        "note": "Not measured as a separate setting in the NCHS sources reviewed."
+      },
+      "telehealthVisitsPerPerson": {
+        "value": null,
+        "verified": false
+      },
+      "edVisitsPer100Persons": {
+        "value": 99,
+        "unit": "ED visits per 100 persons per year (visits, not distinct persons)",
+        "population": "US civilian noninstitutionalized infants, all-payer",
+        "dataYear": "2022",
+        "sourceName": "NCHS Data Brief No. 503, 'Emergency Department Visit Rates by Selected Characteristics: United States, 2022' (NHAMCS 2022), Table 1",
+        "sourceUrl": "https://www.cdc.gov/nchs/products/databriefs/db503.htm",
+        "quote": "The ED visit rate was highest for infants younger than age 1 year (99 visits per 100 infants)",
+        "standardError": 12.7,
+        "verified": true,
+        "reopenedThisPass": true
+      },
+      "edShareWithAtLeastOneVisit": {
+        "value": null,
+        "verified": false,
+        "note": "Brief reports visits, not share with at least one visit."
+      },
+      "edShareEndingInAdmission": {
+        "value": null,
+        "verified": false
+      },
+      "inpatientStaysPer1000": {
+        "value": null,
+        "verified": false,
+        "note": "Not sourced. A person must read the primary publication; see docs/DATA_REFRESH.md."
+      },
+      "inpatientStaysExcludingNewborn": {
+        "value": null,
+        "verified": false
+      },
+      "meanLengthOfStayDays": {
+        "value": null,
+        "verified": false,
+        "note": "Not sourced. A person must read the primary publication; see docs/DATA_REFRESH.md."
+      },
+      "ambulatorySurgeryPer1000": {
+        "value": null,
+        "verified": false,
+        "note": "NHAMCS ambulatory surgery component not current since 2017 (per documentation summary seen in search, not re-opened)."
+      },
+      "outpatientMentalHealthVisitsPerPerson": {
+        "value": null,
+        "verified": false
+      },
+      "outpatientMentalHealthUsersShare": {
+        "value": null,
+        "verified": false
+      },
+      "physicalTherapyUserShare": {
+        "value": null,
+        "verified": false
+      },
+      "prescriptionFillsPerPerson": {
+        "value": null,
+        "verified": false,
+        "note": "MEPS 2022 Prescribed Medicines PUF identified; no published age table read. Computed estimates would be labelled as computed."
+      },
+      "shareWithAnyPrescriptionFill": {
+        "value": null,
+        "verified": false
+      },
+      "shareWithAdvancedImaging": {
+        "value": null,
+        "verified": false
+      }
+    },
+    "child": {
+      "sourceAgeBand": "1-17 (requested 2-17; mismatch).",
+      "officeVisitsPerPerson": {
+        "value": null,
+        "verified": false
+      },
+      "sickOrProblemVisitShare": {
+        "value": null,
+        "verified": false
+      },
+      "preventiveVisitShare": {
+        "value": null,
+        "verified": false
+      },
+      "urgentCareVisitsPer100": {
+        "value": null,
+        "verified": false
+      },
+      "telehealthVisitsPerPerson": {
+        "value": null,
+        "verified": false
+      },
+      "edVisitsPer100Persons": {
+        "value": 41,
+        "unit": "ED visits per 100 persons per year (visits, not distinct persons)",
+        "population": "US civilian noninstitutionalized persons aged 1-17, all-payer",
+        "dataYear": "2022",
+        "sourceName": "NCHS Data Brief No. 503 (NHAMCS 2022), Table 1",
+        "sourceUrl": "https://www.cdc.gov/nchs/products/databriefs/db503.htm",
+        "standardError": 4.2,
+        "ci95": [
+          32.5,
+          49.3
+        ],
+        "verified": true,
+        "reopenedThisPass": true,
+        "note": "Band 1-17, not 2-17."
+      },
+      "edShareWithAtLeastOneVisit": {
+        "value": null,
+        "verified": false,
+        "note": "Brief says only 'about 5% of children had two or more ED visits'; no share with >=1 visit for children."
+      },
+      "edShareEndingInAdmission": {
+        "value": null,
+        "verified": false
+      },
+      "inpatientStaysPer1000": {
+        "value": null,
+        "verified": false,
+        "note": "Not sourced. A person must read the primary publication; see docs/DATA_REFRESH.md."
+      },
+      "inpatientStaysExcludingNewborn": {
+        "value": null,
+        "verified": false
+      },
+      "meanLengthOfStayDays": {
+        "value": null,
+        "verified": false,
+        "note": "Not sourced. A person must read the primary publication; see docs/DATA_REFRESH.md."
+      },
+      "ambulatorySurgeryPer1000": {
+        "value": null,
+        "verified": false
+      },
+      "outpatientMentalHealthVisitsPerPerson": {
+        "value": null,
+        "verified": false
+      },
+      "outpatientMentalHealthUsersShare": {
+        "value": null,
+        "verified": false
+      },
+      "physicalTherapyUserShare": {
+        "value": null,
+        "verified": false
+      },
+      "prescriptionFillsPerPerson": {
+        "value": null,
+        "verified": false
+      },
+      "shareWithAnyPrescriptionFill": {
+        "value": null,
+        "verified": false
+      },
+      "shareWithAdvancedImaging": {
+        "value": null,
+        "verified": false
+      }
+    },
+    "adult": {
+      "sourceAgeBand": "18-64 requested. Source publishes 18-44 (47) and 45-64 (44) separately, with no pooled 18-64 value. The 20% share cites adults 18+.",
+      "officeVisitsPerPerson": {
+        "value": null,
+        "verified": false
+      },
+      "sickOrProblemVisitShare": {
+        "value": null,
+        "verified": false
+      },
+      "preventiveVisitShare": {
+        "value": null,
+        "verified": false
+      },
+      "urgentCareVisitsPer100": {
+        "value": null,
+        "verified": false
+      },
+      "telehealthVisitsPerPerson": {
+        "value": null,
+        "verified": false
+      },
+      "edVisitsPer100Persons": {
+        "value": null,
+        "verified": false,
+        "components": [
+          {
+            "ageBand": "18-44",
+            "value": 47,
+            "unit": "ED visits per 100 persons per year",
+            "population": "US civilian noninstitutionalized adults 18-44, all-payer",
+            "dataYear": "2022",
+            "sourceName": "NCHS Data Brief No. 503 (NHAMCS 2022), Table 1",
+            "sourceUrl": "https://www.cdc.gov/nchs/products/databriefs/db503.htm",
+            "standardError": 3.7,
+            "ci95": [
+              39.2,
+              54.0
+            ],
+            "verified": true,
+            "reopenedThisPass": true
+          },
+          {
+            "ageBand": "45-64",
+            "value": 44,
+            "unit": "ED visits per 100 persons per year",
+            "population": "US civilian noninstitutionalized adults 45-64, all-payer",
+            "dataYear": "2022",
+            "sourceName": "NCHS Data Brief No. 503 (NHAMCS 2022), Table 1",
+            "sourceUrl": "https://www.cdc.gov/nchs/products/databriefs/db503.htm",
+            "standardError": 3.1,
+            "ci95": [
+              37.6,
+              49.9
+            ],
+            "verified": true,
+            "reopenedThisPass": true
+          }
+        ],
+        "computedPooled18to64": {
+          "value": null,
+          "note": "Not computed. Pooling needs population weights for 18-44 and 45-64 that were not read from a source; a pooled figure would be a derived estimate and must record its inputs."
+        }
+      },
+      "edShareWithAtLeastOneVisit": {
+        "value": 20,
+        "unit": "percent of adults with at least one ED visit in the past 12 months",
+        "population": "US adults aged 18 and over (not 18-64)",
+        "dataYear": "Not stated for the 20% sentence; the brief's cited source covers 2019-2022 (per reopened page)",
+        "sourceName": "NCHS Data Brief No. 503 (NHAMCS 2022), narrative",
+        "sourceUrl": "https://www.cdc.gov/nchs/products/databriefs/db503.htm",
+        "quote": "about 20% of adults had visited the ED in the past 12 months",
+        "verified": true,
+        "reopenedThisPass": true,
+        "note": "Adult 18+, all-payer, year not stated in the sentence. Use with caution as a relative figure."
+      },
+      "edShareEndingInAdmission": {
+        "value": null,
+        "verified": false
+      },
+      "inpatientStaysPer1000": {
+        "value": null,
+        "verified": false,
+        "note": "Not sourced. A person must read the primary publication; see docs/DATA_REFRESH.md."
+      },
+      "inpatientStaysExcludingNewborn": {
+        "value": null,
+        "verified": false
+      },
+      "meanLengthOfStayDays": {
+        "value": null,
+        "verified": false,
+        "note": "Not sourced. A person must read the primary publication; see docs/DATA_REFRESH.md."
+      },
+      "ambulatorySurgeryPer1000": {
+        "value": null,
+        "verified": false
+      },
+      "outpatientMentalHealthVisitsPerPerson": {
+        "value": null,
+        "verified": false
+      },
+      "outpatientMentalHealthUsersShare": {
+        "value": null,
+        "verified": false
+      },
+      "physicalTherapyUserShare": {
+        "value": null,
+        "verified": false
+      },
+      "prescriptionFillsPerPerson": {
+        "value": null,
+        "verified": false
+      },
+      "shareWithAnyPrescriptionFill": {
+        "value": null,
+        "verified": false
+      },
+      "shareWithAdvancedImaging": {
+        "value": null,
+        "verified": false
+      }
+    }
+  },
+  "spendingDistribution": {
+    "population": "US civilian noninstitutionalized population, all-payer, all ages (not privately insured)",
+    "sourceName": "AHRQ MEPS Statistical Brief 560, 'Concentration of Healthcare Expenditures and Selected Characteristics of People with High Expenses', 2018-2022",
+    "sourceUrl": "https://meps.ahrq.gov/data_files/publications/st560/stat560.shtml",
+    "dataYear": "2022 (2018-2022 pooled)",
+    "dollarBasis": "Annual healthcare expenditures inflated to 2022 dollars using the GDP price index (per reopened page)",
+    "verifiedThisPass": true,
+    "thresholds": {
+      "top1PctAndAbove": {
+        "value": 80990,
+        "quote": "People with the top 1 percent of healthcare expenses are defined as those with healthcare costs of $80,990 or more in 2022.",
+        "verified": true
+      },
+      "top5PctAndAbove": {
+        "value": 30206,
+        "quote": "Top 5%: $30,206 or more (Table 1)",
+        "verified": true
+      },
+      "top10PctAndAbove": {
+        "value": 16202,
+        "quote": "Top 10%: $16,202 or more (Table 1)",
+        "verified": true
+      },
+      "bottom50PctBelow": {
+        "value": 1361,
+        "quote": "Expenses for people in the bottom 50 percent of the distribution were less than $1,361 during 2022.",
+        "verified": true
+      }
+    },
+    "zeroSpendingShare": {
+      "value": null,
+      "verified": false,
+      "note": "Not reported in the brief."
+    },
+    "median": {
+      "value": null,
+      "verified": false,
+      "note": "Not reported in the brief."
+    },
+    "p75": {
+      "value": null,
+      "verified": false,
+      "note": "Not reported. The brief gives the bottom-50% cut only."
+    },
+    "p90": {
+      "value": null,
+      "verified": false,
+      "note": "Top-10% threshold recorded above; not the same as the 90th percentile value."
+    },
+    "p95": {
+      "value": null,
+      "verified": false,
+      "note": "Top-5% threshold recorded above."
+    },
+    "p99": {
+      "value": null,
+      "verified": false,
+      "note": "Top-1% threshold recorded above."
+    },
+    "shareOfAgeGroupInEachSpendingGroup2022": {
+      "unit": "percent of people in the age group (Figure 3 table)",
+      "sourceName": "AHRQ MEPS Statistical Brief 560, Figure 3",
+      "sourceUrl": "https://meps.ahrq.gov/data_files/publications/st560/stat560.shtml",
+      "verifiedThisPass": true,
+      "values": {
+        "0-17": {
+          "bottom50Pct": 29.5,
+          "top10Pct": 4.5,
+          "allPeople": 21.6
+        },
+        "18-44": {
+          "bottom50Pct": 42.9,
+          "top10Pct": 23.3,
+          "allPeople": 35.6
+        },
+        "45-64": {
+          "bottom50Pct": 20.2,
+          "top10Pct": 32.0,
+          "allPeople": 24.6
+        },
+        "65+": {
+          "bottom50Pct": 7.4,
+          "top10Pct": 40.2,
+          "allPeople": 18.1
+        }
+      },
+      "note": "These are shares of people within each age group, not per-person spending. Age bands are 0-17, 18-44, 45-64, 65+, not infant/child/adult."
+    },
+    "distributionByAgeInfantOrChildOrAdult": {
+      "value": null,
+      "verified": false,
+      "note": "Not published by those bands."
+    }
+  },
+  "stateVariation": {
+    "status": "No per-state table verified. All state values are null.",
+    "edVisitsPer1000ByState": {
+      "unit": "ED visits per 1,000 population",
+      "verified": false,
+      "value": null,
+      "note": "Not sourced. A person must read the primary publication; see docs/DATA_REFRESH.md."
+    },
+    "inpatientAdmissionsPer1000ByState": {
+      "unit": "admissions per 1,000 population",
+      "verified": false,
+      "value": null,
+      "note": "Not sourced. A person must read the primary publication; see docs/DATA_REFRESH.md."
+    },
+    "officeVisitsByState": {
+      "verified": false,
+      "note": "No source with state office visit rates located."
+    },
+    "indexDefinition": "Would be state value / national value; use only as a relative index. Not computed."
+  },
+  "attribution": {
+    "nchs": "Source: National Center for Health Statistics, Centers for Disease Control and Prevention, NCHS Data Brief No. 503, Emergency Department Visit Rates by Selected Characteristics: United States, 2022, https://www.cdc.gov/nchs/products/databriefs/db503.htm (accessed 2026-11-22). This project is not endorsed by CDC, ATSDR, HHS or the United States Government.",
+    "nchsTerms": "CDC terms checked 2026-11-22 at https://www.cdc.gov/other/agencymaterials.html.",
+    "meps": "Source: Agency for Healthcare Research and Quality, Medical Expenditure Panel Survey (MEPS), Statistical Brief 560, https://meps.ahrq.gov/data_files/publications/st560/stat560.shtml (accessed 2026-11-22).",
+    "mepsLicenceBasis": "US federal work. AHRQ data-use page https://meps.ahrq.gov/data_stats/data_use.jsp (checked 2026-11-22) asks users to cite AHRQ and MEPS."
+  }
+}

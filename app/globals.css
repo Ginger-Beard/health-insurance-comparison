@@ -1,0 +1,124 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Type scale (Tailwind steps): caption text-xs (12), body text-sm (14), lead text-base (16),
+ * section title text-lg (18) semibold, page title text-2xl, verdict text-2xl/3xl in the display serif.
+ * Spacing scale: 4 / 8 / 12 / 16 / 24 / 32 px (Tailwind 1, 2, 3, 4, 6, 8). Radius: control 8px, card 12px.
+ * Elevation: cards sit on the paper with a hairline border and no shadow; only floating things
+ * (dialogs, popovers, the phone summary bar) cast a shadow.
+ */
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-paper text-ink antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid theme('colors.accent.500');
+    outline-offset: 2px;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: theme('colors.accent.600');
+  }
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    @apply rounded-control border-gray-300 bg-white text-ink;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: theme('colors.gray.500');
+  }
+  summary {
+    @apply rounded-control;
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-card border border-line bg-surface min-w-0;
+  }
+  .card-pad {
+    @apply p-4 sm:p-6;
+  }
+  .section-title {
+    @apply text-lg font-semibold text-ink;
+  }
+  .eyebrow-step {
+    @apply inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-600 text-xs font-semibold text-white;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-control px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    min-height: 2.5rem;
+  }
+  .btn-primary {
+    @apply btn bg-accent-600 text-white hover:bg-accent-700;
+  }
+  .btn-secondary {
+    @apply btn border border-accent-600 bg-white text-accent-700 hover:bg-accent-50;
+  }
+  .btn-quiet {
+    @apply btn border border-gray-300 bg-white text-gray-700 hover:bg-gray-100;
+  }
+  .btn-sm {
+    @apply px-2.5 py-1 text-xs;
+    min-height: 2rem;
+  }
+  .btn-danger-quiet {
+    @apply btn border border-transparent bg-transparent text-red-700 hover:bg-red-50;
+  }
+  .link {
+    @apply text-accent-700 underline decoration-accent-300 underline-offset-2 hover:decoration-accent-700;
+  }
+  .field-label {
+    @apply mb-1 block text-xs font-medium text-gray-700;
+  }
+  .note {
+    @apply rounded-control px-3 py-2 text-xs;
+  }
+  .note-caution {
+    @apply note border border-caution-200 bg-caution-50 text-caution-800;
+  }
+  .note-info {
+    @apply note bg-accent-50 text-accent-800;
+  }
+  .skeleton {
+    @apply rounded-control bg-gray-200;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes skeleton-pulse {
+    50% {
+      opacity: 0.55;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Form-control outlines need 3:1 against white (WCAG 1.4.11), stronger than the decorative hairlines. */
+input:not([type='checkbox']):not([type='radio']):not([type='file']):not([aria-invalid='true']):not(.border-caution-300),
+select,
+textarea {
+  border-color: theme('colors.gray.400');
+}

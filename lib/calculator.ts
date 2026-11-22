@@ -1,0 +1,646 @@
+import type {
+  CostShare,
+  CoverageTier,
+  PersonUsage,
+  PlanDoc,
+  PriceAssumptions,
+  RxMailKey,
+  ServiceKey,
+  TaxOptions,
+  WorkspaceOptions,
+} from './schema';
+import { HEALTHCARE_FSA_MAX, pregnancyBundle } from './defaults';
+import { estimateRates, preTaxSavings, taxLimitsFor } from './tax';
+import type { TaxPart, TaxProfile } from './tax';
+
+/** Everything besides the plan and the people that changes a plan's cost. */
+export interface CalcOptions extends WorkspaceOptions {
+  tier: CoverageTier;
+  /** From the plan set: 24 = semi-monthly, 26 = bi-weekly, 12 = monthly. */
+  paychecksPerYear: number;
+}
+
+/** One covered person as the engine sees them. `Person` from the schema satisfies this. */
+export interface CalcPerson {
+  name: string;
+  usage: PersonUsage;
+}
+
+export type Category = 'visits' | 'hospital' | 'diagnostics' | 'prescriptions' | 'maternity';
+
+export const categoryLabels: Record<Category, string> = {
+  visits: 'Office visits & therapy',
+  hospital: 'Hospital, ER & surgery',
+  diagnostics: 'Labs & imaging',
+  prescriptions: 'Prescriptions',
+  maternity: 'Maternity',
+};
+
+export interface LineItem {
+  service: ServiceKey;
+  category: Category;
+  label: string;
+  /** Number of visits / fills / stays in the year. */
+  quantity: number;
+  /** Plain-English description of how the plan charges for it. */
+  rule: string;
+  /** Total negotiated price of these services before insurance. */
+  allowedTotal: number;
+  /** What you pay, before any out-of-pocket-maximum cap. */
+  cost: number;
+  /** Part of `cost` that went toward the deductible. */
+  deductiblePortion: number;
+  /** Price per visit / fill / stay used for this line. */
+  unitPrice: number;
+  /** Which price was used: this plan's looked-up network price, or the workspace's assumed price. */
+  priceSource: 'network' | 'assumed';
+}
+
+export interface PersonResult {
+  name: string;
+  items: LineItem[];
+  deductiblePaid: number;
+  /** Sum of line items before the out-of-pocket maximum. */
+  uncappedTotal: number;
+  /** After this person's individual out-of-pocket maximum (when it applies). */
+  total: number;
+  hitIndividualOopMax: boolean;
+}
+
+export interface PlanResult {
+  planId: string;
+  premiumPerPaycheck: number;
+  annualPremiums: number;
+  people: PersonResult[];
+  categoryTotals: Record<Category, number>;
+  /** Deductible and out-of-pocket max that apply to this coverage tier. */
+  deductibleLimit: number;
+  oopMaxLimit: number;
+  deductiblePaid: number;
+  /** Sum of every line item before any cap. */
+  uncappedOutOfPocket: number;
+  /** How much the out-of-pocket maximums took off. */
+  oopMaxSavings: number;
+  totalOutOfPocket: number;
+  hitFamilyOopMax: boolean;
+  employerHSAContribution: number;
+  /** Premiums + out-of-pocket − employer HSA money. */
+  netCost: number;
+  /** Net cost in a year with no care at all. */
+  bestCase: number;
+  /** Net cost in a year that hits the out-of-pocket maximum. */
+  worstCase: number;
+}
+
+interface RawItem {
+  service: ServiceKey;
+  category: Category;
+  label: string;
+  quantity: number;
+  share: CostShare;
+  unitPrice: number;
+  /** Days per stay, for per-day copays. */
+  days?: number;
+  /** Overrides the plain-English rule shown for this item. */
+  rule?: string;
+  /** The price assumption this item's unit price came from. */
+  priceKey: keyof PriceAssumptions;
+  /** Whether the unit price is this plan's network price or an assumed one. */
+  priceSource?: 'network' | 'assumed';
+}
+
+const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+const pct = (r: number) => `${Math.round(r * 100)}%`;
+
+export function describeShare(share: CostShare): string {
+  switch (share.kind) {
+    case 'copay':
+      return share.amount === 0 ? 'No charge' : `${money(share.amount)} copay`;
+    case 'coinsurance':
+      return share.rate === 0 ? 'No charge after deductible' : `${pct(share.rate)} after deductible`;
+    case 'copayAfterDeductible':
+      return `${money(share.amount)} copay after deductible`;
+    case 'copayPlusCoinsurance':
+      return `${money(share.copay)} copay + ${pct(share.rate)}`;
+    case 'perDayCopay':
+      return `${money(share.amount)} copay per day, up to ${share.maxDays} days${share.perYear ? ' per year' : ' per stay'}`;
+    case 'specialty':
+      return `${pct(share.rate)}${share.afterDeductible ? ' after deductible' : ''} (${money(share.maxPerFill)} max per fill)`;
+  }
+}
+
+/** Split one item into: cost not subject to the deductible, amount subject to it, and what you'd owe on that amount once the deductible is met. */
+function evaluate(
+  item: RawItem,
+  ctx: { inpatientDaysUsed: number }
+): { fixed: number; deductibleSubject: number; afterDeductible: number } {
+  const { share, quantity, unitPrice } = item;
+  const allowed = quantity * unitPrice;
+  switch (share.kind) {
+    case 'copay': {
+      // With a professional-fee share, the copay is charged against the facility part of the bill
+      // only, so copay + deductible portion can never exceed the bill itself.
+      const proShare = share.deductibleShare ?? 0;
+      return {
+        fixed: quantity * Math.min(share.amount, unitPrice * (1 - proShare)),
+        deductibleSubject: allowed * proShare,
+        afterDeductible: 0,
+      };
+    }
+    case 'copayPlusCoinsurance': {
+      const copay = Math.min(share.copay, unitPrice);
+      return { fixed: quantity * (copay + share.rate * (unitPrice - copay)), deductibleSubject: 0, afterDeductible: 0 };
+    }
+    case 'perDayCopay': {
+      const proShare = share.deductibleShare ?? 0;
+      const deductibleSubject = allowed * proShare;
+      // Copays are charged against the facility part of the bill only.
+      const facilityPerStay = unitPrice * (1 - proShare);
+      if (share.perYear) {
+        // The day limit is shared by every stay this person has during the year.
+        const totalDays = quantity * (item.days ?? 1);
+        const billableDays = Math.min(totalDays, Math.max(0, share.maxDays - ctx.inpatientDaysUsed));
+        ctx.inpatientDaysUsed += totalDays;
+        return { fixed: Math.min(share.amount * billableDays, quantity * facilityPerStay), deductibleSubject, afterDeductible: 0 };
+      }
+      const perStay = Math.min(share.amount * Math.min(item.days ?? 1, share.maxDays), facilityPerStay);
+      return { fixed: quantity * perStay, deductibleSubject, afterDeductible: 0 };
+    }
+    case 'coinsurance':
+      return { fixed: 0, deductibleSubject: allowed, afterDeductible: allowed * share.rate };
+    case 'copayAfterDeductible':
+      return { fixed: 0, deductibleSubject: allowed, afterDeductible: quantity * Math.min(share.amount, unitPrice) };
+    case 'specialty': {
+      const perFill = Math.min(unitPrice * share.rate, share.maxPerFill);
+      return share.afterDeductible
+        ? { fixed: 0, deductibleSubject: allowed, afterDeductible: quantity * perFill }
+        : { fixed: quantity * perFill, deductibleSubject: 0, afterDeductible: 0 };
+    }
+  }
+}
+
+/** A plan's network prices that may be used: finite, non-negative numbers only. */
+export function networkPriceValues(plan: PlanDoc): Partial<PriceAssumptions> {
+  const out: Partial<PriceAssumptions> = {};
+  const values = plan.networkPrices?.values;
+  if (!values) return out;
+  for (const [k, v] of Object.entries(values) as [keyof PriceAssumptions, unknown][]) {
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) out[k] = v;
+  }
+  return out;
+}
+
+/** The prices the engine uses for one plan: its network price where it has one, else the assumed price. */
+export function effectivePrices(plan: PlanDoc, prices: PriceAssumptions): PriceAssumptions {
+  const own = networkPriceValues(plan);
+  return Object.keys(own).length ? { ...prices, ...own } : prices;
+}
+
+function buildItems(plan: PlanDoc, person: PersonUsage, prices: PriceAssumptions, options: CalcOptions): RawItem[] {
+  const items: RawItem[] = [];
+  const add = (
+    service: ServiceKey,
+    category: Category,
+    label: string,
+    quantity: number,
+    unitPrice: number,
+    extra: Partial<RawItem> = {}
+  ) => {
+    if (quantity > 0) {
+      const priceKey: keyof PriceAssumptions =
+        service === 'inpatient' ? (category === 'maternity' ? 'delivery' : 'inpatientPerDay') : service;
+      items.push({ service, category, label, quantity, unitPrice, share: plan.services[service], priceKey, ...extra });
+    }
+  };
+
+  const useTier1 = options.tier1Providers && plan.tier1;
+  const pcpShare = useTier1 ? plan.tier1!.pcp : plan.services.pcp;
+  const specialistShare = useTier1 ? plan.tier1!.specialist : plan.services.specialist;
+  const tierSuffix = plan.tier1 ? (useTier1 ? ' (Tier 1 provider)' : ' (non-Tier 1 provider)') : '';
+
+  add('pcp', 'visits', 'Primary care visits', person.pcpVisits, prices.pcp, {
+    share: pcpShare,
+    rule: describeShare(pcpShare) + tierSuffix,
+  });
+  add('specialist', 'visits', 'Specialist visits', person.specialistVisits, prices.specialist, {
+    share: specialistShare,
+    rule: describeShare(specialistShare) + tierSuffix,
+  });
+  add('telehealth', 'visits', 'Telehealth visits', person.telehealthVisits, prices.telehealth);
+  add('urgentCare', 'visits', 'Urgent care visits', person.urgentCareVisits, prices.urgentCare);
+  add('mentalHealth', 'visits', 'Mental health visits', person.mentalHealthVisits, prices.mentalHealth);
+  add('physicalTherapy', 'visits', 'Physical therapy visits', person.physicalTherapyVisits, prices.physicalTherapy);
+  add('chiroAcupuncture', 'visits', 'Chiropractic / acupuncture visits', person.chiroAcupunctureVisits, prices.chiroAcupuncture);
+
+  add('emergencyRoom', 'hospital', 'Emergency room visits', person.emergencyRoomVisits, prices.emergencyRoom);
+  const days = Math.max(1, person.hospitalDaysPerStay || 1);
+  add('inpatient', 'hospital', `Hospital stays (${days} day${days === 1 ? '' : 's'} each)`, person.hospitalStays, prices.inpatientPerDay * days, { days });
+  add('outpatientSurgery', 'hospital', 'Outpatient surgeries', person.outpatientSurgeries, prices.outpatientSurgery);
+
+  add('labXray', 'diagnostics', 'Lab tests & X-rays', person.labXrayCount, prices.labXray);
+  add('echo', 'diagnostics', 'Echocardiograms / ultrasounds', person.echoCount, prices.echo);
+  add('imaging', 'diagnostics', 'MRI / CT scans', person.imagingCount, prices.imaging);
+
+  // Prescriptions: 12 retail fills a year, or 4 mail-order fills of a 90-day supply.
+  const rx = (service: RxMailKey, label: string, perMonth: number, price: number) => {
+    if (options.mailOrder) {
+      const share = plan.mailOrder[service];
+      add(service, 'prescriptions', `${label} (90-day mail order)`, perMonth * 4, price * 3, {
+        share,
+        rule: `${describeShare(share)} per 90-day supply`,
+      });
+    } else {
+      add(service, 'prescriptions', label, perMonth * 12, price);
+    }
+  };
+  rx('rxGeneric', 'Generic drugs', person.genericRxPerMonth, prices.rxGeneric);
+  rx('rxPreferred', 'Preferred brand drugs', person.preferredRxPerMonth, prices.rxPreferred);
+  rx('rxNonPreferred', 'Non-preferred brand drugs', person.nonPreferredRxPerMonth, prices.rxNonPreferred);
+  add('rxSpecialty', 'prescriptions', 'Specialty drugs', person.specialtyRxPerMonth * 12, prices.rxSpecialty);
+
+  if (person.pregnancy) {
+    add('specialist', 'maternity', 'Prenatal care (billed as one office copay)', pregnancyBundle.specialistVisits, prices.specialist, {
+      share: specialistShare,
+      rule: describeShare(specialistShare) + tierSuffix,
+    });
+    add('labXray', 'maternity', 'Prenatal labs & ultrasounds', pregnancyBundle.labXrayCount, prices.labXray);
+    add('inpatient', 'maternity', `Delivery (${pregnancyBundle.deliveryDays}-day hospital stay)`, 1, prices.delivery, {
+      days: pregnancyBundle.deliveryDays,
+    });
+  }
+
+  return items;
+}
+
+/**
+ * Estimate one plan's cost for the year.
+ *
+ * Deductible model: each person's deductible-eligible bills are treated as spread evenly
+ * through the year, so the share of each bill that falls before/after the deductible is
+ * the same for every service. Family coverage follows `plan.familyAccumulation`: "embedded"
+ * (each person has their own individual deductible and out-of-pocket max inside the family
+ * ones) or "aggregate" (the family amounts apply to everyone together, with no individual cap).
+ * Premium and employer HSA come from the plan for `options.tier`.
+ */
+export function calculatePlanCost(
+  plan: PlanDoc,
+  people: readonly CalcPerson[],
+  prices: PriceAssumptions,
+  options: CalcOptions
+): PlanResult {
+  // This plan's own network prices (when the user looked them up) replace the assumed ones.
+  const networkKeys = new Set(Object.keys(networkPriceValues(plan)));
+  const planPrices = effectivePrices(plan, prices);
+  return priceItems(
+    plan,
+    people.map((person) => ({
+      name: person.name,
+      items: buildItems(plan, person.usage, planPrices, options).map((item) => ({
+        ...item,
+        priceSource: networkKeys.has(item.priceKey) ? ('network' as const) : ('assumed' as const),
+      })),
+    })),
+    options
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Bills path: a person's year given as a list of bills (used by the population estimate)
+// ---------------------------------------------------------------------------
+
+/** What a bill is charged as: one of the plan's services, or preventive care (no charge in-network). */
+export type BillService = ServiceKey | 'preventive';
+
+/** One kind of care in a person's year, already priced: how many events and what they cost in total. */
+export interface Bill {
+  service: BillService;
+  /** Number of visits / fills / stays. May be fractional (a year averaged over several people). */
+  quantity: number;
+  /** Total negotiated price of these events before insurance. */
+  allowedTotal: number;
+  /** Hospital stays only: total nights across the stays. */
+  nights?: number;
+  /** Display grouping; default from the service. */
+  category?: Category;
+  /** Display label; default from the service. */
+  label?: string;
+  /** Where the price came from (default 'assumed'). */
+  priceSource?: 'network' | 'assumed';
+}
+
+export interface BillsPerson {
+  name: string;
+  bills: readonly Bill[];
+}
+
+const BILL_DEFAULTS: Record<BillService, { category: Category; label: string }> = {
+  preventive: { category: 'visits', label: 'Preventive care' },
+  pcp: { category: 'visits', label: 'Primary care visits' },
+  specialist: { category: 'visits', label: 'Specialist visits' },
+  telehealth: { category: 'visits', label: 'Telehealth visits' },
+  urgentCare: { category: 'visits', label: 'Urgent care visits' },
+  mentalHealth: { category: 'visits', label: 'Mental health visits' },
+  physicalTherapy: { category: 'visits', label: 'Physical therapy visits' },
+  chiroAcupuncture: { category: 'visits', label: 'Chiropractic / acupuncture visits' },
+  emergencyRoom: { category: 'hospital', label: 'Emergency room visits' },
+  inpatient: { category: 'hospital', label: 'Hospital stays' },
+  outpatientSurgery: { category: 'hospital', label: 'Outpatient surgeries' },
+  labXray: { category: 'diagnostics', label: 'Lab tests & X-rays' },
+  echo: { category: 'diagnostics', label: 'Echocardiograms / ultrasounds' },
+  imaging: { category: 'diagnostics', label: 'MRI / CT scans' },
+  rxGeneric: { category: 'prescriptions', label: 'Generic drugs' },
+  rxPreferred: { category: 'prescriptions', label: 'Preferred brand drugs' },
+  rxNonPreferred: { category: 'prescriptions', label: 'Non-preferred brand drugs' },
+  rxSpecialty: { category: 'prescriptions', label: 'Specialty drugs' },
+};
+
+/** Bills smaller than this many events are treated as this many (only rounding produces them). */
+const MIN_BILL_QUANTITY = 0.001;
+
+const NO_CHARGE: CostShare = { kind: 'copay', amount: 0 };
+
+/**
+ * Turn bills into the engine's items. The unit price of a bill is its total over its quantity,
+ * so a plan's copays apply per event and its coinsurance to the total.
+ *
+ * Fractional stays: a stay bill with quantity q and n nights has q stays of d = max(1, n / q)
+ * days each (0-night stays count as one day, as in the usage path). A per-stay copay is charged
+ * q times; a per-day copay is charged on min(d, max days) days per stay, q times (or, with a
+ * per-year day limit, on min(q x d, days left) days). So a fraction of a stay pays the same
+ * fraction of one average stay's copays, and the total never exceeds the facility bill.
+ * Mail order: generic and preferred fills become 90-day fills (a third as many, same total) at
+ * the plan's mail-order rule.
+ */
+function billItems(plan: PlanDoc, bills: readonly Bill[], options: CalcOptions): RawItem[] {
+  const useTier1 = options.tier1Providers && plan.tier1;
+  const items: RawItem[] = [];
+  for (const bill of bills) {
+    const allowed = Math.max(0, bill.allowedTotal);
+    if (!(allowed > 0) && !(bill.quantity > 0)) continue;
+    const quantity = Math.max(MIN_BILL_QUANTITY, bill.quantity);
+    const defaults = BILL_DEFAULTS[bill.service];
+    const category = bill.category ?? defaults.category;
+    const label = bill.label ?? defaults.label;
+    const priceSource = bill.priceSource ?? 'assumed';
+    if (bill.service === 'preventive') {
+      items.push({ service: 'pcp', category, label, quantity, unitPrice: allowed / quantity, share: NO_CHARGE, priceKey: 'pcp', priceSource, rule: 'No charge (preventive care in-network)' });
+      continue;
+    }
+    const service = bill.service;
+    let share = plan.services[service];
+    let rule: string | undefined;
+    if (useTier1 && (service === 'pcp' || service === 'specialist')) {
+      share = plan.tier1![service];
+      rule = `${describeShare(share)} (Tier 1 provider)`;
+    }
+    if (options.mailOrder && (service === 'rxGeneric' || service === 'rxPreferred' || service === 'rxNonPreferred')) {
+      const mail = plan.mailOrder[service];
+      const fills = quantity / 3;
+      items.push({ service, category, label: `${label} (90-day mail order)`, quantity: fills, unitPrice: allowed / fills, share: mail, priceKey: service, priceSource, rule: `${describeShare(mail)} per 90-day supply` });
+      continue;
+    }
+    const days = service === 'inpatient' ? Math.max(1, (bill.nights ?? 0) / quantity) : undefined;
+    const priceKey: keyof PriceAssumptions = service === 'inpatient' ? (category === 'maternity' ? 'delivery' : 'inpatientPerDay') : service;
+    items.push({ service, category, label, quantity, unitPrice: allowed / quantity, share, priceKey, priceSource, ...(days !== undefined ? { days } : {}), ...(rule ? { rule } : {}) });
+  }
+  return items;
+}
+
+/**
+ * Estimate one plan's cost for a year given as bills per person (the population estimate's
+ * path). Same deductible, coinsurance, copay, per-day copay and out-of-pocket rules, family
+ * accumulation, premiums and employer HSA as `calculatePlanCost`; only the input differs.
+ */
+export function calculatePlanCostFromBills(plan: PlanDoc, people: readonly BillsPerson[], options: CalcOptions): PlanResult {
+  return priceItems(
+    plan,
+    people.map((p) => ({ name: p.name, items: billItems(plan, p.bills, options) })),
+    options
+  );
+}
+
+/** The shared engine: items per person -> a plan result. */
+function priceItems(plan: PlanDoc, people: readonly { name: string; items: RawItem[] }[], options: CalcOptions): PlanResult {
+  const premiumPerPaycheck = plan.premiumPerPaycheck[options.tier];
+  const employerHSAContribution = plan.employerHSA[options.tier];
+  const isFamily = options.tier !== 'employee';
+  const aggregate = isFamily && plan.familyAccumulation === 'aggregate';
+  const deductibleLimit = isFamily ? plan.deductibleFamily : plan.deductibleIndividual;
+  const oopMaxLimit = isFamily ? plan.oopMaxFamily : plan.oopMaxIndividual;
+
+  const evaluated = people.map((person) => {
+    const items = person.items;
+    const ctx = { inpatientDaysUsed: 0 };
+    const parts = items.map((item) => evaluate(item, ctx));
+    const subject = parts.reduce((sum, p) => sum + p.deductibleSubject, 0);
+    const fixed = parts.reduce((sum, p) => sum + p.fixed, 0);
+    return { person, items, parts, subject, fixed };
+  });
+
+  // How much of the deductible each person pays.
+  const totalSubject = evaluated.reduce((sum, e) => sum + e.subject, 0);
+  let deductiblePaid: number[];
+  if (aggregate) {
+    const paid = Math.min(totalSubject, deductibleLimit);
+    deductiblePaid = evaluated.map((e) => (totalSubject > 0 ? (paid * e.subject) / totalSubject : 0));
+  } else {
+    // A person's deductible credit can't exceed what they can still pay before their own
+    // out-of-pocket max once their copays are counted. Without this bound, someone already
+    // at the individual max (e.g. from copays) would "pay" deductible dollars that cost them
+    // nothing and shrink everyone else's share of the family deductible, so adding care for
+    // that person could lower the family's total cost.
+    deductiblePaid = evaluated.map((e) =>
+      Math.min(e.subject, plan.deductibleIndividual, Math.max(0, plan.oopMaxIndividual - e.fixed))
+    );
+    const sum = deductiblePaid.reduce((a, b) => a + b, 0);
+    if (isFamily && sum > deductibleLimit) {
+      deductiblePaid = deductiblePaid.map((d) => (d * deductibleLimit) / sum);
+    }
+  }
+
+  const categoryTotals: Record<Category, number> = { visits: 0, hospital: 0, diagnostics: 0, prescriptions: 0, maternity: 0 };
+
+  const peopleResults: PersonResult[] = evaluated.map((e, i) => {
+    const beforeFraction = e.subject > 0 ? deductiblePaid[i] / e.subject : 0;
+    const afterFraction = 1 - beforeFraction;
+    const items: LineItem[] = e.items.map((item, j) => {
+      const part = e.parts[j];
+      const deductiblePortion = part.deductibleSubject * beforeFraction;
+      const cost = part.fixed + deductiblePortion + part.afterDeductible * afterFraction;
+      categoryTotals[item.category] += cost;
+      return {
+        service: item.service,
+        category: item.category,
+        label: item.label,
+        quantity: item.quantity,
+        rule: item.rule ?? describeShare(item.share),
+        allowedTotal: item.quantity * item.unitPrice,
+        cost,
+        deductiblePortion,
+        unitPrice: item.unitPrice,
+        priceSource: item.priceSource ?? 'assumed',
+      };
+    });
+    const uncappedTotal = items.reduce((sum, it) => sum + it.cost, 0);
+    const individualCap = aggregate ? Infinity : plan.oopMaxIndividual;
+    const total = Math.min(uncappedTotal, individualCap);
+    return {
+      name: e.person.name,
+      items,
+      deductiblePaid: deductiblePaid[i],
+      uncappedTotal,
+      total,
+      hitIndividualOopMax: uncappedTotal >= individualCap,
+    };
+  });
+
+  const uncappedOutOfPocket = peopleResults.reduce((sum, p) => sum + p.uncappedTotal, 0);
+  const afterIndividualCaps = peopleResults.reduce((sum, p) => sum + p.total, 0);
+  const totalOutOfPocket = Math.min(afterIndividualCaps, oopMaxLimit);
+  const annualPremiums = premiumPerPaycheck * options.paychecksPerYear;
+
+  return {
+    planId: plan.id,
+    premiumPerPaycheck,
+    annualPremiums,
+    people: peopleResults,
+    categoryTotals,
+    deductibleLimit,
+    oopMaxLimit,
+    deductiblePaid: deductiblePaid.reduce((a, b) => a + b, 0),
+    uncappedOutOfPocket,
+    oopMaxSavings: uncappedOutOfPocket - totalOutOfPocket,
+    totalOutOfPocket,
+    hitFamilyOopMax: afterIndividualCaps >= oopMaxLimit,
+    employerHSAContribution,
+    netCost: annualPremiums + totalOutOfPocket - employerHSAContribution,
+    bestCase: annualPremiums - employerHSAContribution,
+    worstCase: annualPremiums + oopMaxLimit - employerHSAContribution,
+  };
+}
+
+export interface TaxResult {
+  /** Combined rate on premiums (fraction). Same as `premiumRate`; kept for compatibility. */
+  rate: number;
+  /**
+   * Effective saving rate on each item (saving / amount, fractions). In estimate mode they come from
+   * the exact with/without calculation, so they can sit between two brackets' rates; they differ when
+   * the state taxes one of the items. For a zero amount, the rate on its first dollar.
+   */
+  premiumRate: number;
+  hsaRate: number;
+  fsaRate: number;
+  premiumTaxSavings: number;
+  /** HSA-eligible plans only: tax saved on your own HSA contributions. */
+  hsaTaxSavings: number;
+  /** Plans that are not HSA-eligible: tax saved on the FSA election. */
+  fsaTaxSavings: number;
+  /** The amounts the savings were worked out on. */
+  premiumAmount: number;
+  hsaAmount: number;
+  fsaAmount: number;
+  /** Saving from each tax (estimate mode); null in manual mode, where typed rates are applied flat. */
+  byTax: Record<TaxPart, number> | null;
+  /** FSA money elected but not spent (use it or lose it). */
+  fsaForfeited: number;
+  totalTaxSavings: number;
+  /** Net cost after tax savings and any FSA forfeiture. */
+  afterTaxNetCost: number;
+  afterTaxBestCase: number;
+  afterTaxWorstCase: number;
+}
+
+/**
+ * The marginal rates (percentages) the tax options resolve to, for display: estimated from income in
+ * 'estimate' mode (state 0 when none is selected), or the typed-in numbers in 'manual' mode. `local`
+ * is the optional local rate in both modes.
+ */
+export function effectiveRatePercents(tax: TaxOptions, planYear?: number, people?: number): { federal: number; state: number; payroll: number; local: number } {
+  const local = Math.max(0, Math.min(100, tax.localRate ?? 0));
+  if (tax.mode === 'estimate') {
+    const e = estimateRates({ income: tax.income, filingStatus: tax.filingStatus, state: tax.state, planYear, people, stateRateOverride: stateOverride(tax) });
+    return { federal: e.federal * 100, state: e.state * 100, payroll: (e.socialSecurity + e.medicare) * 100, local };
+  }
+  return { federal: tax.federalRate, state: tax.stateRate, payroll: tax.payrollRate, local };
+}
+
+/** The flat state rate (fraction) kept for a migrated workspace, or null to use the bundled figures. */
+export function stateOverride(tax: TaxOptions): number | null {
+  return tax.mode === 'estimate' && tax.useEnteredStateRate ? tax.stateRate / 100 : null;
+}
+
+/** The tax profile `preTaxSavings` needs, from the tax options (estimate mode). */
+export function taxProfile(tax: TaxOptions, planYear?: number, people?: number): TaxProfile {
+  return {
+    income: tax.income,
+    filingStatus: tax.filingStatus,
+    state: tax.state,
+    planYear,
+    people,
+    localRate: Math.max(0, Math.min(100, tax.localRate ?? 0)) / 100,
+    stateRateOverride: stateOverride(tax),
+  };
+}
+
+/**
+ * Layer pre-tax savings on top of a plan result.
+ * - Premiums are pre-tax on every plan; HSA-eligible plans add your own HSA contributions (not a cost:
+ *   the money stays yours, only the tax saved counts); other plans add the healthcare FSA election,
+ *   and anything elected beyond the year's out-of-pocket costs is forfeited.
+ * - Estimate mode: the exact saving, tax(income) - tax(income - pre-tax amounts), for federal and
+ *   state income tax (each state's own treatment of premiums, HSA contributions and FSA elections),
+ *   Social Security and Medicare, plus the local rate flat on all three (see `preTaxSavings`).
+ * - Manual mode: the typed rates (federal + state + payroll + local) applied flat to every amount.
+ * With `tax.enabled` false every saving is zero and the after-tax figures equal the plain ones.
+ */
+export function applyTaxes(plan: PlanDoc, result: PlanResult, tax: TaxOptions, planYear?: number): TaxResult {
+  const premiumAmount = result.annualPremiums;
+  const hsaAmount = plan.hsaEligible ? Math.max(0, tax.hsaContribution) : 0;
+  const fsaAmount = plan.hsaEligible || !tax.enabled ? 0 : Math.max(0, Math.min(tax.fsaContribution, planYear === undefined ? HEALTHCARE_FSA_MAX : taxLimitsFor(planYear).healthFsaLimit));
+
+  let premiumRate = 0;
+  let hsaRate = 0;
+  let fsaRate = 0;
+  let premiumTaxSavings = 0;
+  let hsaTaxSavings = 0;
+  let fsaTaxSavings = 0;
+  let byTax: Record<TaxPart, number> | null = null;
+  if (tax.enabled && tax.mode === 'estimate') {
+    const s = preTaxSavings(taxProfile(tax, planYear, result.people.length), { premiums: premiumAmount, hsa: hsaAmount, fsa: fsaAmount });
+    premiumRate = s.itemRate.premiums;
+    hsaRate = s.itemRate.hsa;
+    fsaRate = s.itemRate.fsa;
+    premiumTaxSavings = s.byItem.premiums;
+    hsaTaxSavings = s.byItem.hsa;
+    fsaTaxSavings = s.byItem.fsa;
+    byTax = s.byPart;
+  } else if (tax.enabled) {
+    const { federal, state, payroll, local } = effectiveRatePercents(tax, planYear);
+    const combined = Math.max(0, Math.min(100, federal + payroll + state + local)) / 100;
+    premiumRate = hsaRate = fsaRate = combined;
+    premiumTaxSavings = combined * premiumAmount;
+    hsaTaxSavings = combined * hsaAmount;
+    fsaTaxSavings = combined * fsaAmount;
+  }
+  const totalTaxSavings = premiumTaxSavings + hsaTaxSavings + fsaTaxSavings;
+  const forfeited = (outOfPocket: number) => Math.max(0, fsaAmount - outOfPocket);
+
+  return {
+    rate: premiumRate,
+    premiumRate,
+    hsaRate,
+    fsaRate,
+    premiumTaxSavings,
+    hsaTaxSavings,
+    fsaTaxSavings,
+    premiumAmount,
+    hsaAmount,
+    fsaAmount,
+    byTax,
+    fsaForfeited: forfeited(result.totalOutOfPocket),
+    totalTaxSavings,
+    afterTaxNetCost: result.netCost - totalTaxSavings + forfeited(result.totalOutOfPocket),
+    afterTaxBestCase: result.bestCase - totalTaxSavings + forfeited(0),
+    afterTaxWorstCase: result.worstCase - totalTaxSavings + forfeited(result.oopMaxLimit),
+  };
+}
