@@ -33,3 +33,17 @@ test('first load shows the fictional sample, sorted, with one Lowest badge and n
   // The plan cards and the odds section are there too.
   await expect(page.getByRole('heading', { level: 3, name: /^Sample (Copay EPO|Choice PPO|Value PPO|HSA Saver)$/ })).toHaveCount(4);
 });
+
+test('the footer links to the project and its contribution guide', async ({ page }) => {
+  await gotoApp(page);
+  const links = page.getByTestId('project-links');
+  await expect(links).toContainText('give it a star');
+  await expect(page.getByRole('link', { name: 'View the project on GitHub' })).toHaveAttribute(
+    'href',
+    'https://github.com/Ginger-Beard/health-insurance-comparison',
+  );
+  await expect(page.getByRole('link', { name: 'Read the contribution guide' })).toHaveAttribute(
+    'href',
+    'https://github.com/Ginger-Beard/health-insurance-comparison/blob/main/CONTRIBUTING.md',
+  );
+});

@@ -1,3 +1,4 @@
+import { CONTRIBUTING_URL, REPO_URL } from '@/lib/projectLinks';
 import AboutThisEstimate from '@/components/AboutThisEstimate';
 import ComparisonSummary from '@/components/ComparisonSummary';
 import FirstRunIntro from '@/components/FirstRunIntro';
@@ -54,7 +55,21 @@ export default function Home() {
                 </HydrationGate>
 
                 <footer className="mt-10 border-t border-line pt-4 text-center text-xs text-gray-600">
-                  For comparison only. Not insurance, tax or financial advice.
+                  <p>For comparison only. Not insurance, tax or financial advice.</p>
+                  <p className="mt-2" data-testid="project-links">
+                    Free and open source.{' '}
+                    <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="link">
+                      View the project on GitHub
+                    </a>{' '}
+                    and give it a star if it helped you.
+                  </p>
+                  <p className="mt-1">
+                    Spotted a wrong tax rate or have an improvement?{' '}
+                    <a href={CONTRIBUTING_URL} target="_blank" rel="noopener noreferrer" className="link">
+                      Read the contribution guide
+                    </a>
+                    .
+                  </p>
                 </footer>
               </div>
             </main>
