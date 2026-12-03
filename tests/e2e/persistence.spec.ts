@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { alerts, banner, expect, gotoApp, routePreset, SAMPLE_BANNER, sampleWorkspace, savedWorkspace, seedStorage, summaryRows, test } from './helpers';
+import { alerts, banner, expect, gotoApp, routePreset, SAMPLE_BANNER, sampleWorkspace, savedWorkspace, seedStorage, simRows, summaryRows, test, openSavedData } from './helpers';
 import { validateWorkspace } from '../../lib/validate';
 
 const setName = (page: import('@playwright/test').Page, name: string) => page.getByLabel('Plan set name').fill(name);
@@ -23,7 +23,8 @@ test('export downloads valid JSON that imports in a fresh browser context', asyn
   await setName(page, 'Exported set');
   await page.getByRole('button', { name: 'Employee Only' }).click();
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export' }).click();
+  await openSavedData(page);
+  await page.getByRole('button', { name: 'Save to file' }).click();
   const dl = await download;
   expect(dl.suggestedFilename()).toBe('exported-set-workspace.json');
   const file = testInfo.outputPath('export.json');
@@ -41,7 +42,8 @@ test('export downloads valid JSON that imports in a fresh browser context', asyn
   await gotoApp(fresh);
   await expect(banner(fresh)).toHaveText(SAMPLE_BANNER);
   const chooser = fresh.waitForEvent('filechooser');
-  await fresh.getByRole('button', { name: 'Import', exact: true }).click();
+  await openSavedData(fresh);
+  await fresh.getByRole('button', { name: 'Open saved file', exact: true }).click();
   await (await chooser).setFiles(file);
   await expect(fresh.getByRole('status').filter({ hasText: 'Imported' })).toContainText('Imported export.json.');
   await expect(banner(fresh)).toHaveText('Imported from a file.');
@@ -55,7 +57,8 @@ test('the bundled sample workspace file imports without problems', async ({ page
   await gotoApp(page);
   await setName(page, 'Something else');
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await openSavedData(page);
+  await page.getByRole('button', { name: 'Open saved file', exact: true }).click();
   await (await chooser).setFiles(path.join(__dirname, '../../data/sample-workspace.json'));
   await expect(page.getByRole('status').filter({ hasText: 'Imported' })).toContainText('Imported sample-workspace.json.');
   await expect(page.getByLabel('Plan set name')).toHaveValue(sampleWorkspace().planSet.name);
@@ -66,7 +69,8 @@ test('importing a malformed file shows the problems and changes nothing', async 
   await gotoApp(page);
   await setName(page, 'Keep me');
   const before = await summaryRows(page);
-  const importButton = page.getByRole('button', { name: 'Import', exact: true });
+  await openSavedData(page);
+  const importButton = page.getByRole('button', { name: 'Open saved file', exact: true });
 
   const bad = (name: string, content: string) => ({ name, mimeType: 'application/json', buffer: Buffer.from(content) });
   for (const [file, expected] of [
@@ -95,10 +99,12 @@ test('Load sample and Reset restore the fictional sample (after a confirm)', asy
 
   // Declining the confirm changes nothing.
   page.once('dialog', (d) => void d.dismiss());
+  await openSavedData(page);
   await page.getByRole('button', { name: 'Load sample' }).click();
   await expect(page.getByLabel('Plan set name')).toHaveValue('Changed once');
 
   page.once('dialog', (d) => void d.accept());
+  await openSavedData(page);
   await page.getByRole('button', { name: 'Load sample' }).click();
   await expect(page.getByLabel('Plan set name')).toHaveValue(sampleWorkspace().planSet.name);
   await expect(page.getByRole('button', { name: 'Employee + Family' })).toHaveAttribute('aria-pressed', 'true');
@@ -107,7 +113,8 @@ test('Load sample and Reset restore the fictional sample (after a confirm)', asy
   await setName(page, 'Changed twice');
   await savedWorkspace(page, (ws) => ws.planSet.name === 'Changed twice');
   page.once('dialog', (d) => void d.accept());
-  await page.getByRole('button', { name: 'Reset' }).click();
+  await openSavedData(page);
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(page.getByLabel('Plan set name')).toHaveValue(sampleWorkspace().planSet.name);
   await expect(banner(page)).toHaveText(SAMPLE_BANNER);
   // What is saved now is the sample, not the discarded edit.
@@ -122,7 +129,20 @@ test('Reset goes back to the local preset when there is one', async ({ page }) =
   await gotoApp(page);
   await expect(banner(page)).toHaveText('Restored from this browser.');
   page.once('dialog', (d) => void d.accept());
-  await page.getByRole('button', { name: 'Reset' }).click();
+  await openSavedData(page);
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(page.getByLabel('Plan set name')).toHaveValue('Preset after reset');
   await expect(banner(page)).toHaveText('Loaded from your local preset.');
+});
+
+test('choosing a PDF under "Open saved file" points to the SBC import instead of a parse error', async ({ page }) => {
+  await gotoApp(page);
+  const before = await simRows(page);
+  const chooser = page.waitForEvent('filechooser');
+  await openSavedData(page);
+  await page.getByRole('button', { name: 'Open saved file', exact: true }).click();
+  await (await chooser).setFiles({ name: 'plan-sbc.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+  const alert = page.getByRole('alert').filter({ hasText: 'plan-sbc.pdf is a PDF' });
+  await expect(alert).toContainText('Import plan PDFs');
+  expect(await simRows(page)).toEqual(before);
 });

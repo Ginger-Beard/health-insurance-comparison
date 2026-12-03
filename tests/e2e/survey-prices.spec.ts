@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, gotoApp, money, openAbout, openOdds, openPrices, sampleWorkspace, savedWorkspace, simRows, summaryCard, test, useDetailed } from './helpers';
+import { expect, gotoApp, money, openAbout, openOdds, openPrices, sampleWorkspace, savedWorkspace, simRows, summaryCard, test, useDetailed, openSavedData } from './helpers';
 
 // Survey prices at two levels, the optional anchor question, provenance labels, the odds markers
 // and the migration of old (schema version 1) workspaces with a flat `prices` object. All of this
@@ -112,7 +112,8 @@ test('an old-format workspace imports with hand-entered prices kept as overrides
 
   await gotoApp(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await openSavedData(page);
+  await page.getByRole('button', { name: 'Open saved file', exact: true }).click();
   await (await chooser).setFiles(file);
   await expect(page.getByRole('status').filter({ hasText: 'Imported' })).toContainText('Imported old-workspace.json.');
   await expect(page.getByText(/2 prices you changed kept as your own figures/)).toBeVisible();

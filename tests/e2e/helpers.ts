@@ -255,3 +255,9 @@ export const pill = (page: Page, name: string) => page.getByRole('button', { nam
 
 /** Visible alerts. Next.js adds an empty, visually hidden route announcer with role=alert; ignore it. */
 export const alerts = (page: Page) => page.getByRole('alert').filter({ hasText: /\S/ });
+
+/** Opens the header's "Save, open or reset" menu if it is closed (Save to file, Open saved file, Load sample, Reset). */
+export async function openSavedData(page: Page): Promise<void> {
+  const toggle = page.getByRole('button', { name: 'Save, open or reset' });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+}

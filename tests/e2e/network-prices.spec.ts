@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { Page } from '@playwright/test';
-import { editor, expect, gotoApp, openAbout, openNetworkPrices, openPrices, planCard, RATECOMMONS_HOST, sampleWorkspace, savedWorkspace, seedStorage, test, totals } from './helpers';
+import { editor, expect, gotoApp, openAbout, openNetworkPrices, openPrices, planCard, RATECOMMONS_HOST, sampleWorkspace, savedWorkspace, seedStorage, test, totals, openSavedData } from './helpers';
 import { mockRateCommons } from '../fixtures/ratecommons-mock';
 import { parseSbcPlainText } from '../../lib/sbc/layout';
 import { renderSbcPdf } from '../sbc/pdf-fixture';
@@ -245,7 +245,8 @@ test('export and import keep network prices', async ({ page, browser }, testInfo
   await box.getByRole('button', { name: 'Use these prices' }).click();
   const withPrices = await totals(page);
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export' }).click();
+  await openSavedData(page);
+  await page.getByRole('button', { name: 'Save to file' }).click();
   const file = testInfo.outputPath('export.json');
   await (await download).saveAs(file);
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));

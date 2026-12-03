@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import Chevron from '@/components/ui/Chevron';
 import { shortPlanNames } from '@/lib/planDisplay';
 import { useWorkspaceStore } from '@/lib/workspaceStore';
 
@@ -14,6 +15,9 @@ const sourceLabel = {
 export default function Header() {
   const { workspace, source, hydrated, exportWorkspace, importWorkspace, loadSample, reset } = useWorkspaceStore();
   const fileInput = useRef<HTMLInputElement>(null);
+  // The save/open/sample/reset actions stay behind one button so the header is not a toolbar.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
   const [message, setMessage] = useState<{ kind: 'error' | 'ok'; lines: string[] } | null>(null);
 
   const { planSet } = workspace;
@@ -22,6 +26,17 @@ export default function Header() {
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
+    if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+      setMessage({
+        kind: 'error',
+        lines: [
+          `${file.name} is a PDF. This button opens a comparison you saved earlier (a .json file).`,
+          'To add a plan from its Summary of Benefits and Coverage, use "Import plan PDFs" in step 1.',
+        ],
+      });
+      if (fileInput.current) fileInput.current.value = '';
+      return;
+    }
     const result = await importWorkspace(file);
     if (result.ok) {
       setMessage({ kind: 'ok', lines: [`Imported ${file.name}.`, ...result.warnings] });
@@ -43,14 +58,30 @@ export default function Header() {
           </p>
         </div>
         <div className="flex flex-col items-start gap-1 md:items-end">
-          <div className="-ml-2.5 flex flex-wrap items-center gap-x-1 md:ml-0 md:-mr-2.5" role="group" aria-label="Your saved data">
-            <button className={action} onClick={exportWorkspace}>
-              Export
+          <button
+            type="button"
+            className={`${action} -ml-2.5 inline-flex items-center gap-1 md:ml-0 md:-mr-2.5`}
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            Save, open or reset
+            <Chevron open={menuOpen} />
+          </button>
+          {/* The file input stays mounted so a chosen file is handled even if the menu closes. */}
+          <input ref={fileInput} type="file" accept="application/json,.json" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+          {menuOpen && (
+            <div id={menuId} className="-ml-2.5 flex flex-wrap items-center gap-x-1 md:ml-0 md:-mr-2.5" role="group" aria-label="Your saved data">
+            <button className={action} onClick={exportWorkspace} title="Download this comparison as a .json file you can open again later">
+              Save to file
             </button>
-            <button className={action} onClick={() => fileInput.current?.click()}>
-              Import
+            <button
+              className={action}
+              onClick={() => fileInput.current?.click()}
+              title="Open a comparison you saved earlier (.json). To add a plan from its SBC, use Import plan PDFs in step 1."
+            >
+              Open saved file
             </button>
-            <input ref={fileInput} type="file" accept="application/json,.json" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
             <button
               className={action}
               onClick={() => {
@@ -73,7 +104,8 @@ export default function Header() {
             >
               Reset
             </button>
-          </div>
+            </div>
+          )}
           <p className="text-xs text-gray-600" data-testid="workspace-source" suppressHydrationWarning>
             {hydrated ? sourceLabel[source] : ' '}
           </p>

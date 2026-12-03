@@ -15,6 +15,7 @@ import {
   simRows,
   summaryRows,
   test,
+  openSavedData,
 } from './helpers';
 
 const means = async (page: import('@playwright/test').Page) => Object.fromEntries((await simRows(page)).map((r) => [r.name, r.mean]));
@@ -92,7 +93,8 @@ test('the HSA contribution changes totals and warns below the employer minimum',
 test('an old detailed workspace loads in the detailed estimate with the same totals, and can be switched', async ({ page }) => {
   await gotoApp(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await openSavedData(page);
+  await page.getByRole('button', { name: 'Open saved file', exact: true }).click();
   await (await chooser).setFiles(path.join(__dirname, '../fixtures/old-detailed-workspace.json'));
   await expect(page.getByRole('status').filter({ hasText: 'Imported' })).toBeVisible();
   await expect(page.getByTestId('mode-notice')).toContainText('Switch to the simpler estimate');

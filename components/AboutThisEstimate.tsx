@@ -155,7 +155,7 @@ export default function AboutThisEstimate() {
         <p>
           <span className="font-semibold">Your privacy:</span> This calculator runs in your browser. Nothing you enter is sent anywhere, with one exception that only happens when you start it:
           &ldquo;Look up negotiated prices from RateCommons&rdquo; sends a plan&apos;s insurer, the network you pick, your state and a list of billing codes to RateCommons (ratecommons.org), a free
-          public service not run by this project. Your household, premiums and everything else stay here. Your workspace is saved only in this browser&apos;s local storage; use Export to keep a
+          public service not run by this project. Your household, premiums and everything else stay here. Your workspace is saved only in this browser&apos;s local storage; use Save to file to keep a
           copy and Reset to clear it.
         </p>
       </div>

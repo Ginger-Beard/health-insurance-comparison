@@ -33,7 +33,7 @@ The page opens on the fictional sample with a short guided start (first visit on
 - In the detailed estimate: household presets and a library of care patterns, all with editable odds
 - Best-case and worst-case range per plan, a deterministic comparison, and the odds view
 - Federal, state (all 50 states and DC; figures not confirmed from a state's own publication are labelled), optional local and payroll tax savings worked out exactly from your income, employer HSA, your own HSA contribution, healthcare FSA with forfeiture
-- Export and import of the whole workspace as JSON
+- Save and reopen the whole workspace as a JSON file
 - An "About this estimate" section computed from the loaded plans and tax settings: family deductible style, how taxes are counted, and, per plan, what each SBC says about out-of-network care, services the calculator doesn't price (equipment, home health, ambulance...), out-of-pocket exclusions, visit caps and excluded services. Imported plans carry this as an informational `sbc` block that never changes a cost; hand-entered plans get a generic note
 
 ## Privacy
@@ -79,7 +79,7 @@ The workflow in `.github/workflows/pages.yml` does this for GitHub Pages: on eve
 
 - **Plan editor.** Edit any plan, or add one, in the app. Premiums are per paycheck by coverage tier (the number of paychecks per year is a plan-set setting); the editor asks for the coverage level you chose and keeps the others under "Other coverage levels". Premiums and employer HSA amounts are not on an SBC, so you always enter them.
 - **SBC import.** Choose one or several SBC PDFs; each opens in the editor in turn. The review shows only what needs attention (fields the importer could not read or could only guess, plus the premium), with "Accept the rest" and "Show every field". A parsed name that reads like the network's name, or duplicates a loaded plan, is replaced by one built from the plan type and individual deductible (for example "HDHP 3200"). HSA eligibility is not asked when it can be inferred confidently: an HDHP whose deductibles meet the IRS minimums in the bundled tax data and whose office visits are subject to the deductible. Check every imported plan against the document before relying on it; see [LIMITATIONS.md](LIMITATIONS.md) and [lib/sbc/README.md](lib/sbc/README.md).
-- **Export and import.** Export the workspace (plans, household, your price inputs, tax settings) as JSON to back it up or move it between browsers, and import it again later. `data/sample-workspace.json` is a complete example of the format (`Workspace` in `lib/schema.ts`).
+- **Save and open.** "Save to file" exports the workspace (plans, household, your price inputs, tax settings) as JSON to back it up or move it between browsers, and "Open saved file" loads it again later. `data/sample-workspace.json` is a complete example of the format (`Workspace` in `lib/schema.ts`).
 - **Private preset.** Put a workspace export at `public/local/workspace.json`. The folder is gitignored. When the browser has no saved workspace, the app loads that file instead of the sample. Do not build and publish a site while that file exists, because everything in `public/` is served.
 
 ## Accuracy and limits

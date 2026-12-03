@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { editor, expand, expect, gotoApp, openAbout, openAdvanced, openCare, openExactCare, openExpectedCare, openNetworkPrices, openOdds, openOptions, openPrices, test, useDetailed } from './helpers';
+import { editor, expand, expect, gotoApp, openAbout, openAdvanced, openCare, openExactCare, openExpectedCare, openNetworkPrices, openOdds, openOptions, openPrices, test, useDetailed, openSavedData } from './helpers';
 
 const FORM_ROLE = /^\s*- (textbox|spinbutton|combobox|checkbox|radio|slider|searchbox|switch)(?= |:|$)/;
 
@@ -134,7 +134,8 @@ test('with every section open there are no duplicate ids, every control is named
     expect(await b.getAttribute('tabindex')).not.toBe('-1');
   }
   // Visible focus: a focused control gets an outline.
-  await page.getByRole('button', { name: 'Export' }).focus();
+  await openSavedData(page);
+  await page.getByRole('button', { name: 'Save to file' }).focus();
   await page.keyboard.press('Tab');
   const outline = await page.evaluate(() => getComputedStyle(document.activeElement as Element).outlineStyle);
   expect(outline).not.toBe('none');
