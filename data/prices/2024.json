@@ -742,5 +742,205 @@
    "description": "Prescription fills ranked by total payment: fills between the 80th and 95th percentile (national only). The survey has no generic, brand or tier flag.",
    "mepsDomain": "prescriptionFill (percentile band)"
   }
+ },
+ "doctorFeeShare": {
+  "description": "Share of the total payment for the event that went to separately billing doctors (the survey splits each event's payments into facility and doctor parts). share: payment-weighted mean share; medianShare, p25Share, p75Share: per-event shares, for reference. Doctors employed by the facility bill through it, so their fees are in the facility part: this is a lower bound on the professional part of a bill.",
+  "measures": {
+   "erVisitNotAdmitted": {
+    "national": {
+     "share": 0.142,
+     "medianShare": 0.044,
+     "p25Share": 0.0,
+     "p75Share": 0.229,
+     "n": 1059,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "share": 0.197,
+      "medianShare": 0.102,
+      "p25Share": 0.0,
+      "p75Share": 0.239,
+      "n": 154,
+      "reliability": "reliable"
+     },
+     "Midwest": {
+      "share": 0.156,
+      "medianShare": 0.067,
+      "p25Share": 0.0,
+      "p75Share": 0.292,
+      "n": 205,
+      "reliability": "reliable"
+     },
+     "South": {
+      "share": 0.14,
+      "medianShare": 0.06,
+      "p25Share": 0.0,
+      "p75Share": 0.254,
+      "n": 433,
+      "reliability": "reliable"
+     },
+     "West": {
+      "share": 0.102,
+      "medianShare": 0.01,
+      "p25Share": 0.0,
+      "p75Share": 0.154,
+      "n": 267,
+      "reliability": "reliable"
+     }
+    },
+    "description": "Emergency room visits not ending in an admission.",
+    "mepsDomain": "erVisitNotAdmitted"
+   },
+   "inpatientStayNonChildbirth": {
+    "national": {
+     "share": 0.11,
+     "medianShare": 0.051,
+     "p25Share": 0.013,
+     "p75Share": 0.175,
+     "n": 352,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "Midwest": {
+      "suppressed": "relative standard error above 30%"
+     },
+     "South": {
+      "share": 0.1,
+      "medianShare": 0.064,
+      "p25Share": 0.022,
+      "p75Share": 0.183,
+      "n": 152,
+      "reliability": "reliable"
+     },
+     "West": {
+      "suppressed": "relative standard error above 30%"
+     }
+    },
+    "description": "Hospital stays not related to childbirth or pregnancy.",
+    "mepsDomain": "inpatientStayNonChildbirth"
+   },
+   "deliveryStay": {
+    "national": {
+     "share": 0.194,
+     "medianShare": 0.172,
+     "p25Share": 0.077,
+     "p75Share": 0.275,
+     "n": 64,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "Midwest": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "South": {
+      "suppressed": "fewer than 60 events or persons"
+     },
+     "West": {
+      "suppressed": "fewer than 60 events or persons"
+     }
+    },
+    "description": "Stays to give birth (mother's record).",
+    "mepsDomain": "inpatientStayChildbirthMother"
+   },
+   "outpatientSurgery": {
+    "national": {
+     "share": 0.092,
+     "medianShare": 0.028,
+     "p25Share": 0.0,
+     "p75Share": 0.194,
+     "n": 558,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "share": 0.093,
+      "medianShare": 0.029,
+      "p25Share": 0.0,
+      "p75Share": 0.164,
+      "n": 101,
+      "reliability": "reliable"
+     },
+     "Midwest": {
+      "share": 0.096,
+      "medianShare": 0.071,
+      "p25Share": 0.0,
+      "p75Share": 0.221,
+      "n": 127,
+      "reliability": "reliable"
+     },
+     "South": {
+      "share": 0.093,
+      "medianShare": 0.024,
+      "p25Share": 0.0,
+      "p75Share": 0.225,
+      "n": 155,
+      "reliability": "reliable"
+     },
+     "West": {
+      "share": 0.088,
+      "medianShare": 0.008,
+      "p25Share": 0.0,
+      "p75Share": 0.131,
+      "n": 175,
+      "reliability": "reliable"
+     }
+    },
+    "description": "Hospital outpatient department visits with a surgical procedure.",
+    "mepsDomain": "outpatientSurgery"
+   },
+   "hospitalOutpatientOther": {
+    "national": {
+     "share": 0.165,
+     "medianShare": 0.0,
+     "p25Share": 0.0,
+     "p75Share": 0.123,
+     "n": 6725,
+     "reliability": "reliable"
+    },
+    "byRegion": {
+     "Northeast": {
+      "share": 0.175,
+      "medianShare": 0.0,
+      "p25Share": 0.0,
+      "p75Share": 0.204,
+      "n": 1438,
+      "reliability": "reliable"
+     },
+     "Midwest": {
+      "share": 0.176,
+      "medianShare": 0.0,
+      "p25Share": 0.0,
+      "p75Share": 0.177,
+      "n": 1831,
+      "reliability": "reliable"
+     },
+     "South": {
+      "share": 0.171,
+      "medianShare": 0.0,
+      "p25Share": 0.0,
+      "p75Share": 0.122,
+      "n": 1654,
+      "reliability": "reliable"
+     },
+     "West": {
+      "share": 0.138,
+      "medianShare": 0.0,
+      "p25Share": 0.0,
+      "p75Share": 0.02,
+      "n": 1802,
+      "reliability": "reliable"
+     }
+    },
+    "description": "Other hospital outpatient department visits (no surgical procedure).",
+    "mepsDomain": "outpatientDeptNonSurgery"
+   }
+  }
  }
 }

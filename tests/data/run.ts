@@ -6,7 +6,9 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { TAX_YEARS, taxDataFor } from '../../data/tax';
-import { dataFreshness, freshnessLine } from '../../lib/freshness';
+import { TREND_RELEASES, TREND_TABLES } from '../../data/trend';
+import { acaOopLimitsFor, taxLimitsFor } from '../../lib/tax';
+import { dataFreshness, freshnessLine, trendFreshness } from '../../lib/freshness';
 import { estimateRates } from '../../lib/tax';
 import { PROFILE_TABLES, PROFILE_TABLE_YEARS } from '../../data/profiles';
 import { PRICE_TABLES, PRICE_TABLE_YEARS, priceTableFor } from '../../data/prices';
@@ -49,6 +51,46 @@ console.log('\n== Tax data registry (data/tax/index.ts) ==');
   eq('estimateRates uses the file chosen for the plan year (same data for a future year)', estimateRates({ income: 100000, filingStatus: 'single', state: 'CA', planYear: latest + 1 }), estimateRates({ income: 100000, filingStatus: 'single', state: 'CA', planYear: latest }));
 }
 
+console.log('\n== ACA cost-sharing limit (data/tax/<year>.json costSharing) ==');
+{
+  const c = taxDataFor(2027).data.costSharing;
+  ok('2027 has a costSharing block with source, verified and a note', !!c && c.year === 2027 && /^https:\/\/www\.cms\.gov\//.test(c.source) && c.verified === true && /read on \d{4}-\d{2}-\d{2}/.test(c.note));
+  // CMS guidance of 2026-01-29, section V: $12,000 self-only / $24,000 other than self-only.
+  eq('2027 limits 12000 / 24000', [c?.maxOopSelfOnly, c?.maxOopOtherThanSelfOnly], [12000, 24000]);
+  for (const y of TAX_YEARS) {
+    const b = taxDataFor(y).data.costSharing;
+    if (b) ok(`${y}: other than self-only = 2 x self-only, positive whole dollars`, Number.isInteger(b.maxOopSelfOnly) && b.maxOopSelfOnly > 0 && b.maxOopOtherThanSelfOnly === 2 * b.maxOopSelfOnly);
+    if (b) ok(`${y}: ACA limit is at least the HSA plan out-of-pocket limit`, b.maxOopSelfOnly >= taxDataFor(y).data.hsa.hdhpMaxOopSelfOnly);
+  }
+  eq('acaOopLimitsFor(2027)', acaOopLimitsFor(2027), { selfOnly: 12000, otherThanSelfOnly: 24000, year: 2027 });
+  eq('a later plan year falls back to the latest earlier figure', acaOopLimitsFor(2029)?.selfOnly, 12000);
+  eq('a plan year before every figure: no cap (null)', acaOopLimitsFor(2025), null);
+  eq('no plan year: the newest figure', acaOopLimitsFor()?.selfOnly, 12000);
+  eq('taxLimitsFor exposes it', [taxLimitsFor(2027).acaMaxOopSelfOnly, taxLimitsFor(2025).acaMaxOopSelfOnly], [12000, null]);
+}
+
+console.log('\n== Medical trend tables (data/trend) ==');
+{
+  const files = fs.readdirSync(path.join(root, 'data/trend')).filter((f) => /^\d{4}\.json$/.test(f)).map((f) => Number(f.slice(0, 4))).sort();
+  eq('every data/trend/<release>.json is registered', [...TREND_RELEASES], files);
+  for (const r of TREND_RELEASES) {
+    const t = TREND_TABLES[r];
+    eq(`trend ${r}: release matches the file name`, t.release, String(r));
+    ok(`trend ${r}: header (CMS publisher, https url, access date, attribution, year range)`, /Centers for Medicare & Medicaid Services/.test(t.publisher) && /^https:\/\//.test(t.url) && /^\d{4}-\d{2}-\d{2}$/.test(t.accessed) && t.attribution.startsWith('Source: Centers for Medicare & Medicaid Services') && t.firstProjectedYear === t.lastActualYear + 1 && t.lastProjectedYear > t.firstProjectedYear);
+    const cats = ['hospital', 'physicianClinical', 'otherProfessional', 'prescriptionDrugs'] as const;
+    const years = Object.keys(t.enrollment.millions);
+    ok(`trend ${r}: per-enrollee levels = spending (billions) / enrollment (millions) x 1000, to the cent`, cats.every((c) => years.every((y) => Math.abs(t.perEnrollee[c][y] - (t.spendingBillions[c][y] / t.enrollment.millions[y]) * 1000) <= 0.006)));
+    ok(`trend ${r}: overall level = sum of the four groups (to the cent)`, years.every((y) => Math.abs(t.perEnrollee.overall[y] - (cats.reduce((a, c) => a + t.spendingBillions[c][y], 0) / t.enrollment.millions[y]) * 1000) <= 0.006));
+    // The stated factors are written from the unrounded levels to 4 decimals; recomputed from the
+    // levels as rounded to the cent they agree within half a unit of the 4th decimal plus the cent
+    // rounding (about 0.00001).
+    const base = String(t.factorsFromBaseYear.baseYear);
+    const all = (Object.keys(t.factorsFromBaseYear.factors) as (keyof typeof t.factorsFromBaseYear.factors)[]).flatMap((c) => Object.entries(t.factorsFromBaseYear.factors[c]).map(([y, f]) => ({ c, y, f, re: t.perEnrollee[c][y] / t.perEnrollee[c][base] })));
+    ok(`trend ${r}: every stated factor equals the one recomputed from its own levels`, all.length > 0 && all.every((x) => Math.abs(x.f - x.re) < 6e-5), all.filter((x) => Math.abs(x.f - x.re) >= 6e-5).map((x) => `${x.c} ${x.y}`).join(','));
+    ok(`trend ${r}: price-index levels positive for every year and group`, (['hospital', 'physicianClinical', 'otherProfessional', 'prescriptionDrugs', 'overall'] as const).every((c) => years.every((y) => t.priceIndex.levels[c][y] > 0)));
+  }
+}
+
 console.log('\n== dataFreshness (lib/freshness.ts) ==');
 {
   const d = taxDataFor(2027).data;
@@ -66,6 +108,10 @@ console.log('\n== dataFreshness (lib/freshness.ts) ==');
   ok('asOf 12 months old: age notice', dataFreshness(2027, '2027-11-22').some((n) => /gathered on 2026-11-22, about 12 months ago/.test(n)));
   eq('plan year 2028 uses 2027 figures: first notice', dataFreshness(2028, '2026-12-01')[0], 'Using 2027 tax figures for a 2028 plan year.');
   ok('freshnessLine joins the notices', freshnessLine(2028, '2026-12-01').startsWith('Tax data: Using 2027 tax figures for a 2028 plan year.'));
+  // Trend release 2026 (published 2026-06, projections to 2034).
+  eq('trend: 2027 plan year in December 2026, nothing to say', trendFreshness(2027, '2026-12-03'), []);
+  eq('trend: plan year after 2034 holds the 2034 level', trendFreshness(2036, '2026-12-03'), ['The 2026 CMS projections end in 2034, so medical costs are held at 2034 levels for a 2036 plan year.']);
+  ok('trend: 17 months after June 2026 no age notice, 18 months a notice', trendFreshness(2027, '2027-11-30').length === 0 && /published in 2026-06, about 18 months ago/.test(trendFreshness(2027, '2027-12-01').join(' ')));
 }
 
 console.log('\n== State tax entries (data/tax/<year>.json) ==');
@@ -181,7 +227,8 @@ const sourcesDoc = JSON.parse(fs.readFileSync(path.join(root, 'data/sources.json
     const s = all.find((x) => x.id === id);
     ok(`${id}: active, MEPS 2024, download by hand, with the AHRQ citation and "computed by this project"`, !!s && s.status === 'active' && s.dataYearInUse === 2024 && s.policy === 'ship-download-by-hand' && s.attributionText.startsWith('Source: Agency for Healthcare Research and Quality, Medical Expenditure Panel Survey (MEPS)') && s.attributionText.endsWith('Estimates computed by this project from MEPS public-use data.'));
   }
-  ok('inflation source recorded as pending (no factor applied)', all.some((s) => s.id === 'medical-price-inflation' && s.status === 'pending'));
+  const trend = all.find((s) => s.id === 'medical-price-inflation');
+  ok('medical-price-inflation: active, 2026 release, download by hand, CMS attribution', !!trend && trend.status === 'active' && trend.dataYearInUse === 2026 && trend.policy === 'ship-download-by-hand' && trend.attributionText.startsWith('Source: Centers for Medicare & Medicaid Services'));
 }
 
 console.log('\n== Survey tables (data/prices, data/utilization) ==');

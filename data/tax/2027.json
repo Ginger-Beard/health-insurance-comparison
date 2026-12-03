@@ -7,7 +7,7 @@
     "source": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
     "revenueProcedure": "Rev. Proc. 2026-35",
     "verified": true,
-    "note": "All figures read on 2026-11-22 from Rev. Proc. 2026-35 section 3.01 (Tables 1-3: married filing jointly, heads of households, unmarried individuals) and section 3.15 (standard deduction), https://www.irs.gov/pub/irs-drop/rp-26-35.pdf. The single and married-joint thresholds and all three standard deductions also match the IRS newsroom release for tax year 2027 (https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2027-taxpayers-continue-to-benefit-from-the-working-families-tax-cuts).",
+    "note": "All figures read on 2026-11-22 and re-read on 2026-12-03 from Rev. Proc. 2026-35 section 3.01 (Tables 1-3: married filing jointly, heads of households, unmarried individuals) and section 3.15 (standard deduction), https://www.irs.gov/pub/irs-drop/rp-26-35.pdf. The head-of-household standard deduction really is $24,925 (section 3.15: 'Heads of Households (§ 1(j)(2)(B)) $24,925'), although it is not a multiple of $50; do not round it. The single and married-joint thresholds and all three standard deductions also match the IRS newsroom release IR-2026-133 of Nov. 5, 2026 (https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2027-taxpayers-continue-to-benefit-from-the-working-families-tax-cuts: 'for heads of households, the standard deduction will be $24,925'), re-read 2026-12-03.",
     "standardDeduction": {
       "single": 16600,
       "marriedJoint": 33200,
@@ -110,7 +110,7 @@
     "year": 2027,
     "source": "https://www.irs.gov/pub/irs-dft/p15--dft.pdf",
     "verified": false,
-    "note": "Social Security wage base $192,300 for 2027 read on 2026-11-22 from the IRS early-release DRAFT of Publication 15 (2027) (irs.gov/pub/irs-dft/p15--dft.pdf, marked \"DRAFT - NOT FOR FILING\"); confirm against the final Publication 15 (2027), usually posted in December. The last final IRS figure is $184,500 for 2026 (IRS Topic no. 751, https://www.irs.gov/taxtopics/tc751, read 2026-11-22). Rates read from IRS Topic no. 751 (Social Security 6.2%, Medicare 1.45%) and Topic no. 560 (Additional Medicare Tax 0.9% above $200,000 single / $250,000 married filing jointly, not indexed; https://www.irs.gov/taxtopics/tc560), both read 2026-11-22.",
+    "note": "Social Security wage base $192,300 for 2027 read on 2026-11-22 from the IRS early-release DRAFT of Publication 15 (2027) (irs.gov/pub/irs-dft/p15--dft.pdf, marked \"DRAFT - NOT FOR FILING\"); confirm against the final Publication 15 (2027), usually posted in December. Re-checked 2026-12-03: the draft (dated Oct 14, 2026) still says 'For 2027 ... The social security wage base limit is $192,300'; the final Publication 15 is not out yet (https://www.irs.gov/publications/p15 is still the 2026 edition, $184,500) and Topic no. 751 still gives the 2026 figure, so the wage base stays draft and this block stays verified: false. ssa.gov is on the never-fetch list (docs/DATA_REFRESH.md), so the SSA announcement was not read. The last final IRS figure is $184,500 for 2026 (IRS Topic no. 751, https://www.irs.gov/taxtopics/tc751). Rates read from IRS Topic no. 751 (Social Security 6.2%, Medicare 1.45%) and Topic no. 560 (Additional Medicare Tax 0.9% above $200,000 single / $250,000 married filing jointly, not indexed; https://www.irs.gov/taxtopics/tc560), read 2026-11-22 and re-read 2026-12-03.",
     "socialSecurityRate": 0.062,
     "socialSecurityWageBase": 192300,
     "medicareRate": 0.0145,
@@ -124,7 +124,7 @@
     "year": 2027,
     "source": "https://www.irs.gov/pub/irs-drop/rp-26-24.pdf",
     "verified": true,
-    "note": "Read on 2026-11-22 from Rev. Proc. 2026-24 section 3 (https://www.irs.gov/pub/irs-drop/rp-26-24.pdf): contribution limits $4,500 self-only / $9,000 family; HDHP minimum deductible $1,750 / $3,500; HDHP out-of-pocket maximum $8,700 / $17,400. The age-55 catch-up ($1,000) is statutory and not indexed; read from IRS Publication 969 (https://www.irs.gov/publications/p969) on 2026-11-22.",
+    "note": "Read on 2026-11-22 and re-read on 2026-12-03 from Rev. Proc. 2026-24 section 3.01 (https://www.irs.gov/pub/irs-drop/rp-26-24.pdf): contribution limits $4,500 self-only / $9,000 family; HDHP minimum deductible $1,750 / $3,500; HDHP out-of-pocket maximum $8,700 / $17,400. The age-55 catch-up ($1,000) is statutory (section 223(b)(3)) and not indexed; read from IRS Publication 969 (https://www.irs.gov/publications/p969, the 2025 edition: 'your contribution limit is increased by $1,000') on 2026-11-22 and 2026-12-03.",
     "limitSelfOnly": 4500,
     "limitFamily": 9000,
     "catchUp55": 1000,
@@ -137,9 +137,17 @@
     "year": 2027,
     "source": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
     "verified": true,
-    "note": "Health FSA limit $3,500 (carryover $700) read on 2026-11-22 from Rev. Proc. 2026-35 section 3.16 (https://www.irs.gov/pub/irs-drop/rp-26-35.pdf). Dependent-care assistance limit $7,500 ($3,750 married filing separately) is statutory and not indexed: read from IRS Publication 15-B (2026) (https://www.irs.gov/publications/p15b) on 2026-11-22, which says the limit was raised to $7,500 for 2026; no 2027 change is published.",
+    "note": "Health FSA limit $3,500 (carryover $700) read on 2026-11-22 and re-read on 2026-12-03 from Rev. Proc. 2026-35 section 3.16 (https://www.irs.gov/pub/irs-drop/rp-26-35.pdf); the IRS newsroom release IR-2026-133 gives the same figures. Dependent-care assistance limit $7,500 ($3,750 married filing separately) is statutory: read from IRS Publication 15-B (2026) (https://www.irs.gov/publications/p15b) on 2026-11-22 and 2026-12-03, which says the limit was raised to $7,500 for 2026; Rev. Proc. 2026-35 lists no section 129 adjustment for 2027.",
     "healthFsaLimit": 3500,
     "dependentCareLimit": 7500
+  },
+  "costSharing": {
+    "year": 2027,
+    "source": "https://www.cms.gov/files/document/2027-papi-parameters-guidance-2026-01-29.pdf",
+    "verified": true,
+    "note": "ACA maximum annual limitation on cost sharing (45 CFR 156.130), read on 2026-12-03 from the CMS guidance of 2026-01-29, Premium Adjustment Percentage, Maximum Annual Limitation on Cost Sharing, Reduced Maximum Annual Limitation on Cost Sharing, and Required Contribution Percentage for the 2027 Benefit Year, section V (https://www.cms.gov/files/document/2027-papi-parameters-guidance-2026-01-29.pdf): 'the 2027 maximum annual limitation on cost sharing is $12,000 for self-only coverage and $24,000 for other than self-only coverage'. The self-only limit also caps what any one person pays on other than self-only coverage (the embedded self-only limit), which the engine applies to every person on a multi-person tier.",
+    "maxOopSelfOnly": 12000,
+    "maxOopOtherThanSelfOnly": 24000
   },
   "states": {
     "AK": {
@@ -3019,8 +3027,14 @@
         {
           "url": "https://www.nj.gov/treasury/taxation/pdf/current/1040i.pdf",
           "publisher": "New Jersey Division of Taxation",
-          "what": "2025 NJ-1040 instructions: income not taxed in NJ includes 'Some benefits received from certain employer-provided cafeteria plans (but not salary reduction or premium conversion plans). See Technical Bulletin TB-39' and 'Contributions to and distributions from Archer MSAs if they are excluded for federal income tax purposes' (no HSA exclusion); Line 15: 'if you had a Section 125 cafeteria plan that is taxable for New Jersey purposes but is not included in box 16 of your W-2, you must add that amount back into your State wages'",
-          "accessed": "2026-12-02"
+          "what": "2025 NJ-1040 instructions: income not taxed in NJ includes 'Some benefits received from certain employer-provided cafeteria plans (but not salary reduction or premium conversion plans). See Technical Bulletin TB-39' and 'Contributions to and distributions from Archer MSAs if they are excluded for federal income tax purposes' (no HSA exclusion); Line 15: 'if you had a Section 125 cafeteria plan that is taxable for New Jersey purposes but is not included in box 16 of your W-2, you must add that amount back into your State wages' (re-read 2026-12-03)",
+          "accessed": "2026-12-03"
+        },
+        {
+          "url": "https://www.nj.gov/treasury/taxation/pdf/current/njwt.pdf",
+          "publisher": "New Jersey Division of Taxation",
+          "what": "NJ-WT Income Tax Withholding Instructions (September 2025), linked from the Division's payroll filing page: subject to withholding includes 'Amounts an employee takes out of cafeteria plans even if the employee elects to receive benefits rather than cash'; not taxed are only employer-credit cafeteria plans that require benefit dollars to buy set benefits, cash-in-lieu where 'The plan does not reduce an employee's salary', 401(k) contributions and 'Medical Savings Account (IRC Section 220, Archer MSA) contributions' (no HSA or salary-reduction exclusion); W-2 box 16 must include 'Non-excludable cafeteria plan contributions' and 'IRC section 129 dependent care benefits'",
+          "accessed": "2026-12-03"
         },
         {
           "url": "https://www.nj.gov/treasury/taxation/njit13.shtml",
@@ -3031,7 +3045,7 @@
       ],
       "disagreements": null,
       "unmodeled": null,
-      "note": "Section 125 salary reductions (premium conversion and health FSAs) are taxable for New Jersey (state). HSA: New Jersey's law excludes Archer MSA contributions only; the instructions list no HSA exclusion or deduction, so HSA payroll contributions are added to NJ wages (state, by the instructions' omission; bills to conform have been introduced repeatedly but none was found enacted). Repository brackets kept (statutory since 2020)."
+      "note": "Section 125 salary reductions (premium conversion and health FSAs) are taxable for New Jersey (state): the NJ-1040 instructions name 'salary reduction or premium conversion plans' as not covered by the cafeteria-plan exclusion, and the NJ-WT employer instructions exclude only cafeteria plans that do not reduce salary; re-checked 2026-12-03, no premium-conversion exception found in either publication (TB-39 itself was not linked from the pages read and was not fetched). HSA: New Jersey's law excludes Archer MSA contributions only; the instructions list no HSA exclusion or deduction, so HSA payroll contributions are added to NJ wages (state, by the instructions' omission; bills to conform have been introduced repeatedly but none was found enacted). Repository brackets kept (statutory since 2020)."
     },
     "NM": {
       "name": "New Mexico",
