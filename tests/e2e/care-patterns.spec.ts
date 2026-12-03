@@ -1,5 +1,8 @@
 import { expect, gotoApp, openCare, openExpectedCare, pill, sampleWorkspace, test, totals } from './helpers';
 
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
+
 const WHAT_MIGHT_HAPPEN = 'What might happen (see and edit the odds)';
 
 test('ticking a care pattern changes totals and adds its events to "What might happen"', async ({ page }) => {

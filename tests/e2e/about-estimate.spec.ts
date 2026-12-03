@@ -4,7 +4,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import { editor, expect, gotoApp, openAbout, openTaxes, planCard, savedWorkspace, test } from './helpers';
+import { editor, expect, gotoApp, keepSamplePlans, openAbout, openTaxes, planCard, savedWorkspace, test } from './helpers';
 import { parseSbcPlainText } from '../../lib/sbc/layout';
 import { renderSbcPdf } from '../sbc/pdf-fixture';
 
@@ -75,6 +75,8 @@ test('importing a synthetic SBC adds its out-of-network line, exclusions and det
   await dlg.getByLabel('Employee + Family: premium per paycheck').fill('275');
   await dlg.getByRole('button', { name: 'Add plan' }).click();
   await expect(dlg).toHaveCount(0);
+  // The first import replaces the sample plans; put them back to compare against them.
+  await keepSamplePlans(page);
 
   const oon = await group(page, 'outOfNetwork');
   await expect(oon.getByText(`${name}: Usually 40% coinsurance after a separate $3,000 individual / $6,000 family deductible; out-of-pocket limit $13,000 individual / $26,000 family. Not covered out-of-network: prescription drugs, children's eye exam.`)).toBeVisible();
@@ -126,6 +128,7 @@ test('a plan added by hand gets the generic fallback', async ({ page }) => {
   await expect(dlg.getByRole('heading', { name: 'From the SBC' })).toHaveCount(0);
   await dlg.getByRole('button', { name: 'Add plan' }).click();
   await expect(dlg).toHaveCount(0);
+  await keepSamplePlans(page);
 
   const fallback = await group(page, 'noSbc');
   await expect(page.getByTestId('about-noSbc').locator('summary')).toHaveText('Plan without SBC details (1)');

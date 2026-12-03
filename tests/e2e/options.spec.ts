@@ -1,5 +1,8 @@
 import { expect, gotoApp, openOptions, sampleWorkspace, seedStorage, test, totals } from './helpers';
 
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
+
 type Share = { kind: string; amount?: number };
 type Plan = { id: string; name: string; services: Record<string, Share>; mailOrder: Record<string, Share>; tier1?: Record<string, Share> };
 const plan = (id: string): Plan => sampleWorkspace().planSet.plans.find((p: Plan) => p.id === id);
@@ -47,10 +50,13 @@ test('mail order replaces 12 retail fills with 4 mail-order fills', async ({ pag
   await expect.poll(async () => (await totals(page))['Sample Copay EPO']).toBeCloseTo(before['Sample Copay EPO'], 2);
 });
 
-test('premiums typed under Plan Costs cannot go negative', async ({ page }) => {
+test('a negative premium typed under Plan Costs is rejected with a message, never stored', async ({ page }) => {
   await gotoApp(page);
   const before = await totals(page);
   await page.getByLabel('Sample Copay EPO premium per paycheck').fill('-100');
-  await expect.poll(async () => (await totals(page))['Sample Copay EPO']).toBeGreaterThan(0);
-  expect((await totals(page))['Sample Copay EPO']).toBeLessThan(before['Sample Copay EPO']);
+  await expect(page.getByTestId('premium-negative')).toContainText('A premium can\'t be negative');
+  expect((await totals(page))['Sample Copay EPO']).toBe(before['Sample Copay EPO']);
+  await page.getByLabel('Sample Copay EPO premium per paycheck').fill('100');
+  await expect(page.getByTestId('premium-negative')).toHaveCount(0);
+  await expect.poll(async () => (await totals(page))['Sample Copay EPO']).toBeLessThan(before['Sample Copay EPO']);
 });

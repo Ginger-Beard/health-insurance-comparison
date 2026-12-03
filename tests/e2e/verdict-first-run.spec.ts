@@ -1,7 +1,10 @@
 // The answer-first verdict, the guided first run, the returning-user path and the phone summary bar.
 // Uses only the bundled fictional sample.
 
-import { banner, expect, gotoApp, openCare, openExpectedCare, sampleWorkspace, seedStorage, simRows, test, useDetailed } from './helpers';
+import { banner, expect, figureRows, gotoApp, openCare, openExpectedCare, sampleWorkspace, seedStorage, simRows, test, useDetailed } from './helpers';
+
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
 
 test('the verdict names the plan cheapest for most households like yours, in population terms', async ({ page }) => {
   await gotoApp(page);
@@ -10,12 +13,23 @@ test('the verdict names the plan cheapest for most households like yours, in pop
   // Short names drop the shared "Sample" prefix.
   const leader = rows[0].name.replace(/^Sample /, '');
   await expect(headline).toContainText(leader);
-  await expect(headline).toHaveText(/(is cheapest for (about \d+%|less than 1%|more than 99%) of households like yours|is cheapest for virtually every household like yours|are effectively tied for households like yours)/);
-  await expect(page.getByTestId('verdict-details')).toHaveText(/average year|households like yours|comes out ahead/i);
-  // No price-level robustness line in the population estimate.
-  await expect(page.getByTestId('verdict-robustness')).toHaveCount(0);
-  const flips = page.getByTestId('verdict-flips');
-  if ((await flips.count()) > 0) await expect(flips).toContainText(/In a bad year \(1 in 10\)|into the HSA/);
+  await expect(headline).toHaveText(/(is cheapest for (about \d+ in 10|more than 9 in 10|fewer than 1 in 20) households like yours|is cheapest for virtually every household like yours|is slightly ahead of .+ for households like yours|are effectively tied for households like yours)/);
+  // Three figures per plan, in the verdict's order: typical year <= bad year <= worst case.
+  const figures = await figureRows(page);
+  expect(figures.map((f) => f.name)).toEqual(rows.map((r) => r.name.replace(/^Sample /, '')));
+  for (const f of figures) {
+    expect(f.typical).toBeLessThanOrEqual(f.bad);
+    expect(f.bad).toBeLessThanOrEqual(f.worst);
+  }
+  // "What would change this": the sample's HSA contribution (the employer minimum, $20 x 26), the
+  // expected-care pointer; no price-level robustness line in the population estimate.
+  const changes = page.getByTestId('verdict-changes');
+  await expect(changes).toContainText('Assumes you put $520 a year into the HSA ($20 a paycheck). With nothing:');
+  await expect(changes).toContainText('with the most allowed');
+  await expect(page.getByTestId('verdict-care-pointer')).toContainText('say so under Who’s covered');
+  await expect(page.getByTestId('verdict-change').filter({ hasText: /bills run high|typical bills/ })).toHaveCount(0);
+  // The sample's EPO has no out-of-network cover while the others do.
+  await expect(page.getByTestId('verdict-network')).toContainText('Copay EPO covers no out-of-network care except emergencies');
   await expect(page.locator('main')).not.toContainText(/NaN|Infinity|undefined/);
 });
 
@@ -25,9 +39,11 @@ test('the detailed verdict names the plan with the lowest simulated average and 
   const rows = await simRows(page);
   const headline = page.getByTestId('verdict-headline');
   await expect(headline).toContainText(rows[0].name.replace(/^Sample /, ''));
-  await expect(headline).toHaveText(/(is likely to cost the least: about \$[\d,]+ in an average year, \$[\d,]+ less than |are effectively tied)/);
+  await expect(headline).toHaveText(/(is likely to cost the least: about \$[\d,]+ in an average year, \$[\d,]+ less than |is slightly ahead of |are effectively tied)/);
   await expect(page.getByTestId('verdict-details')).toHaveText(/simulated years/);
-  await expect(page.getByTestId('verdict-robustness')).toHaveText(/^(The answer is the same if your bills run high\.|If your bills run high, .+ comes out ahead by about \$[\d,]+\.)$/);
+  await expect(page.getByTestId('verdict-change').filter({ hasText: /bills/ })).toHaveText(
+    /^(The answer is the same if your bills run high\.|If your bills run high, .+ comes out (slightly )?ahead(, | )by about \$[\d,]+(, which is within this estimate’s margin)?\.)$/
+  );
 });
 
 test('the verdict follows the inputs', async ({ page }) => {
@@ -106,15 +122,20 @@ test('a plan card with no planned care says so and points to the simulated range
   await seedStorage(page, ws);
   await gotoApp(page);
   await expect(page.getByTestId('no-planned-care').first()).toContainText('The simulated year above shows what care is likely to add.');
-  await expect(page.getByTestId('plan-sim').first()).toContainText('average');
+  await expect(page.getByTestId('plan-sim').first()).toContainText('Typical year');
 });
 
 test('on a phone, a bar shows the current leader while the results are off screen', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phone project only');
   await gotoApp(page);
   const bar = page.getByTestId('sticky-leader');
+  // At the top the answer sits above the steps, so the bar stays out of the way.
+  await expect(page.getByTestId('phone-answer')).toBeInViewport();
+  await expect(bar).toHaveAttribute('aria-hidden', 'true');
+  // In the middle of the setup neither is on screen: the bar shows the leader.
+  await page.locator('#step-premiums').scrollIntoViewIfNeeded();
   await expect(bar).toHaveAttribute('aria-hidden', 'false');
-  await expect(bar).toContainText(/costs least/);
+  await expect(bar).toContainText(/likely costs least|slightly ahead|about even/);
   await bar.getByRole('link', { name: 'See results' }).tap();
   await expect(bar).toHaveAttribute('aria-hidden', 'true');
 });

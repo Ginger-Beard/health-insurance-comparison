@@ -1,6 +1,9 @@
 import * as fs from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, gotoApp, money, openAbout, openOdds, openPrices, sampleWorkspace, savedWorkspace, simRows, summaryCard, test, useDetailed, openSavedData } from './helpers';
+import { expand, expect, gotoApp, money, openAbout, openOdds, openPrices, sampleWorkspace, savedWorkspace, simRows, summaryCard, test, useDetailed, openSavedData } from './helpers';
+
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
 
 // Survey prices at two levels, the optional anchor question, provenance labels, the odds markers
 // and the migration of old (schema version 1) workspaces with a flat `prices` object. All of this
@@ -14,8 +17,10 @@ test('the Typical / High bills control changes the totals and the robustness lin
   // Not shown in the population estimate.
   await expect(levelButton(page, 'Typical bills')).toHaveCount(0);
   await useDetailed(page);
+  await expand(page, 'More detail: average year');
   await expect(levelButton(page, 'Typical bills')).toHaveAttribute('aria-pressed', 'true');
-  const robustness = page.getByTestId('verdict-robustness');
+  // The robustness sentence is one of the "What would change this" lines.
+  const robustness = page.getByTestId('verdict-change').filter({ hasText: /bills/ });
   await expect(robustness).toHaveText(/^(The answer is the same if your bills run high\.|If your bills run high, .+ comes out ahead by about \$[\d,]+\.)$/);
   const typical = await means(page);
 
@@ -31,6 +36,7 @@ test('the Typical / High bills control changes the totals and the robustness lin
   // The choice is saved and survives a reload.
   await savedWorkspace(page, (ws) => ws.priceLevel === 'high');
   await page.reload();
+  await expand(page, 'More detail: average year');
   await expect(levelButton(page, 'High bills')).toHaveAttribute('aria-pressed', 'true');
 
   // Plan cards follow the selected level (their planned-care total moves back with it).
@@ -116,7 +122,9 @@ test('an old-format workspace imports with hand-entered prices kept as overrides
   await page.getByRole('button', { name: 'Open saved file', exact: true }).click();
   await (await chooser).setFiles(file);
   await expect(page.getByRole('status').filter({ hasText: 'Imported' })).toContainText('Imported old-workspace.json.');
-  await expect(page.getByText(/2 prices you changed kept as your own figures/)).toBeVisible();
+  // Migration details stay out of the way: one friendly line.
+  await expect(page.getByText('This file was saved by an older version and has been updated.')).toBeVisible();
+  await expect(page.getByText(/older price format/)).toHaveCount(0);
 
   await openPrices(page);
   await expect(page.getByTestId('price-levels-specialist')).toHaveText('$275 at both levels');
@@ -126,7 +134,7 @@ test('an old-format workspace imports with hand-entered prices kept as overrides
   await expect(page.getByTestId('price-source-pcp')).toContainText('Survey');
   // Hand-entered prices are detailed inputs, so the old file opens in the detailed estimate.
   await expect(page.getByTestId('mode-notice')).toBeVisible();
-  const saved = await savedWorkspace(page, (ws) => ws.schemaVersion === 5 && !!ws.priceBasis);
+  const saved = await savedWorkspace(page, (ws) => ws.schemaVersion === 8 && !!ws.priceBasis);
   expect(saved.estimateMode).toBe('detailed');
   expect(saved.priceBasis).toEqual({ overrides: { specialist: 275, imaging: 1750 } });
   expect(saved.prices).toBeUndefined();

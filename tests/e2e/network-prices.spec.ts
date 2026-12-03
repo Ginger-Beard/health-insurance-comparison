@@ -11,6 +11,9 @@ import { mockRateCommons } from '../fixtures/ratecommons-mock';
 import { parseSbcPlainText } from '../../lib/sbc/layout';
 import { renderSbcPdf } from '../sbc/pdf-fixture';
 
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
+
 test.use({ allowedHosts: [RATECOMMONS_HOST] });
 
 const DISCLOSURE = /This looks up prices from RateCommons \(ratecommons\.org\), a free public service not run by this project\. It sends your plan’s insurer, the network you pick, your state and a list of billing codes\. Your household, your premiums and everything else stay in this browser\./;

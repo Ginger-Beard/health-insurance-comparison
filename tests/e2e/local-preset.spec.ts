@@ -1,5 +1,8 @@
 import { alerts, banner, expect, gotoApp, routePreset, sampleWorkspace, seedStorage, summaryRows, test } from './helpers';
 
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
+
 function smallPreset() {
   const ws = sampleWorkspace();
   ws.planSet.name = 'Preset Test Set';

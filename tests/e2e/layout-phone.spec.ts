@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test';
 import { editor, expand, expect, gotoApp, openAbout, openCare, openExactCare, openExpectedCare, openNetworkPrices, openOdds, openOptions, openPrices, test, useDetailed } from './helpers';
 
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
+
 const WIDTHS = [360, 390, 412];
 
 async function overflow(page: Page) {
@@ -54,9 +57,10 @@ test.describe('phone layout', () => {
       await openOptions(page);
       await openNetworkPrices(page);
       await openAbout(page);
-      await expand(page, 'More detail');
+      await expand(page, 'More detail: how often');
+      await expand(page, 'More detail: average year');
       await expand(page, 'All simulated figures');
-      await page.getByRole('button', { name: /^What a typical year and a heavy year/ }).first().click();
+      await page.getByRole('button', { name: /^Line by line: two example households/ }).first().click();
       o = await overflow(page);
       expect(o.doc, `document wider than the viewport by ${o.doc}px with the population panels open`).toBeLessThanOrEqual(0);
       expect(await clippedElements(page), 'content cut off at the right edge with the population panels open').toEqual([]);

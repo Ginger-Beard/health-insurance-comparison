@@ -1,5 +1,8 @@
 import { expect, gotoApp, medicalCosts, openCare, openExactCare, pill, sampleWorkspace, test, totals } from './helpers';
 
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
+
 const plans = () => sampleWorkspace().planSet.plans as { id: string; name: string; services: Record<string, { kind: string; amount?: number }> }[];
 
 test('planned visits for one person change a copay plan by exactly visits x copay', async ({ page }) => {

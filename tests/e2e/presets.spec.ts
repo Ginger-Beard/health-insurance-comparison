@@ -2,6 +2,9 @@ import { expect, gotoApp, openCare, personPills, test, tierButton } from './help
 import { householdPresets } from '../../lib/householdPresets';
 import { blockById } from '../../lib/riskBlocks';
 
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
+
 const TIER_LABEL = { employee: 'Employee Only', employeeSpouse: 'Employee + Spouse', employeeChildren: 'Employee + Child(ren)', family: 'Employee + Family' } as const;
 
 for (const preset of householdPresets) {
@@ -27,6 +30,6 @@ for (const preset of householdPresets) {
     }
     // Totals are rendered (no NaN anywhere).
     await expect(page.locator('main')).not.toContainText('NaN');
-    await expect(page.getByText('Lowest', { exact: true })).toHaveCount(1);
+    await expect(page.getByTestId('figures-row')).toHaveCount(4);
   });
 }

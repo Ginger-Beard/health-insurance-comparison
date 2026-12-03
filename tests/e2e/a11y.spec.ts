@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test';
 import { editor, expand, expect, gotoApp, openAbout, openAdvanced, openCare, openExactCare, openExpectedCare, openNetworkPrices, openOdds, openOptions, openPrices, test, useDetailed, openSavedData } from './helpers';
 
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
+
 const FORM_ROLE = /^\s*- (textbox|spinbutton|combobox|checkbox|radio|slider|searchbox|switch)(?= |:|$)/;
 
 /** Form controls the accessibility tree lists without a name (`- spinbutton: "2"` instead of `- spinbutton "name"`). */
@@ -110,9 +113,10 @@ test('with every section open there are no duplicate ids, every control is named
   await gotoApp(page);
   // Population estimate first, then the detailed one, each with every section open.
   for (const open of [openExpectedCare, openOptions, openNetworkPrices, openAbout]) await open(page);
-  await expand(page, 'More detail');
+  await expand(page, 'More detail: how often');
+  await expand(page, 'More detail: average year');
   await expand(page, 'All simulated figures');
-  await page.getByRole('button', { name: /^What a typical year and a heavy year/ }).first().click();
+  await page.getByRole('button', { name: /^Line by line: two example households/ }).first().click();
   await useDetailed(page);
   for (const open of [openCare, openExactCare, openPrices, openOdds]) await open(page);
   await expand(page, 'Care you told us to expect');

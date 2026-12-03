@@ -4,6 +4,9 @@ import { alerts, banner, editor, expect, gotoApp, routePreset, sampleWorkspace, 
 import { parseSbcPlainText } from '../../lib/sbc/layout';
 import { renderSbcPdf } from '../sbc/pdf-fixture';
 
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
+
 // The root project serves out/ at "/" and a second build (NEXT_PUBLIC_BASE_PATH=/demo, made by
 // tests/e2e/build-demo.mjs into .next-demo/) at "/demo/". `npm run test:e2e` builds both. If
 // .next-demo/ is missing (only `npx playwright test` was run) these tests are skipped.

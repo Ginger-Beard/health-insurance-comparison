@@ -1,10 +1,13 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { alerts, editor, expect, gotoApp, summaryRows, test } from './helpers';
+import { alerts, editor, expect, gotoApp, keepSamplePlans, summaryRows, test } from './helpers';
 import type { Page } from '@playwright/test';
 import { parseSbcPlainText } from '../../lib/sbc/layout';
 import { renderSbcPdf, renderTextlessPdf } from '../sbc/pdf-fixture';
+
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
 
 const FIXTURE = path.join(__dirname, '../sbc/fixtures/northwind-gold-ppo.txt');
 const HSA_FIXTURE = path.join(__dirname, '../sbc/fixtures/bluepeak-hsa-3200.txt');
@@ -66,10 +69,17 @@ test('importing a synthetic SBC PDF opens the editor with a summary and review b
   await dlg.getByLabel('Employee + Family: premium per paycheck').fill('275');
   await dlg.getByRole('button', { name: 'Add plan' }).click();
   await expect(dlg).toHaveCount(0);
+  // The first import replaces the fictional sample plans, and says so with an Undo.
+  await expect(page.getByTestId('sample-removed')).toContainText('Sample plans removed');
+  await expect(page.getByRole('heading', { level: 3, name })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'Sample Copay EPO' })).toHaveCount(0);
+  await expect(page.getByTestId('figures-row')).toHaveCount(1);
+  await expect(page.getByTestId('workspace-source')).toHaveText('Your plans, saved in this browser.');
+  // Undo puts the sample plans back in front of the imported one.
+  await keepSamplePlans(page);
   const rows = await summaryRows(page);
   expect(rows).toHaveLength(5);
   expect(rows.find((r) => r.name === name)?.premiums).toBe(275 * 26);
-  await expect(page.getByRole('heading', { level: 3, name })).toBeVisible();
 });
 
 test('a file that is not a PDF gets a friendly error and no editor', async ({ page }) => {
@@ -145,8 +155,9 @@ test('several SBC PDFs at once are reviewed one after another, with "Accept the 
   await dlg.getByRole('button', { name: 'Cancel' }).click();
   await expect(dlg).toHaveCount(0);
 
+  // The first import replaced the sample plans; the second was added to it.
   const rows = await summaryRows(page);
-  expect(rows).toHaveLength(6);
+  expect(rows).toHaveLength(2);
   const names = rows.map((r) => r.name);
   expect(names.some((n) => /Gold PPO/.test(n))).toBe(true);
   expect(names.some((n) => /HSA 3200|HDHP 3200/.test(n))).toBe(true);

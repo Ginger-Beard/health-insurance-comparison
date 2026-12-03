@@ -1,5 +1,8 @@
 import { expect, gotoApp, openCare, personPills, planCard, sampleWorkspace, tierButton, test } from './helpers';
 
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
+
 const plan = (id: string) => sampleWorkspace().planSet.plans.find((p: { id: string }) => p.id === id);
 const fmt = (n: number) => `$${n.toLocaleString('en-US')}`;
 

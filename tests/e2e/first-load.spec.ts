@@ -1,5 +1,8 @@
 import { alerts, banner, expect, gotoApp, SAMPLE_BANNER, simRows, summaryRows, test } from './helpers';
 
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
+
 test('first load shows the fictional sample, sorted, with one Lowest badge and no errors', async ({ page }) => {
   const presetProbe = page.waitForResponse((r) => r.url().endsWith('/local/workspace.json'));
   await gotoApp(page);

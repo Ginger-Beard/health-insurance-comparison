@@ -1,5 +1,8 @@
 import { expand, expect, gotoApp, openAbout, openTaxes, planCard, sampleWorkspace, savedWorkspace, seedStorage, summaryCard, test, totals, useDetailed } from './helpers';
 
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
+
 const federal = (page: import('@playwright/test').Page) => page.getByText(/^Federal [\d.]+%$/);
 const state = (page: import('@playwright/test').Page) => page.getByText(/^State [\d.]+%/);
 
@@ -62,7 +65,10 @@ test('an unconfirmed state shows the note and a link to its tax agency; a confir
   const note = page.getByTestId('state-unconfirmed');
   await expect(note).toContainText('Colorado: tax rates not confirmed from the state');
   await expect(note).toContainText('previous flat rate was 4.4%');
-  await expect(note).toContainText('Know the right figure? See CONTRIBUTING.md.');
+  // Corrections are invited with a link to the project, not a file name.
+  await expect(note).toContainText('Know the right figure? Issues and corrections are welcome on the project');
+  await expect(note).not.toContainText('CONTRIBUTING');
+  await expect(note.getByRole('link', { name: /Issues and corrections are welcome/ })).toHaveAttribute('href', 'https://github.com/Ginger-Beard/health-insurance-comparison');
   const link = note.getByRole('link', { name: /Colorado tax agency/ });
   await expect(link).toHaveAttribute('href', /^https:\/\/tax\.colorado\.gov\//);
   await expect(link).toHaveAttribute('target', '_blank');
@@ -75,7 +81,8 @@ test('an unconfirmed state shows the note and a link to its tax agency; a confir
   await stateSelect.selectOption('GA');
   await expect(page.getByText(/No bundled figures/)).toHaveCount(0);
   await expect(page.getByText('State 4.99%', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('tax-freshness')).toContainText(/state entries include figures not confirmed from the state.s own publication/);
+  // Maintainer counts ("N of 51 state entries") are not shown to users.
+  await expect(page.getByTestId('tax-freshness')).not.toContainText(/state entries/);
 });
 
 test('a workspace saved with a typed rate for a formerly unavailable state keeps it until switched', async ({ page }) => {
@@ -96,7 +103,7 @@ test('a workspace saved with a typed rate for a formerly unavailable state keeps
   await own.getByRole('button', { name: 'Switch to the bundled figures' }).click();
   await expect(page.getByTestId('state-own-rate')).toHaveCount(0);
   await expect(page.getByText('State 4.99%', { exact: true })).toBeVisible();
-  await savedWorkspace(page, (w) => w.schemaVersion === 5 && w.tax.useEnteredStateRate === false && w.tax.state === 'GA');
+  await savedWorkspace(page, (w) => w.schemaVersion === 8 && w.tax.useEnteredStateRate === false && w.tax.state === 'GA');
   // 4.99% after Georgia's deduction instead of a flat 5%: a little less state tax saved, so totals rise slightly.
   await expect.poll(async () => (await totals(page))['Sample Choice PPO']).toBeGreaterThanOrEqual(before['Sample Choice PPO']);
 });
@@ -126,7 +133,7 @@ test('the optional local rate changes the tax saving', async ({ page }) => {
 /** Opens the typical-year breakdown's tax lines on a plan card and returns the card. */
 async function taxLines(page: import('@playwright/test').Page, plan: string) {
   const card = planCard(page, plan);
-  const toggle = card.getByRole('button', { name: /^What a typical year and a heavy year/ });
+  const toggle = card.getByRole('button', { name: /^Line by line: two example households/ });
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
   const taxBtn = card.getByTestId('plan-breakdown-typical').getByRole('button', { name: 'Tax savings' });
   if ((await taxBtn.getAttribute('aria-expanded')) !== 'true') await taxBtn.click();
@@ -215,25 +222,25 @@ test('turning tax savings off removes the tax column and changes the labels', as
 test('your own HSA contribution never exceeds the allowed maximum when the employer amount changes', async ({ page }) => {
   await gotoApp(page);
   await openTaxes(page);
-  const own = page.getByLabel('Your HSA contribution per year');
-  const maxText = () => page.getByText(/^Max \$[\d,]+ for this tier/).innerText();
-  const max = async () => Number((await maxText()).match(/^Max \$([\d,]+)/)![1].replace(/,/g, ''));
+  const hsa = page.getByTestId('hsa-choice');
+  const max = async () => Number((await hsa.locator('label').filter({ hasText: 'The most allowed' }).innerText()).match(/\$([\d,]+) a year/)![1].replace(/,/g, ''));
+  const counted = async () => Number((await page.getByTestId('hsa-summary').innerText()).match(/^Counted: \$([\d,]+)/)![1].replace(/,/g, ''));
+  await hsa.getByRole('radio', { name: /^The most allowed/ }).check();
   const before = await max();
-  expect(Number(await own.inputValue())).toBeLessThanOrEqual(before);
+  await expect.poll(counted).toBe(before);
 
   // The employer puts in more, so there is less room for your own money.
   await page.getByLabel('Sample HSA Saver employer HSA per year').fill('6000');
   await expect.poll(max).toBeLessThan(before);
-  expect(Number(await own.inputValue())).toBeLessThanOrEqual(await max());
+  await expect.poll(counted).toBeLessThanOrEqual(await max());
 
-  // The tax saving on it is counted on the clamped amount, not the stale one.
-  // Population estimate: the tax-savings arithmetic sits in the typical year's breakdown.
+  // The tax saving on it is counted on the lowered amount, not the stale one.
+  // Population estimate: the tax-savings arithmetic sits in the example household's breakdown.
   const card = planCard(page, 'Sample HSA Saver');
-  await card.getByRole('button', { name: /^What a typical year and a heavy year/ }).click();
+  await card.getByRole('button', { name: /^Line by line: two example households/ }).click();
   await card.getByTestId('plan-breakdown-typical').getByRole('button', { name: 'Tax savings' }).click();
   const line = await card.getByText(/^Your HSA contributions: \$[\d,]+ ×/).innerText();
-  const counted = Number(line.match(/\$([\d,]+)/)![1].replace(/,/g, ''));
-  expect(counted).toBeLessThanOrEqual(await max());
+  expect(Number(line.match(/\$([\d,]+)/)![1].replace(/,/g, ''))).toBeLessThanOrEqual(await max());
 });
 
 test('a plan year with no tax file of its own says which year\'s figures are used', async ({ page }) => {
@@ -241,7 +248,8 @@ test('a plan year with no tax file of its own says which year\'s figures are use
   await openTaxes(page);
   const freshness = page.getByTestId('tax-freshness');
   await expect(freshness).toContainText('Tax figures: 2027 federal');
-  await expect(page.getByTestId('tax-sources')).toContainText('Data sources');
+  await expect(page.getByTestId('tax-sources')).toContainText('Federal figures come from the Internal Revenue Service');
+  await expect(page.getByTestId('tax-sources')).not.toContainText('README');
   await openAbout(page);
   await expect(page.getByTestId('about-sources')).toContainText('Tax figures come from the IRS');
   // The survey prices and odds carry AHRQ's requested citation (the CDC rates are no longer used).
@@ -250,10 +258,34 @@ test('a plan year with no tax file of its own says which year\'s figures are use
   await expect(freshness).not.toContainText('Using 2027 tax figures');
   await expect(page.getByTestId('about-freshness')).not.toContainText('Using 2027 tax figures');
 
-  await page.getByLabel('Plan year').fill('2028');
+  await page.getByLabel('Plan year', { exact: true }).fill('2028');
   await expect(freshness).toContainText('Using 2027 tax figures for a 2028 plan year.');
   await expect(page.getByTestId('about-freshness')).toContainText('Using 2027 tax figures for a 2028 plan year.');
 
-  await page.getByLabel('Plan year').fill('2027');
+  await page.getByLabel('Plan year', { exact: true }).fill('2027');
   await expect(freshness).not.toContainText('Using 2027 tax figures');
+});
+
+test('a couple filing jointly above the Social Security wage base is asked for their own pay, and only then', async ({ page }) => {
+  await gotoApp(page);
+  await openTaxes(page);
+  const ownPay = page.getByTestId('own-wages');
+  await page.getByLabel('Filing status').selectOption('marriedJoint');
+  // Below the $192,300 wage base nothing is asked.
+  await page.getByLabel('Household income').fill('150000');
+  await expect(ownPay).toHaveCount(0);
+  // Above it: one extra question; without an answer the household income is treated as one earner's pay (no Social Security saved).
+  await page.getByLabel('Household income').fill('250000');
+  await expect(ownPay).toBeVisible();
+  await expect(page.getByText('Social Security + Medicare 1.45%')).toBeVisible();
+  // Own pay $125,000 is under the base: Social Security 6.2% is saved again (6.2 + 1.45 = 7.65).
+  await page.getByLabel('About how much of the household income is your own pay').fill('125000');
+  await expect(page.getByText('Social Security + Medicare 7.65%')).toBeVisible();
+  await savedWorkspace(page, (w) => w.tax.ownWages === 125000);
+  // More than the household income is clamped to it.
+  await page.getByLabel('About how much of the household income is your own pay').fill('300000');
+  await savedWorkspace(page, (w) => w.tax.ownWages === 250000);
+  // A single filer has one earner: the question goes away.
+  await page.getByLabel('Filing status').selectOption('single');
+  await expect(ownPay).toHaveCount(0);
 });

@@ -3,6 +3,9 @@ import * as path from 'node:path';
 import { alerts, banner, expect, gotoApp, routePreset, SAMPLE_BANNER, sampleWorkspace, savedWorkspace, seedStorage, simRows, summaryRows, test, openSavedData } from './helpers';
 import { validateWorkspace } from '../../lib/validate';
 
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
+
 const setName = (page: import('@playwright/test').Page, name: string) => page.getByLabel('Plan set name').fill(name);
 
 test('changes survive a reload (localStorage)', async ({ page }) => {

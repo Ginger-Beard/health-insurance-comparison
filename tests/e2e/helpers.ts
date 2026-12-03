@@ -30,9 +30,22 @@ const RATECOMMONS_PATTERN = /^https?:\/\/([^/]*\.)?ratecommons\.org(\/|$)/;
  * and serve it with `page.route`. Any request to the real service is aborted before it leaves
  * the browser, whether a test allowed the host or not, unless that test's own route answers it.
  */
-export const test = base.extend<{ issues: string[]; allowIssues: boolean; allowedHosts: string[] }>({
+export const test = base.extend<{ issues: string[]; allowIssues: boolean; allowedHosts: string[]; detailed: boolean; detailedFlag: void }>({
   allowIssues: [false, { option: true }],
   allowedHosts: [[], { option: true }],
+  /**
+   * `test.use({ detailed: true })`: the hidden-by-default detailed estimate is available from the
+   * first page load (the localStorage flag is set before any page script runs). The page still
+   * opens in the population estimate; `useDetailed` switches.
+   */
+  detailed: [false, { option: true }],
+  detailedFlag: [
+    async ({ page, detailed }, use) => {
+      if (detailed) await page.addInitScript((k) => window.localStorage.setItem(k, '1'), 'health-plan-compare.detailed');
+      await use();
+    },
+    { auto: true },
+  ],
   issues: [
     async ({ page, allowIssues, allowedHosts, baseURL }, use) => {
       const issues: string[] = [];
@@ -86,6 +99,30 @@ export async function gotoApp(page: Page, url = '/') {
 
 export const banner = (page: Page) => page.getByTestId('workspace-source');
 
+export interface FigureRow {
+  name: string;
+  typical: number;
+  bad: number;
+  worst: number;
+}
+
+/** The verdict's three figures per plan (typical year, bad year, worst case), lowest average first. */
+export async function figureRows(page: Page): Promise<FigureRow[]> {
+  const rows = page.getByTestId('figures-row');
+  const n = await rows.count();
+  const out: FigureRow[] = [];
+  for (let i = 0; i < n; i++) {
+    const r = rows.nth(i);
+    out.push({
+      name: (await r.locator('th').innerText()).trim(),
+      typical: money(await r.getByTestId('figure-typical').innerText()),
+      bad: money(await r.getByTestId('figure-bad').innerText()),
+      worst: money(await r.getByTestId('figure-worst').innerText()),
+    });
+  }
+  return out;
+}
+
 export const summaryCard = (page: Page) => page.getByTestId('comparison-summary');
 export const oddsCard = (page: Page) => page.getByTestId('odds');
 
@@ -102,8 +139,34 @@ export async function expand(page: Page, name: string | RegExp) {
   if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
   await expect(button).toHaveAttribute('aria-expanded', 'true');
 }
-/** The collapsed "Advanced: describe your care in detail" section (the detailed estimate's inputs). */
-export const openAdvanced = (page: Page) => expand(page, 'Advanced: describe your care in detail');
+/** localStorage key that makes the (hidden by default) detailed estimate available; see lib/estimateMode.ts. */
+export const DETAILED_FLAG_KEY = 'health-plan-compare.detailed';
+
+/** Make the detailed estimate available for this page from now on (set before any page script runs). */
+export async function enableDetailed(page: Page) {
+  await page.addInitScript((k) => window.localStorage.setItem(k, '1'), DETAILED_FLAG_KEY);
+}
+
+/** Open the app with the detailed estimate available (it stays in the population estimate until switched). */
+export async function gotoDetailed(page: Page, url = '/') {
+  await enableDetailed(page);
+  await gotoApp(page, url);
+}
+
+/**
+ * The collapsed "Advanced: describe your care in detail" section (the detailed estimate's inputs).
+ * It only exists while the detailed estimate is available: if it is missing, this enables it and
+ * reloads (after the autosave has caught up, so nothing typed so far is lost).
+ */
+export async function openAdvanced(page: Page) {
+  if ((await page.getByTestId('advanced').count()) === 0) {
+    await enableDetailed(page);
+    await page.waitForTimeout(700);
+    await page.reload();
+    await expect(banner(page)).toHaveText(/\S/);
+  }
+  await expand(page, 'Advanced: describe your care in detail');
+}
 /** Switch the page to the detailed estimate (through the Advanced section's first control). */
 export async function useDetailed(page: Page) {
   await openAdvanced(page);
@@ -147,8 +210,9 @@ export interface SimRow {
   cheapestIn: number;
 }
 
-/** Rows of the headline (simulated) summary table, in displayed order (lowest average first). */
+/** Rows of the simulated-figures table (averages, under "More detail" in the summary), in displayed order (lowest average first). */
 export async function simRows(page: Page): Promise<SimRow[]> {
+  await expand(page, 'More detail: average year');
   const rows = page.getByTestId('sim-table').locator('tbody tr');
   const n = await rows.count();
   const out: SimRow[] = [];
@@ -260,4 +324,16 @@ export const alerts = (page: Page) => page.getByRole('alert').filter({ hasText: 
 export async function openSavedData(page: Page): Promise<void> {
   const toggle = page.getByRole('button', { name: 'Save, open or reset' });
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+}
+
+/**
+ * The first plan you add to the bundled sample replaces the sample plans. Tests that compare a
+ * new plan against the sample plans click "Undo" on that notice, which puts the sample plans back
+ * in front of the new one.
+ */
+export async function keepSamplePlans(page: Page) {
+  const note = page.getByTestId('sample-removed');
+  await expect(note).toBeVisible();
+  await note.getByRole('button', { name: 'Undo' }).click();
+  await expect(note).toHaveCount(0);
 }

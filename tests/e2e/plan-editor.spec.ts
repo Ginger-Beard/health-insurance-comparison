@@ -1,5 +1,8 @@
-import { editor, expect, gotoApp, summaryRows, test, totals } from './helpers';
+import { editor, expand, expect, gotoApp, keepSamplePlans, summaryRows, test, totals } from './helpers';
 import type { Page } from '@playwright/test';
+
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
 
 const NAME = 'Test Gold HMO';
 
@@ -30,6 +33,8 @@ test('add a plan by hand, then edit, duplicate and remove it', async ({ page }) 
   await expect(dlg.getByText('$250 copay per day, up to 5 days', { exact: false })).toBeVisible();
   await dlg.getByRole('button', { name: 'Add plan' }).click();
   await expect(dlg).toHaveCount(0);
+  // The first own plan replaced the sample plans; put them back to compare against them.
+  await keepSamplePlans(page);
 
   // It shows up in the summary, the plan list, the cards and every chart.
   const rows = await summaryRows(page);
@@ -42,6 +47,7 @@ test('add a plan by hand, then edit, duplicate and remove it', async ({ page }) 
   await expect(page.getByLabel(`${NAME} premium per paycheck`)).toHaveValue('300');
   await expect(page.locator('svg text', { hasText: NAME }).first()).toBeVisible();
   await expect(page.getByRole('img', { name: new RegExp(`^${NAME}: typical`) })).toBeVisible();
+  await expand(page, 'More detail: average year');
   await expect(page.getByTestId('sim-table').getByRole('row', { name: new RegExp(NAME) })).toHaveCount(1);
   await expect(page.getByRole('list').filter({ hasText: 'average year' }).getByRole('listitem').filter({ hasText: NAME })).toHaveCount(1);
 
@@ -92,7 +98,7 @@ test('validation errors show inline and nothing is saved until they are fixed', 
   await expect(dlg.getByText(/problems? to fix before saving/)).toBeVisible();
   await expect(ded).toHaveAttribute('aria-invalid', 'true');
   await expect(dlg.getByLabel('Plan name')).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByTestId('sim-table').locator('tbody tr')).toHaveCount(4);
+  await expect(page.getByTestId('figures-row')).toHaveCount(4);
 
   await ded.fill('500');
   await dlg.getByLabel('Plan name').fill('Fixed plan');
@@ -100,8 +106,10 @@ test('validation errors show inline and nothing is saved until they are fixed', 
   await dlg.getByLabel('Deductible: family').fill('1000');
   await dlg.getByLabel('Out-of-pocket max: individual').fill('2000');
   await dlg.getByLabel('Out-of-pocket max: family').fill('4000');
+  await dlg.getByLabel('Employee + Family: premium per paycheck').fill('100');
   await dlg.getByRole('button', { name: 'Add plan' }).click();
   await expect(dlg).toHaveCount(0);
+  await keepSamplePlans(page);
   expect(await summaryRows(page)).toHaveLength(5);
 });
 

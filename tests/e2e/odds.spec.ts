@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test';
 import { expand, expect, gotoApp, oddsCard, summaryRows, test } from './helpers';
 
+// These tests also cover the detailed estimate, which is hidden unless enabled.
+test.use({ detailed: true });
+
 const lineChart = (page: Page) => page.getByRole('img', { name: /^Line chart of total annual cost/ });
 
 /** Hover with a mouse on desktop, tap on a touch device. */
@@ -68,6 +71,7 @@ test('with a single plan the odds section still makes sense', async ({ page }) =
   const rows = await summaryRows(page);
   expect(rows).toHaveLength(1);
   await expect(page.getByText('Lowest', { exact: true })).toHaveCount(0);
+  await expand(page, 'More detail: average year');
   await expect(page.getByText('Only one plan is loaded; add another to compare.')).toBeVisible();
 
   const odds = oddsCard(page);
