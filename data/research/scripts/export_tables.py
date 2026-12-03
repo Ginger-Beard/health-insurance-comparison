@@ -114,6 +114,28 @@ def rate_cell(c, scale=1.0, nd=5):
     }
 
 
+def share_cell(c):
+    """A shipped doctor-fee share cell (payment-weighted mean share, median for reference), or suppressed."""
+    if not c:
+        return {"suppressed": "not estimated"}
+    why = suppress_reason(c.get("nEvents"), c.get("reliability", ""))
+    if why:
+        return {"suppressed": why}
+    return {"share": round(c["share"], 3), "medianShare": round(c["medianShare"], 3),
+            "p25Share": round(c["p25Share"], 3), "p75Share": round(c["p75Share"], 3),
+            "n": c["nEvents"], "reliability": "reliable"}
+
+
+# shipped doctor-fee share -> (results.json doctorFeeShare key, description)
+DOCTOR_FEE_MEASURES = {
+    "erVisitNotAdmitted": ("erVisitNotAdmitted", "Emergency room visits not ending in an admission."),
+    "inpatientStayNonChildbirth": ("inpatientStayNonChildbirth", "Hospital stays not related to childbirth or pregnancy."),
+    "deliveryStay": ("inpatientStayChildbirthMother", "Stays to give birth (mother's record)."),
+    "outpatientSurgery": ("outpatientSurgery", "Hospital outpatient department visits with a surgical procedure."),
+    "hospitalOutpatientOther": ("outpatientDeptNonSurgery", "Other hospital outpatient department visits (no surgical procedure)."),
+}
+
+
 def by_region(entry, make):
     return {
         "national": make(entry.get("national")),
@@ -203,9 +225,33 @@ def main():
         measures[name] = {"national": band_cell(b), "byRegion": {r: {"suppressed": "not estimated"} for r in REGIONS},
                           "description": desc, "mepsDomain": "prescriptionFill (percentile band)"}
 
+    # ------------------------------------------------------- doctor-fee shares
+    # Used as a plan's deductibleShare when its SBC charges the facility a copay but sends the
+    # "physician/surgeon fees" row through the deductible: the share of the event's total payment
+    # that went to separately billing doctors. Payment-weighted mean share (sum of doctor payments /
+    # sum of total payments); the median per-event share is given for reference only (often 0:
+    # most events carry no separate doctor bill). Same suppression rule as the prices.
+    fees = {}
+    DF = res.get("doctorFeeShare")
+    if DF:
+        for name, (key, desc) in DOCTOR_FEE_MEASURES.items():
+            m = by_region(DF[key], share_cell)
+            m["description"] = desc
+            m["mepsDomain"] = key
+            fees[name] = m
+
     prices = header(cfg, a.downloaded_on, pop)
     prices["units"] = "Dollars per event (per stay for stays, per night for inpatientPaymentPerNight, nights for inpatientNightsPerStay)."
     prices["measures"] = measures
+    if fees:
+        prices["doctorFeeShare"] = {
+            "description": "Share of the total payment for the event that went to separately billing doctors (the survey splits "
+                           "each event's payments into facility and doctor parts). share: payment-weighted mean share; "
+                           "medianShare, p25Share, p75Share: per-event shares, for reference. Doctors employed by the facility "
+                           "bill through it, so their fees are in the facility part: this is a lower bound on the professional "
+                           "part of a bill.",
+            "measures": fees,
+        }
 
     # ------------------------------------------------------------- utilization
     U = res["utilization"]

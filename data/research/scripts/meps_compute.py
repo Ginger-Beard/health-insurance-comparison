@@ -569,13 +569,55 @@ def main():
             util["sensitivityFullYearPrivate"][band][mk] = person_stat(P, pdom(band, popkey="fullYearPrivate"), y, x or (lambda r: 1.0), scale)
         util["sensitivityFullYearPrivate"][band]["totalSpending"] = person_dist(P, pdom(band, popkey="fullYearPrivate"), cnt("totexp"))
 
+    # ------------------------------------------------------------- doctor-fee share
+    # Share of an event's total payment that went to separately billing doctors (the event files
+    # split every payment into a facility part, xxFXP, and a doctor part, xxDXP; xxXP = their sum).
+    # share = sum(w * DXP) / sum(w * XP) over the domain (payment-weighted mean share, a ratio
+    # estimate with Taylor SE), plus the weighted median and quartiles of the per-event share.
+    # Same domains as the matching price measures (positive total payment, flat-fee legs excluded).
+    def fee_share_summary(events, domain, value, cfg_, label, D=None, X=None):
+        t = M.taylor_ratio(events, domain, lambda r: max(0.0, r[D] or 0.0), lambda r: r[X])
+        vals, wts = [], []
+        for r in events:
+            if domain(r):
+                vals.append(min(1.0, max(0.0, (r[D] or 0.0) / r[X])))
+                wts.append(r["w"])
+        q = M.wquantiles(vals, wts, [0.25, 0.5, 0.75])
+        zero = sum(w for v, w in zip(vals, wts) if v <= 0) / sum(wts) if wts else None
+        return {"share": M.rnd(t["estimate"], 4), "se": M.rnd(t["se"], 4), "rse": M.rnd(t["rse"], 3),
+                "nEvents": t["n_unweighted"], "nPersons": len({r["DUPERSID"] for r in events if domain(r)}),
+                "medianShare": M.rnd(q[1], 4), "p25Share": M.rnd(q[0], 4), "p75Share": M.rnd(q[2], 4),
+                "shareOfEventsWithNoDoctorFee": M.rnd(zero, 4),
+                "reliability": M.reliability(t["n_unweighted"], t["rse"])}
+
+    def fee(events, dom, X, D, definition):
+        summ = lambda ev, d, v, c, l: fee_share_summary(ev, d, v, c, l, D=D, X=X)
+        res = by_region(events, dom, None, cfg, "fee", summarizer=summ)
+        res["definition"] = definition
+        res["variables"] = {"total": X, "doctor": D}
+        return res
+
+    ERD, IPD, OPD = "ERDXP%sX" % yy, "IPDXP%sX" % yy, "OPDXP%sX" % yy
+    doctor_fee = {
+        "erVisitNotAdmitted": fee(er, erdom, ERX, ERD, "Emergency room visits not ending in an admission (as the erVisitNotAdmitted price)."),
+        "inpatientStayNonChildbirth": fee(ip, ipdom(lambda r: r["RSNINHOS"] not in BIRTHREL), IPX, IPD,
+                                          "Hospital stays not related to childbirth or pregnancy (as the inpatientStayNonChildbirth price)."),
+        "inpatientStayChildbirthMother": fee(ip, ipdom(lambda r: r["RSNINHOS"] == C["rsnGiveBirthMother"]), IPX, IPD,
+                                             "Stays to give birth, mother's record (as the inpatientStayChildbirthMother price)."),
+        "outpatientSurgery": fee(op, op_dom(lambda r: r["SURGPROC"] == 1), OPX, OPD,
+                                 "Hospital outpatient department events with a surgical procedure (as the outpatientSurgery price)."),
+        "outpatientDeptNonSurgery": fee(op, op_dom(lambda r: r["SURGPROC"] != 1), OPX, OPD,
+                                        "Other hospital outpatient department events (no surgical procedure)."),
+        "outpatientDeptAll": fee(op, op_dom(lambda r: True), OPX, OPD, "All hospital outpatient department events."),
+    }
+
     popn = {}
     for band in bands:
         popn[band] = {"nPersons": sum(1 for r in P if pdom(band)(r)),
                       "weightedPersons": M.rnd(sum(r["w"] for r in P if pdom(band)(r))),
                       "nPersonsFullYearPrivate": sum(1 for r in P if pdom(band, popkey="fullYearPrivate")(r))}
     popn["infantUnder1"] = {"nPersons": sum(1 for r in P if r["pop"] and r["infant0"])}
-    out = {"config": cfg, "population": popn, "prices": prices, "utilization": util}
+    out = {"config": cfg, "population": popn, "prices": prices, "utilization": util, "doctorFeeShare": doctor_fee}
     with open(a.out, "w") as fh:
         json.dump(out, fh, indent=1)
     print("wrote", a.out)
