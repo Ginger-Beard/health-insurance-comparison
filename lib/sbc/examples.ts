@@ -1,6 +1,6 @@
 // The three standard SBC coverage examples, described neutrally so a caller can line the
-// calculator's output up against the "you pay" an SBC prints. Pure data plus one helper;
-// this module does not call the cost engine.
+// calculator's output up against the "you pay" an SBC prints, and `checkCoverageExamples`, which
+// reprices each example with the cost engine (pure) for the import review.
 //
 // What every SBC prints for each example (federal template): the total example cost, and the
 // person's share split into Deductibles, Copayments, Coinsurance and "Limits or exclusions",
@@ -11,6 +11,9 @@
 // printed on the SBC, so it is not reproduced here.
 
 import type { SbcExample } from './parse';
+import { calculatePlanCostFromBills } from '../calculator';
+import type { Bill, CalcOptions } from '../calculator';
+import type { CostShare, PlanDoc, ServiceKey } from '../schema';
 
 export interface CoverageExampleSpec {
   key: SbcExample['key'];
@@ -113,4 +116,119 @@ export function compareExample(
     checkable: spec.checkable,
     ...(spec.checkable === 'approximate' ? { withinTolerance: Math.abs(difference) <= allowed } : {}),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Repricing the examples with the engine (import review)
+// ---------------------------------------------------------------------------
+
+/**
+ * This calculator's own split of each example's total cost into bills. The SBC prints only the
+ * total, so the split is an assumption: round numbers that add up to the federal totals ($12,700,
+ * $5,600 and $2,800), scaled to the SBC's printed total when it differs. `other` is the part the
+ * calculator has no service for (equipment and supplies); it is charged at the SBC's printed
+ * "Other coinsurance" after the deductible (20% when none is printed).
+ */
+export const EXAMPLE_BILLS: Record<SbcExample['key'], { bills: Bill[]; other: number; services: ServiceKey[] }> = {
+  // Prenatal visits (no charge, preventive) $1,000; delivery stay (2 nights) $10,000; anesthesia
+  // (specialist) $900; ultrasounds and blood work 4 x $200.
+  baby: {
+    bills: [
+      { service: 'preventive', quantity: 1, allowedTotal: 1000, label: 'Prenatal visits' },
+      { service: 'inpatient', quantity: 1, allowedTotal: 10000, nights: 2, category: 'maternity', label: 'Childbirth stay' },
+      { service: 'specialist', quantity: 1, allowedTotal: 900, label: 'Specialist (anesthesia)' },
+      { service: 'labXray', quantity: 4, allowedTotal: 800, label: 'Ultrasounds and blood work' },
+    ],
+    other: 0,
+    services: ['inpatient', 'specialist', 'labXray'],
+  },
+  // Primary care visits 4 x $250; blood work 6 x $100; 12 preferred-brand fills of $250; glucose
+  // meter and supplies $1,000 (other).
+  diabetes: {
+    bills: [
+      { service: 'pcp', quantity: 4, allowedTotal: 1000 },
+      { service: 'labXray', quantity: 6, allowedTotal: 600 },
+      { service: 'rxPreferred', quantity: 12, allowedTotal: 3000 },
+    ],
+    other: 1000,
+    services: ['pcp', 'labXray', 'rxPreferred'],
+  },
+  // Emergency room visit $1,500; x-ray $300; physical therapy 6 x $150; crutches $100 (other).
+  fracture: {
+    bills: [
+      { service: 'emergencyRoom', quantity: 1, allowedTotal: 1500 },
+      { service: 'labXray', quantity: 1, allowedTotal: 300 },
+      { service: 'physicalTherapy', quantity: 6, allowedTotal: 900 },
+    ],
+    other: 100,
+    services: ['emergencyRoom', 'labXray', 'physicalTherapy'],
+  },
+};
+
+/**
+ * Tolerance for "matches the insurer's example". The SBC does not print how its total splits
+ * across services, so even a perfectly read plan comes out somewhat different on this calculator's
+ * split (a copay counted for one visit more or fewer, coinsurance on a bill a little larger or
+ * smaller). Reading a deductible, a copay or "after the deductible" wrongly moves an example by the
+ * size of that deductible or of several copays, which is what the check is for. It is a sanity
+ * check, not proof the plan was read right.
+ *  - The fracture example (federal spec 'approximate': every service but the crutches is a
+ *    calculator service): within max($250, 20% of the insurer's figure); on the synthetic fixtures
+ *    a correctly read plan stays within about $100.
+ *  - Having a baby and managing diabetes ('informational': the delivery's professional/facility
+ *    split, the length of stay and the drug tiers are not printed): within max($500, 30%).
+ */
+export const EXAMPLE_TOLERANCE: Record<CoverageExampleSpec['checkable'], { dollars: number; pct: number }> = {
+  approximate: { dollars: 250, pct: 0.2 },
+  informational: { dollars: 500, pct: 0.3 },
+};
+
+export type CheckedExample = ExampleComparison & { label: string; services: ServiceKey[] };
+
+export interface ExampleCheck {
+  comparisons: CheckedExample[];
+  /** Largest absolute difference among the examples checked. */
+  worst: CheckedExample | null;
+  allWithin: boolean;
+  /** One plain sentence for the review. */
+  line: string;
+}
+
+const EXAMPLE_PLAIN: Record<SbcExample['key'], string> = { baby: 'having a baby', diabetes: 'managing diabetes', fracture: 'a simple fracture' };
+const dollarsText = (n: number) => `$${Math.round(Math.abs(n)).toLocaleString('en-US')}`;
+
+/**
+ * Reprice each of an SBC's coverage examples with the engine on the imported plan (one person,
+ * self-only, in-network; the "Limits or exclusions" amount the SBC prints is added as printed,
+ * since the calculator does not price excluded care) and compare with the insurer's "you pay".
+ */
+export function checkCoverageExamples(plan: PlanDoc, examples: readonly SbcExample[], options: Partial<CalcOptions> = {}): ExampleCheck {
+  const comparisons: CheckedExample[] = [];
+  for (const ex of examples) {
+    const spec = EXAMPLE_BILLS[ex.key];
+    if (!spec || !Number.isFinite(ex.youPay) || !Number.isFinite(ex.totalCost) || ex.totalCost <= 0) continue;
+    const base = spec.bills.reduce((a, b) => a + b.allowedTotal, 0) + spec.other;
+    const scale = ex.totalCost / base;
+    const other = ex.parameters?.other ?? '';
+    const otherRate = /^\d+(?:\.\d+)?%$/.test(other) ? parseFloat(other) / 100 : 0.2;
+    // The equipment part rides on the "echo" service, priced at the SBC's other coinsurance after the deductible.
+    const otherShare: CostShare = { kind: 'coinsurance', rate: otherRate };
+    const priced: PlanDoc = { ...plan, services: { ...plan.services, echo: otherShare } };
+    const bills: Bill[] = spec.bills.map((b) => ({ ...b, allowedTotal: b.allowedTotal * scale }));
+    if (spec.other > 0) bills.push({ service: 'echo', quantity: 1, allowedTotal: spec.other * scale, label: 'Equipment and supplies' });
+    const r = calculatePlanCostFromBills(priced, [{ name: 'Example', bills }], { tier: 'employee', paychecksPerYear: 26, tier1Providers: false, mailOrder: false, perPersonOopLimit: null, ...options });
+    const notCovered = Number.isFinite(ex.notCovered) ? ex.notCovered : 0;
+    const c = compareExample(ex, r.totalOutOfPocket + notCovered);
+    const tol = EXAMPLE_TOLERANCE[c.checkable];
+    comparisons.push({ ...c, withinTolerance: Math.abs(c.difference) <= Math.max(tol.dollars, tol.pct * ex.youPay), label: EXAMPLE_PLAIN[ex.key], services: spec.services });
+  }
+  const worst = comparisons.reduce<CheckedExample | null>((w, c) => (!w || Math.abs(c.difference) > Math.abs(w.difference) ? c : w), null);
+  const allWithin = comparisons.every((c) => c.withinTolerance);
+  const n = comparisons.length;
+  const largest = Math.max(0, ...comparisons.map((c) => Math.abs(c.difference)));
+  let line: string;
+  if (!worst) line = 'The SBC’s coverage examples could not be read, so they were not checked.';
+  else if (allWithin) line = `Checked against the insurer’s own ${n === 1 ? 'example' : n === 2 ? 'two examples' : 'three examples'}: within ${dollarsText(largest)} on ${n === 1 ? 'it' : n === 2 ? 'both' : 'all three'}.`;
+  else line = `The insurer’s example for ${worst.label} comes out ${dollarsText(worst.difference)} different from this calculator (the SBC says ${dollarsText(worst.sbcYouPay)}, this calculator ${dollarsText(worst.engineYouPay)}) — check the rows marked below.`;
+  return { comparisons, worst, allWithin, line };
 }

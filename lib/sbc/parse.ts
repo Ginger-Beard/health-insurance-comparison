@@ -213,12 +213,13 @@ function accumulationOf(raw: string): 'embedded' | 'aggregate' | null {
 }
 
 /** Services named in "Are there services covered before you meet your deductible?". */
-function preDeductibleServices(answer: string): { keys: Set<ServiceKey>; notes: string[]; unknown: string[] } {
+function preDeductibleServices(answer: string): { keys: Set<ServiceKey>; notes: string[]; unknown: string[]; preventiveRx: string | null } {
   const keys = new Set<ServiceKey>();
   const notes: string[] = [];
   const unknown: string[] = [];
+  let preventiveRx: string | null = null;
   const t = flat(answer);
-  if (!t || /^no\b/i.test(t)) return { keys, notes, unknown };
+  if (!t || /^no\b/i.test(t)) return { keys, notes, unknown, preventiveRx };
   const body = t.replace(/^yes[.,:;]?\s*/i, '');
   const items = body
     .split(/,|;|\.\s/)
@@ -229,7 +230,8 @@ function preDeductibleServices(answer: string): { keys: Set<ServiceKey>; notes: 
     const it = raw.toLowerCase().replace(/\bin-?\s*network\b/g, '').trim();
     if (!it) continue;
     if (/(?:preventive|preventative|maintenance)\s+(?:[\w-]+\s+){0,2}(?:drugs?|medications?|rx|prescriptions?)/.test(it)) {
-      notes.push(`Preventive drugs are covered before the deductible ("${raw}"); the calculator charges all drugs under the deductible rules shown in the drug rows.`);
+      notes.push(`Preventive drugs are covered before the deductible ("${raw}"): the plan is marked as paying listed preventive medicines before the deductible. The population estimate prices the survey's fills of a standard federal list of preventive medicine classes that way; other drugs follow the drug rows.`);
+      preventiveRx = preventiveRx ?? raw;
       continue;
     }
     let matched = false;
@@ -260,7 +262,7 @@ function preDeductibleServices(answer: string): { keys: Set<ServiceKey>; notes: 
     m(/chiropractic|acupuncture/, 'chiroAcupuncture');
     if (!matched && !/preventive|preventative|immuniz|screening|well(?:ness)? (?:care|visit)/.test(it)) unknown.push(raw);
   }
-  return { keys, notes, unknown };
+  return { keys, notes, unknown, preventiveRx };
 }
 
 // ---------------------------------------------------------------------------
@@ -401,7 +403,7 @@ function mode(xs: number[]): number | undefined {
 
 type RowRole =
   | { key: ServiceKey; mail?: boolean; tierNumberOnly?: boolean }
-  | { role: 'preventive' | 'surgeonOutpatient' | 'surgeonInpatient' | 'other' };
+  | { role: 'preventive' | 'surgeonOutpatient' | 'surgeonInpatient' | 'surgeonEmergency' | 'other' };
 
 function classifyRow(row: SbcServiceRow, rxSeen: Set<string>): RowRole {
   const ev = flat(row.event).toLowerCase();
@@ -442,6 +444,7 @@ function classifyRow(row: SbcServiceRow, rxSeen: Set<string>): RowRole {
   if (/acupuncture/.test(sv)) return { key: 'chiroAcupuncture' };
   if (/diagnostic test|x-?ray|blood work|\blab/.test(sv)) return { key: 'labXray' };
   if (/imaging|\bct\b|\bpet\b|\bmri/.test(sv)) return { key: 'imaging' };
+  if (/emergency/.test(both) && /physician|surgeon|professional|doctor/.test(sv) && !/transportation|ambulance/.test(sv)) return { role: 'surgeonEmergency' };
   if (/emergency room|emergency department|\ber\b visit|emergency care/.test(sv)) return { key: 'emergencyRoom' };
   if (/ambulance|transportation/.test(sv)) return { role: 'other' };
   if (/urgent care/.test(sv)) return { key: 'urgentCare' };
@@ -608,6 +611,7 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
   const pq = q(/covered before|before you meet/i);
   const pre = preDeductibleServices(pq ? pq.answer : '');
   notes.push(...pre.notes);
+  if (pre.preventiveRx) field('preventiveRxBeforeDeductible', 'Preventive medicines before the deductible', true, flat(pq!.answer), 'high');
   for (const u of pre.unknown) warnings.push(`"Services covered before the deductible" lists "${u}", which no rule understood.`);
   if (!pq) warnings.push('No "Are there services covered before you meet your deductible?" answer found; cells without a deductible marker are treated as subject to the deductible.');
 
@@ -633,6 +637,8 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
   const otherRows: SbcRow[] = [];
   const serviceLimits: NonNullable<SbcDetails['limits']> = [];
   const facilityShares: Record<string, CostShare | null> = {};
+  const facilitySources: Partial<Record<ServiceKey, string>> = {};
+  const doctorClauses: { key: ServiceKey; pick: Pick; src: string }[] = [];
 
   const evalCell = (cell: ParsedCell, key: ServiceKey | null, specialty = false): Pick[] =>
     cell.clauses.map((clause) => {
@@ -682,7 +688,7 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
     const src = flat(row.inNetwork);
     const label = flat(row.service) || flat(row.event);
     if (!('key' in role)) {
-      if (role.role === 'surgeonOutpatient' || role.role === 'surgeonInpatient') surgeonRows.push({ which: role.role, row });
+      if (role.role === 'surgeonOutpatient' || role.role === 'surgeonInpatient' || role.role === 'surgeonEmergency') surgeonRows.push({ which: role.role, row });
       unmatchedRows.push({ label: [flat(row.event), label].filter(Boolean).join(' — '), sourceText: src });
       if (role.role !== 'preventive') {
         const other: SbcRow = { label: sbcRowLabel(row.event, row.service), inNetwork: condenseCell(row.inNetwork) };
@@ -789,9 +795,15 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
       setService('telehealth', pick, src, undefined, disagree);
       continue;
     }
-    const { pick, disagree } = choose(picks);
+    // A clause for the doctors' fees inside a facility cell ("20% coinsurance/physician fee") is
+    // kept apart: it decides whether the doctor part goes to the deductible (below).
+    const RX_DOCTOR = /physician|surgeon|professional|doctor/;
+    const doctorPick = (key === 'emergencyRoom' || key === 'inpatient' || key === 'outpatientSurgery') && picks.length > 1 ? picks.find((p) => RX_DOCTOR.test(p.clause.qualifier)) : undefined;
+    if (doctorPick) doctorClauses.push({ key, pick: doctorPick, src });
+    const { pick, disagree } = choose(doctorPick ? picks.filter((p) => p !== doctorPick) : picks);
     if (key === 'inpatient' || key === 'outpatientSurgery') facilityShares[key] = pick ? pick.result.share : null;
     setService(key, pick, src, disagree ? 'The cell lists different amounts; the first was used.' : undefined, disagree);
+    if (pick) facilitySources[key] = src;
   }
 
   // Telehealth from the office-visit cells.
@@ -843,16 +855,44 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
     }
   }
 
-  // Physician / surgeon fees: not a calculator service, but worth a note when they differ from the facility fee.
-  for (const s of surgeonRows) {
-    const which = s.which === 'surgeonOutpatient' ? 'outpatient surgery' : 'hospital stays';
-    const facility = facilityShares[s.which === 'surgeonOutpatient' ? 'outpatientSurgery' : 'inpatient'];
-    const cell = parseCell(s.row.inNetwork);
-    const picks = evalCell(cell, null);
-    const share = picks[0] ? picks[0].result.share : null;
-    if (picks.length && facility !== undefined && !sameShare(share, facility)) {
+  // Physician / surgeon fees. When the facility is charged a copay (or a per-day copay) outside the
+  // deductible but the physician/surgeon fees are subject to it, the plan records that the doctor
+  // part of the bill goes to the deductible (`doctorFees`; the share itself comes from the survey at
+  // pricing time) and the doctor fees' own coinsurance after it. Otherwise a note when they differ.
+  const whichOf: Record<string, { key: ServiceKey; words: string }> = {
+    surgeonOutpatient: { key: 'outpatientSurgery', words: 'outpatient surgery' },
+    surgeonInpatient: { key: 'inpatient', words: 'hospital stays' },
+    surgeonEmergency: { key: 'emergencyRoom', words: 'emergency room visits' },
+  };
+  const doctorSources = [
+    ...surgeonRows.map((s) => {
+      const cellParsed = parseCell(s.row.inNetwork);
+      return { key: whichOf[s.which].key, words: whichOf[s.which].words, pick: evalCell(cellParsed, null)[0] as Pick | undefined, src: flat(s.row.inNetwork) };
+    }),
+    ...doctorClauses.map((d) => ({ key: d.key, words: whichOf[d.key === 'emergencyRoom' ? 'surgeonEmergency' : d.key === 'inpatient' ? 'surgeonInpatient' : 'surgeonOutpatient'].words, pick: d.pick as Pick | undefined, src: d.src })),
+  ];
+  const doctorDone = new Set<ServiceKey>();
+  for (const d of doctorSources) {
+    if (doctorDone.has(d.key)) continue;
+    const facility = services[d.key];
+    const share = d.pick ? d.pick.result.share : null;
+    const facilityCopay = !!facility && (facility.kind === 'copay' || facility.kind === 'perDayCopay') && facility.deductibleShare === undefined && !facility.doctorFees && done.has('services.' + d.key);
+    const doctorRate = share && d.pick!.applies ? (share.kind === 'coinsurance' ? share.rate : null) : null;
+    if (facilityCopay && doctorRate !== null && doctorRate < 1) {
+      doctorDone.add(d.key);
+      const next = { ...(facility as Extract<CostShare, { kind: 'copay' | 'perDayCopay' }>), doctorFees: { rate: doctorRate } } as CostShare;
+      services[d.key] = next;
+      const f = fields.find((x) => x.path === `services.${d.key}`);
+      if (f) f.value = next;
       notes.push(
-        `Physician/surgeon fees for ${which}: the SBC says "${flat(s.row.inNetwork)}" (${describeShareBrief(share)}), which differs from the facility fee (${describeShareBrief(facility)}). The calculator models the facility fee only.`
+        `Doctor fees for ${d.words} go to the deductible: the SBC charges the facility "${facilitySources[d.key] ?? describeShareBrief(facility)}" outside the deductible but physician/surgeon fees "${d.src}" after it. The calculator sends the doctor part of each bill (the survey's share of such bills) to the deductible${doctorRate > 0 ? `, then ${Math.round(doctorRate * 100)}%` : ''}.`
+      );
+      continue;
+    }
+    if (d.pick && facility && !sameShare(share, facility)) {
+      doctorDone.add(d.key);
+      notes.push(
+        `Physician/surgeon fees for ${d.words}: the SBC says "${d.src}" (${describeShareBrief(share)}), which differs from the facility fee (${describeShareBrief(facility)}). The calculator models the facility fee only.`
       );
     }
   }
@@ -1022,10 +1062,13 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
     oopMaxFamily: oopFam,
     familyAccumulation,
     premiumPerPaycheck: zeros(),
+    // An SBC has no premiums: none is entered until the user types one (0 is a valid premium).
+    premiumEntered: { employee: false, employeeSpouse: false, employeeChildren: false, family: false },
     employerHSA: zeros(),
     services,
     ...(tier1 ? { tier1 } : {}),
     mailOrder,
+    ...(pre.preventiveRx ? { preventiveRxBeforeDeductible: true } : {}),
     notes,
     sbc,
   };

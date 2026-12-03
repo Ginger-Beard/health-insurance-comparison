@@ -43,7 +43,7 @@ PDF bytes ──extract.ts──▶ SbcPage[]       text runs with x/y/width + h
 * **layout.ts** never trusts reading order. Columns come from the table header ("Services You May Need", the pay-column headers, "Limitations…") and the vertical rules. Rows come from the horizontal rules that span the service column (underlines are ignored), and each text run goes to the row and column its coordinates fall in. That puts back together cells that wrap onto several lines, cells whose text is vertically centred, merged "Common Medical Event" cells, and rows that continue onto the next page. A continuation is detected when the first row on a page has a blank service cell, or its label starts in lower case. If a page has no rules, rows are split at horizontal bands of white space and a `NO_RULES` warning is raised. `parseSbcPlainText` builds the same `SbcDocument` from the plain-text fixture format (below).
 * **cell.ts** is the cell grammar (below).
 * **parse.ts** is pure. It maps rows to services, picks the right clause in each cell, and records fields, review items, notes and cross-checks against the coverage examples.
-* **examples.ts** describes the three standard coverage examples, says which ones the engine output can be checked against, and provides `compareExample()`.
+* **examples.ts** describes the three standard coverage examples, provides `compareExample()`, and `checkCoverageExamples(plan, examples)`: it reprices each printed example on the plan as read (one person, self-only, this calculator's own split of the printed total, `EXAMPLE_BILLS`; equipment at the printed "Other coinsurance"; the printed "Limits or exclusions" added as is) and compares with the insurer's "you pay". Tolerance (`EXAMPLE_TOLERANCE`): the fracture example within max($250, 20%), the baby and diabetes examples (whose service split and drug tiers are not printed) within max($500, 30%). The import review shows one line ("Checked against the insurer's own three examples: within $X on all three", or which example is how far off) and marks the rows the worst example uses for review.
 
 ## Cell grammar
 
@@ -64,7 +64,7 @@ Each clause has a cost and a **qualifier**: the rest of the clause, in lower cas
 1. A marker in the clause itself: `after deductible`, `subject to deductible` → applies. `deductible waived`, `deductible does not apply`, `no deductible` → does not apply.
 2. A footnote line such as `**Deductible does not apply` covers only the clauses marked `**`.
 3. A line that is nothing but a marker (`Deductible does not apply`) covers the whole cell. A marker found only in the limitations column is applied with a warning.
-4. The service is named in "Are there services covered before you meet your deductible?" → does not apply. Preventive *drugs* in that list only produce a note.
+4. The service is named in "Are there services covered before you meet your deductible?" → does not apply. Preventive (or maintenance) *drugs/medications* in that list set `plan.preventiveRxBeforeDeductible` (a confident field with the answer as its source, plus a note); the drug rows themselves are unchanged.
 5. Otherwise it applies, because the table header says: "All copayment and coinsurance costs shown in this chart are after your deductible has been met, if a deductible applies."
 
 **Mapping to `CostShare`:**
@@ -134,3 +134,7 @@ Filled alongside the plan, never used by the calculator (shown in "About this es
 * Copay plus coinsurance, or a per-day copay, after the deductible cannot be expressed. Each is modelled without the deductible and flagged.
 * The no-rules fallback handles top-aligned and spaced tables. Tables that are both unruled and tightly packed with vertically centred cells may be grouped wrongly. A warning says so.
 * Scanned SBCs need OCR first.
+
+## Doctor fees under the deductible
+
+An SBC has two rows for outpatient surgery and a hospital stay (and sometimes for the emergency room): a facility fee and "Physician/surgeon fees" (an ER physician row is recognised as "emergency ... physician/surgeon/professional/doctor"; a clause such as "20% coinsurance/physician fee" inside the facility cell counts too). When the facility is charged a copay or per-day copay outside the deductible and the physician/surgeon fees are subject to it (coinsurance after the deductible, "No charge" included), the facility share gets `doctorFees: { rate }` (the physician coinsurance after the deductible) and a note says so. The engine then sends the doctor part of each such bill to the deductible; the part is the survey's `doctorFeeShare` for that kind of event at pricing time (so a refreshed survey table updates old plans), unless the user typed a share (`deductibleShare`). In every other case the physician row only produces a note when it differs from the facility fee. Tests: `tests/sbc/run.ts`, "Doctor fees under the deductible".

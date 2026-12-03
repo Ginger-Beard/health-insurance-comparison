@@ -15,10 +15,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { CostShare, SbcDetails } from '../../lib/schema';
 import { validatePlanDoc } from '../../lib/validate';
+import { calculatePlanCostFromBills } from '../../lib/calculator';
 import { interpretCell } from '../../lib/sbc/cell';
 import { parseSbcPlainText } from '../../lib/sbc/layout';
 import { condenseCell, limitSentences, outOfNetworkAmounts, parseSbcDocument, parseSbcText, sbcRowLabel, splitSbcList, type SbcParseResult } from '../../lib/sbc/parse';
 import { importSbc, SbcExtractError } from '../../lib/sbc/index';
+import { checkCoverageExamples, EXAMPLE_TOLERANCE } from '../../lib/sbc/examples';
 import { renderSbcPdf, renderTextlessPdf } from './pdf-fixture';
 
 let pass = 0;
@@ -287,6 +289,8 @@ const fixtures: FixtureExpect[] = [
       oopMaxIndividual: 6000,
       oopMaxFamily: 12000,
       familyAccumulation: 'aggregate',
+      // "Preventive prescription drugs" are covered before the deductible.
+      preventiveRxBeforeDeductible: true,
       services: {
         pcp: co(0.1),
         specialist: co(0.1),
@@ -310,7 +314,7 @@ const fixtures: FixtureExpect[] = [
     },
     review: ['type', 'hsaEligible', 'premiumPerPaycheck', 'employerHSA'],
     notReview: ['services.chiroAcupuncture', 'services.telehealth', 'familyAccumulation', 'services.rxSpecialty', 'mailOrder.rxGeneric'],
-    notesMatch: [/preventive drugs/i],
+    notesMatch: [/preventive(?:-list)? (?:drugs|medicines)/i],
     // Out-of-network amounts printed before the marker ("$6,400 / $12,800 out-of-network").
     sbc: {
       outOfNetwork: {
@@ -364,8 +368,10 @@ const fixtures: FixtureExpect[] = [
         telehealth: c(10),
         urgentCare: c(50),
         emergencyRoom: c(350),
-        inpatient: c(1000),
-        outpatientSurgery: c(300),
+        // Facility copays outside the deductible, physician/surgeon fees "No charge" but subject to it:
+        // the doctor part of the bill goes to the deductible (share from the survey at pricing time).
+        inpatient: { kind: 'copay', amount: 1000, doctorFees: { rate: 0 } },
+        outpatientSurgery: { kind: 'copay', amount: 300, doctorFees: { rate: 0 } },
         mentalHealth: c(25),
         physicalTherapy: cad(25),
         chiroAcupuncture: co(1),
@@ -381,7 +387,7 @@ const fixtures: FixtureExpect[] = [
     },
     review: ['services.chiroAcupuncture', 'type', 'premiumPerPaycheck'],
     notReview: ['hasOutOfNetworkCoverage', 'services.physicalTherapy', 'services.telehealth', 'mailOrder.rxPreferred'],
-    notesMatch: [/physician\/surgeon fees for outpatient surgery/i, /physician\/surgeon fees for hospital stays/i],
+    notesMatch: [/doctor fees for outpatient surgery go to the deductible/i, /doctor fees for hospital stays go to the deductible/i],
     // No out-of-network coverage except emergencies; no separate out-of-network amounts.
     sbc: {
       outOfNetwork: { covered: false, emergencyCovered: true },
@@ -464,6 +470,10 @@ for (const fx of fixtures) {
   const r = parseSbcText(fs.readFileSync(path.join(FIX, fx.file), 'utf8'));
   textResults[fx.file] = r;
   checkResult(fx.file, r, fx);
+  // An SBC has no premiums: the imported plan has none entered (0 is not taken as a real $0 premium).
+  check(`${fx.file}: no premium entered on import`, JSON.stringify(r.plan.premiumEntered) === JSON.stringify({ employee: false, employeeSpouse: false, employeeChildren: false, family: false }), JSON.stringify(r.plan.premiumEntered));
+  const back = validatePlanDoc(JSON.parse(JSON.stringify(r.plan)));
+  check(`${fx.file}: "not entered" survives validation`, back.ok && back.value.premiumEntered?.family === false);
 }
 
 // Insurer and network lines (the payer-id mapping itself is tested in tests/network/run.ts).
@@ -488,6 +498,100 @@ for (const fx of fixtures) {
   check('no sponsor: carrier from the network-provider answer', c4.plan.insurer === 'UnitedHealthcare', j(c4.plan.insurer));
   const c5 = parseSbcText(base.replace('In-Network: $1,500', 'In-Network: $1,500'));
   check('"In-Network: $1,500" is not read as a network name', c5.plan.network === undefined, j(c5.plan.network));
+}
+
+// Preventive medicines before the deductible: only when the list names preventive drugs.
+check('northwind ("Prescription drugs" before the deductible): no preventive-medicine flag', textResults['northwind-gold-ppo.txt'].plan.preventiveRxBeforeDeductible === undefined);
+check('harborline ("Generic drugs" before the deductible): no preventive-medicine flag', textResults['harborline-select-epo.txt'].plan.preventiveRxBeforeDeductible === undefined);
+check('bluepeak: the flag is a confident field with its source text', textResults['bluepeak-hsa-3200.txt'].fields.some((f) => f.path === 'preventiveRxBeforeDeductible' && f.value === true && f.confidence === 'high' && /preventive/i.test(f.sourceText)));
+{
+  const hsaText = fs.readFileSync(path.join(FIX, 'bluepeak-hsa-3200.txt'), 'utf8');
+  const m = parseSbcText(hsaText.replace(/Preventive prescription drugs/g, 'Maintenance medications'));
+  check('"maintenance medications" before the deductible also sets the flag', m.plan.preventiveRxBeforeDeductible === true, j(m.plan.preventiveRxBeforeDeductible));
+  const v = validatePlanDoc(JSON.parse(j(textResults['bluepeak-hsa-3200.txt'].plan)));
+  check('the flag survives validation', v.ok && v.value.preventiveRxBeforeDeductible === true);
+}
+
+// ---------------------------------------------------------------------------
+// 2a. The insurer's coverage examples repriced with the engine (import review)
+// ---------------------------------------------------------------------------
+{
+  console.log('\n== Coverage examples repriced');
+  // Bluepeak HSA: deductible $3,200. The fracture example's whole $2,800 is below it and every
+  // service is subject to it (crutches at the 10% "other" coinsurance after the deductible too),
+  // so the person pays the full $2,800, exactly the SBC's figure: difference 0.
+  const hsaCheck = checkCoverageExamples(textResults['bluepeak-hsa-3200.txt'].plan, textResults['bluepeak-hsa-3200.txt'].examples);
+  const fr = hsaCheck.comparisons.find((c) => c.key === 'fracture')!;
+  check('bluepeak fracture: engine $2,800 = the SBC (all below the $3,200 deductible)', Math.abs(fr.engineYouPay - 2800) < 0.01 && fr.difference === fr.engineYouPay - 2800, j(fr));
+  check('bluepeak: all three within tolerance, one plain line', hsaCheck.allWithin && hsaCheck.comparisons.length === 3 && /^Checked against the insurer’s own three examples: within \$\d+ on all three\.$/.test(hsaCheck.line), hsaCheck.line);
+  // Northwind's invented baby example charges far more than the facility per-day copay the calculator
+  // models (its childbirth professional services row is coinsurance): flagged, with the rows to check.
+  const ppo = checkCoverageExamples(textResults['northwind-gold-ppo.txt'].plan, textResults['northwind-gold-ppo.txt'].examples);
+  check('northwind: the baby example is flagged with its size and the rows to check', !ppo.allWithin && ppo.worst?.key === 'baby' && /^The insurer’s example for having a baby comes out \$[\d,]+ different from this calculator/.test(ppo.line) && /check the rows marked below/.test(ppo.line) && ppo.worst.services.includes('inpatient'), ppo.line);
+  check('tolerances: fracture max($250, 20%), the others max($500, 30%)', EXAMPLE_TOLERANCE.approximate.dollars === 250 && EXAMPLE_TOLERANCE.approximate.pct === 0.2 && EXAMPLE_TOLERANCE.informational.dollars === 500 && EXAMPLE_TOLERANCE.informational.pct === 0.3);
+  check('no examples: says they were not checked', checkCoverageExamples(textResults['bluepeak-hsa-3200.txt'].plan, []).line.includes('could not be read'));
+}
+
+// ---------------------------------------------------------------------------
+// 2b. Doctor fees under the deductible on copay plans
+// ---------------------------------------------------------------------------
+{
+  console.log('\n== Doctor fees under the deductible');
+  const epo = fs.readFileSync(path.join(FIX, 'harborline-select-epo.txt'), 'utf8');
+  const ER_ROW = 'If you need immediate medical attention | Emergency room care | $350 copay/visit | $350 copay/visit | Copay waived if admitted.';
+  check('fixture still has the ER row the variants replace', epo.includes(ER_ROW));
+  // Two ER rows: a facility copay outside the deductible and physician fees at 20% after it.
+  const split = parseSbcText(
+    epo.replace(ER_ROW, 'If you need immediate medical attention | Emergency room facility fee | $350 copay/visit<br>Deductible does not apply | $350 copay/visit | Copay waived if admitted.\n| Emergency room physician fees | 20% coinsurance after deductible | 20% coinsurance after deductible | None')
+  );
+  check('ER facility copay + physician fees after the deductible: doctor fees recorded (20% after)', j(split.plan.services.emergencyRoom) === j({ kind: 'copay', amount: 350, doctorFees: { rate: 0.2 } }), j(split.plan.services.emergencyRoom));
+  check('...with a note saying so', split.plan.notes.some((n) => /doctor fees for emergency room visits go to the deductible/i.test(n)), j(split.plan.notes));
+  // One cell holding both: "$350 copay/visit facility fee** / 20% coinsurance/physician fee".
+  const cell = parseSbcText(epo.replace(ER_ROW, 'If you need immediate medical attention | Emergency room care | $350 copay/visit facility fee**<br>20% coinsurance/physician fee after deductible<br>**Deductible does not apply | $350 copay/visit | None'));
+  check('one ER cell with a facility copay and physician coinsurance: doctor fees recorded', j(cell.plan.services.emergencyRoom) === j({ kind: 'copay', amount: 350, doctorFees: { rate: 0.2 } }), j(cell.plan.services.emergencyRoom));
+  // Physician fees also outside the deductible: nothing to record.
+  const waived = parseSbcText(
+    epo.replace('| Physician/surgeon fees | No charge | Not covered | None\nIf you need immediate', '| Physician/surgeon fees | No charge<br>Deductible does not apply | Not covered | None\nIf you need immediate')
+  );
+  check('outpatient surgeon fees outside the deductible: plain facility copay', j(waived.plan.services.outpatientSurgery) === j(c(300)), j(waived.plan.services.outpatientSurgery));
+  // Facility charged by coinsurance: the doctor fees follow the same rule anyway; nothing to record.
+  const coins = parseSbcText(epo.replace('| Facility fee (e.g., ambulatory surgery center) | $300 copay<br>Deductible does not apply |', '| Facility fee (e.g., ambulatory surgery center) | 20% coinsurance |'));
+  check('facility coinsurance: no doctor-fee record', j(coins.plan.services.outpatientSurgery) === j(co(0.2)), j(coins.plan.services.outpatientSurgery));
+  const v = validatePlanDoc(JSON.parse(j(split.plan)));
+  check('a plan with doctor fees validates unchanged', v.ok && j(v.value.services.emergencyRoom) === j(split.plan.services.emergencyRoom) && v.warnings.length === 0, v.ok ? j(v.warnings) : j(v.problems));
+
+  // Engine: the coverage-example fracture on the split plan, one person.
+  // Bills: ER visit $2,000 (doctor part 14.2% = $284, the survey's national ER share, fixed here),
+  // x-ray $300, 6 physical-therapy visits of $150. Plan: deductible $750; ER $350 facility copay,
+  // doctor fees to the deductible then 20%; x-ray "No charge" after the deductible; therapy $25
+  // copay after the deductible.
+  // Hand-derived, in the order the care happens: ER copay 350; doctor fees 284 -> deductible (284);
+  // x-ray 300 -> deductible (584); therapy visit 1: 150 -> deductible (734); visit 2: the last 16
+  // of the deductible, then the $25 copay; visits 3-6: 4 x 25 = 100.
+  // = 350 + 284 + 300 + 150 + 16 + 25 + 100 = 1,225 (the deductible $750 + copays 350 + 5 x 25).
+  // The engine spreads deductible-eligible bills evenly through the year:
+  //   new: subject 284 + 300 + 900 = 1,484, deductible 750; after-deductible amounts
+  //        284 x 20% = 56.80 and 6 x 25 = 150 -> 350 + 750 + 206.80 x (1 - 750/1,484) = 1,202.29;
+  //   before (doctor fees not counted): subject 1,200 -> 350 + 750 + 150 x (1 - 750/1,200) = 1,156.25.
+  const bills = [
+    { service: 'emergencyRoom' as const, quantity: 1, allowedTotal: 2000 },
+    { service: 'labXray' as const, quantity: 1, allowedTotal: 300 },
+    { service: 'physicalTherapy' as const, quantity: 6, allowedTotal: 900 },
+  ];
+  const o = { tier: 'employee' as const, paychecksPerYear: 26, tier1Providers: false, mailOrder: false, doctorFeeShares: { erVisitNotAdmitted: 0.142 } };
+  const now = calculatePlanCostFromBills(split.plan, [{ name: 'Mia', bills }], o).totalOutOfPocket;
+  const { doctorFees: _drop, ...plainEr } = split.plan.services.emergencyRoom as { kind: 'copay'; amount: number; doctorFees?: { rate: number } };
+  const before = calculatePlanCostFromBills({ ...split.plan, services: { ...split.plan.services, emergencyRoom: plainEr } }, [{ name: 'Mia', bills }], o).totalOutOfPocket;
+  check('fracture: engine with doctor fees = 1,202.29', Math.abs(now - 1202.29) < 0.01, String(now));
+  check('fracture: engine before = 1,156.25', Math.abs(before - 1156.25) < 0.01, String(before));
+  check('fracture: closer to the hand-derived 1,225 than before', Math.abs(now - 1225) < Math.abs(before - 1225), `${now} vs ${before}`);
+  // The plan-card line says where the doctor fees went.
+  const line = calculatePlanCostFromBills(split.plan, [{ name: 'Mia', bills }], o).people[0].items.find((it) => it.service === 'emergencyRoom')!;
+  check('ER line: "doctor fees, about 14% of the bill, toward the deductible, then 20%"', /doctor fees, about 14% of the bill, toward the deductible, then 20%/.test(line.rule), line.rule);
+  // A typed share wins over the survey share.
+  const typed = { ...split.plan, services: { ...split.plan.services, emergencyRoom: { kind: 'copay' as const, amount: 350, deductibleShare: 0.3, doctorFees: { rate: 0.2 } } } };
+  const t = calculatePlanCostFromBills(typed, [{ name: 'Mia', bills }], o).people[0].items.find((it) => it.service === 'emergencyRoom')!;
+  check('typed doctor share (30%) wins over the survey share', /30% of the bill, as entered/.test(t.rule) && Math.abs(t.allowedTotal - 2000) < 1e-9, t.rule);
 }
 
 // ---------------------------------------------------------------------------

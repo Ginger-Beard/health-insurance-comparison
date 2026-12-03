@@ -13,7 +13,8 @@ export { parseSbcDocument, parseSbcText, SERVICE_LABELS } from './parse';
 export type { SbcParseResult, SbcField, SbcReviewItem, SbcExample } from './parse';
 export { parseCell, interpretCell, toCostShare, deductibleApplies } from './cell';
 export type { CellClause, ParsedCell } from './cell';
-export { COVERAGE_EXAMPLES, compareExample } from './examples';
+export { COVERAGE_EXAMPLES, EXAMPLE_BILLS, EXAMPLE_TOLERANCE, checkCoverageExamples, compareExample } from './examples';
+export type { CheckedExample, ExampleCheck } from './examples';
 
 /**
  * Import an SBC PDF. Throws SbcExtractError for files that are not PDFs, are encrypted, or
