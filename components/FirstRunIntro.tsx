@@ -41,7 +41,7 @@ export default function FirstRunIntro() {
             These are fictional sample plans. Put yours in to get a real answer.
           </h2>
           <p className="mt-2 text-sm text-accent-100">
-            Four steps: your plans, who&rsquo;s covered, what you pay per paycheck, and taxes. No need to describe anyone&rsquo;s health. Everything stays in this browser. Importing each plan&rsquo;s Summary of Benefits and Coverage (SBC) PDF fills in almost everything for you.
+            Import each plan&rsquo;s Summary of Benefits and Coverage (SBC) PDF, then add what you pay per paycheck. Your first plan replaces the samples. No need to describe anyone&rsquo;s health, and everything stays in this browser.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

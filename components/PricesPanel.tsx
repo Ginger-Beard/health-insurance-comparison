@@ -11,6 +11,7 @@ import { PRICE_KEYS } from '@/lib/schema';
 import type { PriceAssumptions } from '@/lib/schema';
 import { taxData } from '@/lib/tax';
 import { priceTableFor } from '@/data/prices';
+import { trendPercent, trendSummary } from '@/lib/trend';
 import { usePriceBook, useWorkspaceStore } from '@/lib/workspaceStore';
 import { networkOverrides } from './NetworkPrices';
 import { formatCurrency } from '@/lib/format';
@@ -84,7 +85,9 @@ export default function PricesPanel() {
   const region = workspaceRegion(workspace);
   const table = priceTableFor(planSet.planYear);
   const anchor = priceBasis.anchorVisit;
-  const surveyPcp = book.pcp.survey?.typical;
+  // The survey's typical primary-care price at plan-year prices (the anchor's scaling base).
+  const surveyPcp = book.pcp.survey ? (book.pcp.anchorBase ?? Math.round(book.pcp.survey.typical * (book.pcp.trend ?? 1))) : undefined;
+  const trend = trendSummary(table.dataYear, planSet.planYear, 'price');
 
   return (
     <div className="min-w-0">
@@ -104,7 +107,11 @@ export default function PricesPanel() {
       </div>
 
       <p className="mb-2 text-xs text-gray-600">
-        Prices before insurance, from the {table.dataYear} Medical Expenditure Panel Survey (AHRQ) of privately insured people under 65, in {table.dataYear} dollars. They only matter where a plan
+        Prices before insurance, from the {table.dataYear} Medical Expenditure Panel Survey (AHRQ) of privately insured people under 65,{' '}
+        {trend.factor > 1
+          ? `scaled to ${planSet.planYear} by CMS projected growth in health care prices, by type of service (about ${trendPercent(trend.factor)}${trend.heldAtLastYear ? `, held at ${trend.usedYear}` : ''}).`
+          : `in ${table.dataYear} dollars.`}{' '}
+        They only matter where a plan
         charges the full price before the deductible or a percentage after it. <span className="font-medium">Typical</span> is a usual bill; <span className="font-medium">high</span> is what bills average once
         hospital-owned sites and extra services are counted. Type your own figure to use it at both levels.
         {anyOverride && ' A plan with network prices (see Network prices) uses its own figure where one is marked below; these prices still apply to every other plan.'}
@@ -147,7 +154,7 @@ export default function PricesPanel() {
               </div>
               <span className={`mt-0.5 block break-words ${ORIGIN_TONE[p.origin]}`} data-testid={`price-source-${k}`}>
                 {p.label}
-                {p.survey && p.origin === 'survey' ? ` (${p.survey.n.toLocaleString('en-US')}+ cases)` : ''}
+                {p.survey && p.origin === 'survey' ? ` (${p.survey.n.toLocaleString('en-US')}+ cases${p.trend ? `; ×${p.trend.toFixed(2)} to ${planSet.planYear} prices` : ''})` : ''}
               </span>
               {overrides[k] && (
                 <span className="mt-0.5 block break-words text-green-700" data-testid={`price-override-${k}`}>

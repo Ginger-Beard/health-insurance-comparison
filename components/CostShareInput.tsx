@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { describeShare } from '@/lib/calculator';
+import { describeShareLong } from '@/lib/planDisplay';
 import type { CostShare, CostShareKind } from '@/lib/schema';
 
 export const COST_SHARE_KIND_LABELS: Record<CostShareKind, string> = {
@@ -23,12 +23,14 @@ function carried(share: CostShare) {
   let amount: number | undefined;
   let rate: number | undefined;
   let deductibleShare: number | undefined;
+  let doctorFees: { rate: number } | undefined;
   let maxDays: number | undefined;
   let maxPerFill: number | undefined;
   switch (share.kind) {
     case 'copay':
       amount = share.amount;
       deductibleShare = share.deductibleShare;
+      doctorFees = share.doctorFees;
       break;
     case 'coinsurance':
       rate = share.rate;
@@ -43,6 +45,7 @@ function carried(share: CostShare) {
     case 'perDayCopay':
       amount = share.amount;
       deductibleShare = share.deductibleShare;
+      doctorFees = share.doctorFees;
       maxDays = share.maxDays;
       break;
     case 'specialty':
@@ -50,14 +53,14 @@ function carried(share: CostShare) {
       maxPerFill = share.maxPerFill;
       break;
   }
-  return { amount, rate, deductibleShare, maxDays, maxPerFill };
+  return { amount, rate, deductibleShare, doctorFees, maxDays, maxPerFill };
 }
 
 /** Switch kinds, keeping any numbers that still make sense. */
 export function convertShare(share: CostShare, kind: CostShareKind): CostShare {
   if (share.kind === kind) return share;
   const c = carried(share);
-  const ds = c.deductibleShare === undefined ? {} : { deductibleShare: c.deductibleShare };
+  const ds = { ...(c.deductibleShare === undefined ? {} : { deductibleShare: c.deductibleShare }), ...(c.doctorFees ? { doctorFees: c.doctorFees } : {}) };
   switch (kind) {
     case 'copay':
       return { kind, amount: c.amount ?? 0, ...ds };
@@ -256,32 +259,49 @@ export default function CostShareInput({
         )}
       </div>
 
-      {hasDeductibleShare && (
-        <details className="mt-1.5 text-xs text-gray-600" open={dedShare !== undefined && dedShare > 0}>
+      {hasDeductibleShare && (value.kind === 'copay' || value.kind === 'perDayCopay') && (
+        <details className="mt-1.5 text-xs text-gray-600" open={!!value.doctorFees || (dedShare !== undefined && dedShare > 0)}>
           <summary className="cursor-pointer select-none">Advanced</summary>
-          <div className="mt-1.5 max-w-xs">
-            <NumInput
-              label={`${label}: doctor fees that count toward the deductible (percent of the bill)`}
-              value={toPct(dedShare ?? 0)}
-              suffix="%"
-              max={100}
-              onChange={(v) => {
-                if (value.kind !== 'copay' && value.kind !== 'perDayCopay') return;
-                if (v > 0) onChange({ ...value, deductibleShare: fromPct(v) });
-                else {
-                  const { deductibleShare: _drop, ...rest } = value;
-                  onChange(rest as CostShare);
-                }
-              }}
-            />
-            <p className="mt-1 text-gray-500">
-              Use only if the plan says doctor or surgeon fees are covered after the deductible while the facility fee is a copay.
-            </p>
+          <div className="mt-1.5 max-w-xs space-y-1.5">
+            <label className="flex items-start gap-2 text-gray-700">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4"
+                checked={!!value.doctorFees || (dedShare !== undefined && dedShare > 0)}
+                onChange={(e) => {
+                  const { deductibleShare: _d, doctorFees: _f, ...rest } = value;
+                  onChange(e.target.checked ? ({ ...rest, doctorFees: { rate: 0 } } as CostShare) : (rest as CostShare));
+                }}
+              />
+              <span>Doctor or surgeon fees go to the deductible (the copay covers the facility only)</span>
+            </label>
+            {(!!value.doctorFees || (dedShare !== undefined && dedShare > 0)) && (
+              <>
+                <NumInput
+                  label={`${label}: doctor fees after the deductible (percent you pay)`}
+                  value={toPct(value.doctorFees?.rate ?? 0)}
+                  suffix="%"
+                  max={100}
+                  onChange={(v) => onChange({ ...value, doctorFees: { rate: fromPct(v) } })}
+                />
+                <NumInput
+                  label={`${label}: doctor part of the bill (percent; 0 = the survey's figure)`}
+                  value={toPct(dedShare ?? 0)}
+                  suffix="%"
+                  max={100}
+                  onChange={(v) => {
+                    const { deductibleShare: _drop, ...rest } = value;
+                    onChange(v > 0 ? ({ ...rest, doctorFees: value.doctorFees ?? { rate: 0 }, deductibleShare: fromPct(v) } as CostShare) : ({ ...rest, doctorFees: value.doctorFees ?? { rate: 0 } } as CostShare));
+                  }}
+                />
+                <p className="text-gray-500">The survey’s share of such bills paid to separately billing doctors is used unless you type your own.</p>
+              </>
+            )}
           </div>
         </details>
       )}
 
-      <p className="mt-1 text-xs text-gray-600 break-words">{describeShare(value)}</p>
+      <p className="mt-1 text-xs text-gray-600 break-words">{describeShareLong(value)}</p>
     </div>
   );
 }

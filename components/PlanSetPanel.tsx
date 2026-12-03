@@ -2,6 +2,7 @@
 
 import { coverageTierLabels } from '@/lib/schema';
 import { planColor } from '@/lib/planDisplay';
+import { holdsOnlySamplePlans } from '@/lib/sampleData';
 import { MAX_PLANS } from '@/lib/validate';
 import { useWorkspaceStore } from '@/lib/workspaceStore';
 import { NumInput } from './CostShareInput';
@@ -14,7 +15,7 @@ const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 
 /** Step 1: the plans being compared, with import / add / edit / duplicate / remove. */
 export default function PlanSetPanel() {
-  const { workspace, dispatch } = useWorkspaceStore();
+  const { workspace, dispatch, sampleRemoval, undoSampleRemoval, dismissSampleRemoval } = useWorkspaceStore();
   const { openNewPlan, openEditPlan, openPlanEditor } = usePlanEditor();
   const { planSet } = workspace;
   const tier = workspace.household.tier;
@@ -40,7 +41,7 @@ export default function PlanSetPanel() {
   };
 
   return (
-    <Step n={1} title="Your plans" status={`${n} plan${n === 1 ? '' : 's'} to compare${n < 2 ? '. Add at least one more.' : '.'}`} id="step-plans">
+    <Step n={1} title="Your plans" status={`${n} plan${n === 1 ? '' : 's'} to compare${n < 2 ? '. Add at least one more.' : '.'}${holdsOnlySamplePlans(planSet) ? ' Your first plan replaces the sample plans.' : ''}`} id="step-plans">
       <ul className="-mx-1 mb-4 divide-y divide-line min-w-0">
         {planSet.plans.map((plan, i) => (
           <li key={plan.id} className="flex min-w-0 gap-3 px-1 py-2.5">
@@ -69,6 +70,18 @@ export default function PlanSetPanel() {
           </li>
         ))}
       </ul>
+
+      {sampleRemoval && (
+        <p className="note-info mb-4 flex flex-wrap items-center gap-x-3 gap-y-1" role="status" data-testid="sample-removed">
+          <span>Sample plans removed, so only your plans are compared.</span>
+          <button type="button" className="font-medium text-accent-700 underline underline-offset-2" onClick={undoSampleRemoval}>
+            Undo
+          </button>
+          <button type="button" className="text-xs text-gray-600 underline underline-offset-2" onClick={dismissSampleRemoval}>
+            Dismiss
+          </button>
+        </p>
+      )}
 
       <div className="flex flex-wrap items-start gap-2">
         <SbcImportButton disabled={!canAdd} />

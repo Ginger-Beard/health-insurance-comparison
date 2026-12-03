@@ -2,7 +2,10 @@
 
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { planSbcNotes } from '@/lib/aboutEstimate';
+import { noOutOfNetworkLine, planLimitLines, planSbcNotes, VISIT_LIMITS_SENTENCE } from '@/lib/aboutEstimate';
+import { premiumEnteredFor } from '@/lib/premiums';
+import { missingPremiumNames } from '@/lib/verdictInputs';
+import { FIGURE_LABELS, FigureLabel } from './Figures';
 import { categoryLabels, Category } from '@/lib/calculator';
 import type { PlanResult, TaxResult } from '@/lib/calculator';
 import type { PlanComparison } from '@/lib/comparison';
@@ -19,7 +22,9 @@ function PlanCardsLead() {
   const ws = useWorkspace();
   return (
     <p className="text-sm text-gray-600">
-      {ws.estimateMode === 'population' ? 'Simulated range on top; below it, a typical and a heavy year, line by line.' : 'Simulated range on top; below it, the care you told us to expect, line by line.'}
+      {ws.estimateMode === 'population'
+        ? 'The three figures on top; below them, an example household’s year, line by line.'
+        : 'The three figures on top; below them, the care you told us to expect, line by line.'}
     </p>
   );
 }
@@ -27,6 +32,9 @@ function PlanCardsLead() {
 /** All plan cards, in plan-set order. */
 export function PlanCards() {
   const rows = useComparison();
+  const ws = useWorkspace();
+  // While any premium is missing no plan's yearly cost is shown (it would rank the plans on a $0 premium).
+  const incomplete = missingPremiumNames(ws).length > 0;
   return (
     <section aria-labelledby="plans-title" className="min-w-0">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4">
@@ -37,7 +45,7 @@ export function PlanCards() {
       </div>
       <div className="grid min-w-0 gap-4 xl:grid-cols-2">
         {rows.map((row) => (
-          <PlanCard key={row.plan.id} row={row} />
+          <PlanCard key={row.plan.id} row={row} incomplete={incomplete} />
         ))}
       </div>
     </section>
@@ -135,7 +143,7 @@ function Breakdown({ result: r, tax: t, testId }: { result: PlanResult; tax: Tax
                 key={cat}
                 label={categoryLabels[cat]}
                 amount={formatCurrency(r.categoryTotals[cat])}
-                tone={cat === 'maternity' ? 'maternity' : 'plain'}
+                tone={cat === 'maternity' || cat === 'birth' ? 'maternity' : 'plain'}
                 open={isOpen(cat)}
                 onToggle={() => toggle(cat)}
                 sub={deductibleIn > 0.5 ? `includes ${formatCurrency(deductibleIn)} toward deductible` : undefined}
@@ -223,12 +231,14 @@ function PopulationYears({ planId, color, open, onToggle, average }: { planId: s
   const ws = useWorkspace();
   const { population } = useSimulation();
   const taxOn = ws.tax.enabled;
-  const typical = population?.examples.typical.plans[planId];
-  const heavy = population?.examples.heavy.plans[planId];
-  if (!population || !typical || !heavy) return null;
+  const middle = population?.exampleYears.middle.plans[planId];
+  const heavy = population?.exampleYears.heavy.plans[planId];
+  if (!population || !middle || !heavy) return null;
+  // One simulated household each, itemised. Not the typical-year or bad-year figures above (the
+  // household with middling bills is not the one with the median cost on every plan).
   const years = [
-    { key: 'typical', title: 'A typical year (the middle household)', ex: typical, billed: population.examples.typical.billed },
-    { key: 'heavy', title: 'A heavy year (heavier than 9 in 10 households)', ex: heavy, billed: population.examples.heavy.billed },
+    { key: 'typical', title: 'An example household’s year (middle of the range)', ex: middle, billed: population.exampleYears.middle.billed },
+    { key: 'heavy', title: 'An example household’s year (a heavy year)', ex: heavy, billed: population.exampleYears.heavy.billed },
   ] as const;
   return (
     <>
@@ -240,9 +250,10 @@ function PopulationYears({ planId, color, open, onToggle, average }: { planId: s
           className="-mx-1 flex w-[calc(100%+0.5rem)] items-start justify-between gap-2 rounded-control px-1 py-1.5 text-left hover:bg-gray-50"
         >
           <span className="min-w-0">
-            <span className="block text-sm font-semibold text-ink">What a typical year and a heavy year look like on this plan</span>
+            <span className="block text-sm font-semibold text-ink">Line by line: two example households on this plan</span>
             <span className="block text-xs font-normal text-gray-600 tnum">
-              {formatCurrency(typical.total)} typical, {formatCurrency(heavy.total)} heavy{taxOn ? ', after tax' : ''}. {open ? '' : 'Show the line-by-line breakdown.'}
+              One household from the middle of the range ({formatCurrency(middle.total)}) and one with a heavy year ({formatCurrency(heavy.total)}){taxOn ? ', after tax' : ''}. Examples, not
+              the figures above. {open ? '' : 'Show the breakdown.'}
             </span>
           </span>
           <span className="mt-0.5">
@@ -258,31 +269,31 @@ function PopulationYears({ planId, color, open, onToggle, average }: { planId: s
               <p className="mb-1 text-xs text-gray-600 tnum">About {formatCurrency(billed)} of care before insurance for the household, drawn from survey years.</p>
               <Breakdown result={ex.result} tax={ex.tax} testId={`plan-breakdown-${key}`} />
               <div className="mt-1 flex items-center justify-between gap-2 rounded-control bg-gray-50 px-3 py-2">
-                <span className="text-sm font-medium text-ink">{taxOn ? 'This year’s total (after tax)' : 'This year’s total'}</span>
+                <span className="text-sm font-medium text-ink">{taxOn ? 'This household’s total (after tax)' : 'This household’s total'}</span>
                 <span className="font-semibold text-ink tnum">{formatCurrency(ex.total)}</span>
               </div>
             </div>
           ))}
+          <div className="grid gap-2.5">
+            <Meter label="Deductible met by the middle household" used={middle.result.deductiblePaid} limit={middle.result.deductibleLimit} color={color} />
+            <Meter label="Out-of-pocket used by the middle household" used={middle.result.totalOutOfPocket} limit={middle.result.oopMaxLimit} color={color} />
+          </div>
+          {average !== undefined && (
+            <div className="flex items-center justify-between gap-2 rounded-control border border-line px-3 py-2">
+              <span className="text-sm text-gray-700">{taxOn ? 'Average of all simulated years (after tax)' : 'Average of all simulated years'}</span>
+              <span className="font-semibold text-ink tnum">{formatCurrency(average)}</span>
+            </div>
+          )}
         </div>
       )}
-      {average !== undefined && (
-        <div className="mt-2 flex items-center justify-between gap-2 rounded-control border border-line-strong px-3 py-2.5">
-          <span className="text-sm font-semibold text-ink">{taxOn ? 'Average year (after tax)' : 'Average year'}</span>
-          <span className="text-lg font-semibold text-ink tnum">{formatCurrency(average)}</span>
-        </div>
-      )}
-      <div className="mt-4 grid gap-2.5">
-        <Meter label="Deductible met in a typical year" used={typical.result.deductiblePaid} limit={typical.result.deductibleLimit} color={color} />
-        <Meter label="Out-of-pocket used in a typical year" used={typical.result.totalOutOfPocket} limit={typical.result.oopMaxLimit} color={color} />
-      </div>
     </>
   );
 }
 
-export default function PlanCard({ row }: { row: PlanComparison }) {
+export default function PlanCard({ row, incomplete = false }: { row: PlanComparison; incomplete?: boolean }) {
   const ws = useWorkspace();
   const assumed = useResolvedPrices();
-  const { sim } = useSimulation();
+  const { sim, population: popResult } = useSimulation();
   const taxOn = ws.tax.enabled;
   const population = ws.estimateMode === 'population';
   const { plan, result: r, tax: t, index } = row;
@@ -292,8 +303,14 @@ export default function PlanCard({ row }: { row: PlanComparison }) {
   const toggle = (field: string) => setOpen((prev) => ({ ...prev, [field]: !prev[field] }));
   const isOpen = (field: string) => !!open[field];
   const activeCats = categoryOrder.filter((c) => r.categoryTotals[c] > 0);
-  // The plan's own notes, then the SBC's coverage examples and visit caps (informational).
-  const notes = [...plan.notes, ...planSbcNotes(plan)];
+  // The plan's own notes, then the SBC's coverage examples (informational). Visit limits and the
+  // out-of-network line are shown on the card itself.
+  const notes = [...plan.notes, ...planSbcNotes(plan, { limits: false })];
+  const limits = planLimitLines(plan);
+  const noOon = noOutOfNetworkLine(plan);
+  const worst = popResult?.worstCase[plan.id]?.total ?? (taxOn ? t.afterTaxWorstCase : r.worstCase);
+  const typical = popResult?.typicalYear[plan.id] ?? s?.p50;
+  const ownPremiumMissing = !premiumEnteredFor(plan, ws.household.tier);
 
   return (
     <article className="card overflow-hidden" data-testid="plan-card" aria-labelledby={`card-${plan.id}`}>
@@ -320,20 +337,68 @@ export default function PlanCard({ row }: { row: PlanComparison }) {
           </div>
         </dl>
 
-        {s && (
-          <div className="mt-4 rounded-control bg-gray-50 px-3 py-2.5" data-testid="plan-sim">
-            <p className="text-xs text-gray-600">Simulated year{taxOn ? ', after tax' : ''}</p>
-            <p className="mt-0.5 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-gray-700 tnum">
-              <span>
-                <span className="text-xl font-semibold text-ink">{formatCurrency(s.mean)}</span> average
+        {incomplete ? (
+          <p className="mt-4 rounded-control bg-gray-50 px-3 py-2.5 text-sm text-gray-600" data-testid="plan-sim-missing">
+            {ownPremiumMissing ? 'Enter this plan’s premium in step 3 to see its yearly cost.' : 'Yearly costs appear once every plan has a premium.'}
+          </p>
+        ) : (
+          s &&
+          typical !== undefined && (
+            <div className="mt-4 rounded-control bg-gray-50 px-3 py-2.5" data-testid="plan-sim">
+              <dl className="grid grid-cols-3 gap-2 tnum">
+                <div className="min-w-0">
+                  <dt className="text-xs text-gray-600">
+                    <FigureLabel figure="typical" taxOn={taxOn} align="start" />
+                  </dt>
+                  <dd className="text-lg font-semibold text-ink" data-testid="plan-typical">
+                    {formatCurrency(typical)}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-xs text-gray-600">
+                    <FigureLabel figure="bad" taxOn={taxOn} />
+                  </dt>
+                  <dd className="text-base font-medium text-ink" data-testid="plan-bad">
+                    {formatCurrency(s.p90)}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-xs text-gray-600">
+                    <FigureLabel figure="worst" taxOn={taxOn} align="end" />
+                  </dt>
+                  <dd className="text-base font-medium text-ink" data-testid="plan-worst">
+                    {formatCurrency(worst)}
+                  </dd>
+                </div>
+              </dl>
+              <span className="sr-only">
+                {FIGURE_LABELS.typical} {formatCurrency(typical)}, {FIGURE_LABELS.bad.toLowerCase()} {formatCurrency(s.p90)}, {FIGURE_LABELS.worst.toLowerCase()} {formatCurrency(worst)}
               </span>
-              <span>{formatCurrency(s.p50)} typical</span>
-              <span>{formatCurrency(s.p90)} in a bad year</span>
-            </p>
+            </div>
+          )
+        )}
+
+        {noOon && (
+          <p className="mt-3 flex gap-2 text-sm text-caution-900" data-testid="plan-no-oon">
+            <span aria-hidden="true">!</span>
+            <span>{noOon}</span>
+          </p>
+        )}
+        {limits.length > 0 && (
+          <div className="mt-3 rounded-control border border-line px-3 py-2 text-sm text-gray-800" data-testid="plan-visit-limits">
+            <p className="font-medium text-ink">Visit limits on this plan</p>
+            <ul className="mt-1 ml-5 list-disc space-y-0.5">
+              {limits.map((l) => (
+                <li key={l} className="break-words">
+                  {l}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-xs text-gray-600">{VISIT_LIMITS_SENTENCE}</p>
           </div>
         )}
 
-        {population ? (
+        {incomplete ? null : population ? (
           <PopulationYears planId={plan.id} color={color} open={isOpen('years')} onToggle={() => toggle('years')} average={s?.mean} />
         ) : (
           <>

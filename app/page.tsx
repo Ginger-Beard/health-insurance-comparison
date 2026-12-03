@@ -15,7 +15,7 @@ import ModeNotice from '@/components/ModeNotice';
 import MoreOptions from '@/components/MoreOptions';
 import TaxStep from '@/components/TaxStep';
 import { SimulationProvider } from '@/components/SimulationProvider';
-import StickyLeader from '@/components/StickyLeader';
+import StickyLeader, { PhoneAnswer } from '@/components/StickyLeader';
 import CoveragePanel from '@/components/TierSelector';
 import { WorkspaceProvider } from '@/lib/workspaceStore';
 
@@ -30,6 +30,8 @@ export default function Home() {
                 <Header />
                 <HydrationGate>
                   <FirstRunIntro />
+                  {/* Phones: the answer above the setup; the full results follow the steps. */}
+                  <PhoneAnswer />
                   <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] lg:gap-8">
                     {/* Setup: four steps, optional plan-rule toggles, then the detailed estimate's inputs */}
                     <div className="min-w-0 space-y-4" aria-label="Your setup" role="region">

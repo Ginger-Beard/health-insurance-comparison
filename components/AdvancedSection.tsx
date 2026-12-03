@@ -6,11 +6,12 @@
 // prescription counts, the odds editor, and assumed prices with the typical/high level and the
 // anchor question. Self-contained: nothing outside this section depends on it.
 
-import { detailedInputs } from '@/lib/estimateMode';
+import { useMemo } from 'react';
+import { detailedEstimateAvailable, detailedInputs } from '@/lib/estimateMode';
 import { hasUsage } from '@/lib/household';
 import { workspaceRegion } from '@/lib/priceBasis';
 import { allRisks } from '@/lib/riskBlocks';
-import type { EstimateMode } from '@/lib/schema';
+import type { EstimateMode, Workspace } from '@/lib/schema';
 import { useWorkspaceStore } from '@/lib/workspaceStore';
 import HouseholdPanel from './HouseholdPanel';
 import HouseholdPresets from './HouseholdPresets';
@@ -76,6 +77,14 @@ function PriceLevelSwitch() {
 
 export default function AdvancedSection() {
   const { workspace: ws } = useWorkspaceStore();
+  // Hidden while the detailed estimate is unavailable (the default; see lib/estimateMode.ts). The
+  // population estimate reads none of these inputs: expected care, Tier 1 and mail order live elsewhere.
+  const available = useMemo(() => detailedEstimateAvailable(), []);
+  if (!available) return null;
+  return <AdvancedInner ws={ws} />;
+}
+
+function AdvancedInner({ ws }: { ws: Workspace }) {
   const detailed = ws.estimateMode === 'detailed';
   const people = ws.household.people;
   const held = detailedInputs(ws);

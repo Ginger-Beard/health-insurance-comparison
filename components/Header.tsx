@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from 'react';
 import Chevron from '@/components/ui/Chevron';
+import { friendlyImportLines } from '@/lib/importMessages';
 import { shortPlanNames } from '@/lib/planDisplay';
 import { useWorkspaceStore } from '@/lib/workspaceStore';
 
@@ -10,6 +11,7 @@ const sourceLabel = {
   browser: 'Restored from this browser.',
   'local-file': 'Loaded from your local preset.',
   import: 'Imported from a file.',
+  yours: 'Your plans, saved in this browser.',
 } as const;
 
 export default function Header() {
@@ -39,7 +41,7 @@ export default function Header() {
     }
     const result = await importWorkspace(file);
     if (result.ok) {
-      setMessage({ kind: 'ok', lines: [`Imported ${file.name}.`, ...result.warnings] });
+      setMessage({ kind: 'ok', lines: [`Imported ${file.name}.`, ...friendlyImportLines(result.warnings, result.upgraded)] });
     } else {
       setMessage({ kind: 'error', lines: [`Could not import ${file.name}:`, ...result.problems] });
     }
@@ -91,7 +93,7 @@ export default function Header() {
                 }
               }}
             >
-              Load sample
+              Load sample plans
             </button>
             <button
               className={`${action} text-red-700 hover:text-red-800`}

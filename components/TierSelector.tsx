@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { profileTableFor } from '@/data/profiles';
-import { childCount, coveredAsOf, MAX_CHILDREN, personAge, tierHasChildren } from '@/lib/household';
+import { childCount, coveredAsOf, expecting, MAX_CHILDREN, personAge, tierHasChildren, tierWithChildren } from '@/lib/household';
 import { beyondSurveyAge, CARE_HELP, CARE_LABELS } from '@/lib/populationSim';
 import { RISK_LEVEL_LABELS, RISK_LEVEL_MULTIPLIER } from '@/lib/riskBlocks';
 import { AGE_LIMITS, COVERAGE_TIERS, coverageTierLabels, RISK_LEVELS } from '@/lib/schema';
@@ -16,8 +16,8 @@ import Step from './ui/Step';
  * (employee/spouse 18-120, covered child 0-25) is applied as typed; anything else is pulled into
  * range when the field loses focus.
  */
-function AgeField({ person }: { person: Person }) {
-  const { dispatch } = useWorkspaceStore();
+function AgeField({ person, showExpecting }: { person: Person; showExpecting: boolean }) {
+  const { workspace, dispatch } = useWorkspaceStore();
   const age = personAge(person);
   const slot = coveredAsOf(person);
   const { min, max } = AGE_LIMITS[slot];
@@ -34,8 +34,14 @@ function AgeField({ person }: { person: Person }) {
       setDraft(String(fixed));
     }
   };
+  const setExpecting = (on: boolean) => {
+    // One expecting adult at a time: ticking one clears the other.
+    if (on) for (const other of workspace.household.people) if (other.id !== person.id && other.expectingBaby) dispatch({ type: 'updatePerson', personId: other.id, patch: { expectingBaby: false } });
+    dispatch({ type: 'updatePerson', personId: person.id, patch: { expectingBaby: on } });
+  };
   return (
-    <div className="flex min-w-0 items-center justify-between gap-2 rounded-control border border-line px-2 py-1" data-testid={`person-age-${person.id}`}>
+    <div className="min-w-0 rounded-control border border-line px-2 py-1" data-testid={`person-age-${person.id}`}>
+    <div className="flex min-w-0 items-center justify-between gap-2">
       <span className="min-w-0 truncate text-sm text-ink" title={person.name}>
         {person.name}
       </span>
@@ -62,6 +68,13 @@ function AgeField({ person }: { person: Person }) {
           className="h-9 w-14 border px-1.5 text-center text-sm tnum"
         />
       </label>
+    </div>
+    {showExpecting && slot === 'adult' && (
+      <label className="flex min-h-[2.25rem] items-center gap-2 text-xs text-gray-700">
+        <input type="checkbox" className="h-4 w-4" checked={!!person.expectingBaby} onChange={(e) => setExpecting(e.target.checked)} data-testid={`expecting-${person.id}`} />
+        Expecting a baby this plan year
+      </label>
+    )}
     </div>
   );
 }
@@ -113,9 +126,11 @@ export default function CoveragePanel() {
   const assumed = household.people.some((p) => p.ageAssumed);
   const unusual = household.people.filter((p) => p.riskLevel !== 'typical');
   const detailed = workspace.estimateMode === 'detailed';
+  const baby = !detailed && expecting(household.people);
+  const nudgeTier = tierWithChildren(tier);
 
   return (
-    <Step n={2} title="Who’s covered" status={`${coverageTierLabels[tier]}${tierHasChildren(tier) ? `, ${kids} ${kids === 1 ? 'child' : 'children'}` : ''}; ${household.people.length === 1 ? 'age' : 'ages'} ${household.people.map((p) => personAge(p)).join(', ')}.`} id="step-coverage">
+    <Step n={2} title="Who’s covered" status={`${coverageTierLabels[tier]}${tierHasChildren(tier) && kids > 0 ? `, ${kids} ${kids === 1 ? 'child' : 'children'}` : ''}; ${household.people.length === 1 ? 'age' : 'ages'} ${household.people.map((p) => personAge(p)).join(', ')}${baby ? '; expecting a baby' : ''}.`} id="step-coverage">
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="Coverage level">
         {COVERAGE_TIERS.map((t) => (
           <button
@@ -145,7 +160,7 @@ export default function CoveragePanel() {
               type="number"
               min={1}
               max={MAX_CHILDREN}
-              value={kids || ''}
+              value={kids || (baby ? 0 : '')}
               onChange={(e) => setKids(Math.max(0, parseInt(e.target.value) || 0))}
               onFocus={(e) => e.target.select()}
               className="h-10 w-14 rounded-none border border-x-0 px-2 text-center text-sm tnum"
@@ -158,9 +173,24 @@ export default function CoveragePanel() {
       )}
       <div className="mt-3 grid min-w-0 grid-cols-1 gap-2 min-[400px]:grid-cols-2" role="group" aria-label="Ages" data-testid="person-ages">
         {household.people.map((p) => (
-          <AgeField key={p.id} person={p} />
+          <AgeField key={p.id} person={p} showExpecting={!detailed} />
         ))}
       </div>
+      {baby && !tierHasChildren(tier) && (
+        <div className="note-info mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" data-testid="baby-tier-nudge">
+          <span>
+            Adding the baby usually moves you to {coverageTierLabels[nudgeTier]}. Until you switch, the estimate leaves the baby out.
+          </span>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => dispatch({ type: 'setTier', tier: nudgeTier })}>
+            Switch
+          </button>
+        </div>
+      )}
+      {baby && tierHasChildren(tier) && (
+        <p className="mt-1 text-xs text-gray-600" data-testid="baby-included">
+          The baby is counted as a covered person from birth, with their own care in the estimate.
+        </p>
+      )}
       {tierHasChildren(tier) && <p className="mt-1 text-xs text-gray-600">A child can stay on a parent’s plan until 26: enter an adult child as a child, with their real age.</p>}
       {over.length > 0 && (
         <p className="note-info mt-2 text-xs" data-testid="age-65-note">

@@ -44,6 +44,8 @@ export interface OpenPlanEditorMeta {
   onClosed?: () => void;
   /** An SBC import: show only the fields that need attention, with the rest one click away. */
   importMode?: boolean;
+  /** A new plan of the user's own (an SBC import or "Add a plan", not a duplicate): replaces the sample plans while only they are loaded. */
+  replaceSample?: boolean;
 }
 
 export interface PlanEditorApi {
@@ -126,6 +128,7 @@ interface OpenState {
   onSaved?: (plan: PlanDoc) => void;
   onClosed?: () => void;
   importMode?: boolean;
+  replaceSample?: boolean;
 }
 
 const PlanEditorContext = createContext<PlanEditorApi | null>(null);
@@ -155,9 +158,10 @@ export function PlanEditorProvider({ children }: { children: ReactNode }) {
       onSaved: meta?.onSaved,
       onClosed: meta?.onClosed,
       importMode: meta?.importMode,
+      replaceSample: meta?.replaceSample,
     });
   }, []);
-  const openNewPlan = useCallback(() => openPlanEditor(blankPlan(), { mode: 'new' }), [openPlanEditor]);
+  const openNewPlan = useCallback(() => openPlanEditor(blankPlan(), { mode: 'new', replaceSample: true }), [openPlanEditor]);
   const openEditPlan = useCallback(
     (planId: string) => {
       const plan = plansRef.current.find((p) => p.id === planId);
@@ -204,7 +208,7 @@ const related = (a: string, b: string) => a === b || a.startsWith(b + '.') || b.
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
 
 function PlanEditorDialog({ initial, onClose }: { initial: OpenState; onClose: () => void }) {
-  const { workspace, dispatch } = useWorkspaceStore();
+  const { workspace, dispatch, addPlan } = useWorkspaceStore();
   const [draft, setDraft] = useState<PlanDoc>(initial.draft);
   const [dismissed, setDismissed] = useState<Set<number>>(new Set());
   const [attempted, setAttempted] = useState(false);
@@ -353,7 +357,7 @@ function PlanEditorDialog({ initial, onClose }: { initial: OpenState; onClose: (
     }
     const plan = result.value;
     if (isNew) {
-      dispatch({ type: 'addPlan', plan });
+      addPlan(plan, { replaceSample: initial.replaceSample });
     } else {
       const { id, ...rest } = plan;
       dispatch({ type: 'updatePlan', planId: id, patch: { ...rest, tier1: plan.tier1, insurer: plan.insurer, network: plan.network, sbc: plan.sbc, networkPrices: plan.networkPrices } });
@@ -414,7 +418,7 @@ function PlanEditorDialog({ initial, onClose }: { initial: OpenState; onClose: (
       <div key={t} className="min-w-0">
         {showLabel && <div className="mb-1 text-sm font-medium text-gray-800">{coverageTierLabels[t]}</div>}
         <div className="grid min-w-0 grid-cols-2 gap-3">
-          {moneyField(pp, 'Premium per paycheck', draft.premiumPerPaycheck[t], (v) => edit(pp, (d) => ({ ...d, premiumPerPaycheck: { ...d.premiumPerPaycheck, [t]: v } })), `${coverageTierLabels[t]}: premium per paycheck`)}
+          {moneyField(pp, 'Premium per paycheck', draft.premiumPerPaycheck[t], (v) => edit(pp, (d) => ({ ...d, premiumPerPaycheck: { ...d.premiumPerPaycheck, [t]: v }, ...(v > 0 ? { premiumEntered: { ...d.premiumEntered, [t]: true } } : {}) })), `${coverageTierLabels[t]}: premium per paycheck`)}
           {draft.hsaEligible
             ? moneyField(hp, 'Employer HSA per year', draft.employerHSA[t], (v) => edit(hp, (d) => ({ ...d, employerHSA: { ...d.employerHSA, [t]: v } })), `${coverageTierLabels[t]}: employer HSA per year`)
             : null}
@@ -624,6 +628,36 @@ function PlanEditorDialog({ initial, onClose }: { initial: OpenState; onClose: (
               <div>
                 {SERVICE_KEYS.map((k) => shareRow(`services.${k}`, SERVICE_LABELS[k], draft.services[k], (s) => edit(`services.${k}`, (d) => ({ ...d, services: { ...d.services, [k]: s } }))))}
               </div>
+            </section>
+          )}
+
+          {/* Preventive medicines before the deductible */}
+          {visible('preventiveRxBeforeDeductible') && (
+            <section className={sectionClass} aria-labelledby="pe-prev-rx">
+              <h3 id="pe-prev-rx" className="sr-only">
+                Preventive medicines
+              </h3>
+              <label className={`flex items-start gap-2.5 text-sm text-gray-800 ${ring('preventiveRxBeforeDeductible')}`}>
+                <input
+                  type="checkbox"
+                  checked={!!draft.preventiveRxBeforeDeductible}
+                  onChange={(e) =>
+                    setDraft((d) => {
+                      const { preventiveRxBeforeDeductible: _drop, ...rest } = d;
+                      return e.target.checked ? { ...rest, preventiveRxBeforeDeductible: true } : rest;
+                    })
+                  }
+                  className="mt-0.5 h-[18px] w-[18px]"
+                  data-testid="pe-preventive-rx"
+                />
+                <span>
+                  Pays listed preventive medicines before the deductible
+                  <span className="block text-xs text-gray-600">
+                    Some HSA plans cover medicines such as statins, insulin or ACE inhibitors before the deductible. The SBC says so under &ldquo;services covered before you meet your deductible&rdquo;.
+                  </span>
+                </span>
+              </label>
+              {reviewBox('preventiveRxBeforeDeductible')}
             </section>
           )}
 

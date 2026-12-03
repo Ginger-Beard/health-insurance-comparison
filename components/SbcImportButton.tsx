@@ -3,8 +3,10 @@
 import { useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import type { SbcParseResult } from '@/lib/sbc';
+import { checkCoverageExamples } from '@/lib/sbc/examples';
+import type { ExampleCheck } from '@/lib/sbc/examples';
 import { useWorkspaceStore } from '@/lib/workspaceStore';
-import { slugify, usePlanEditor } from './PlanEditor';
+import { SERVICE_LABELS, slugify, usePlanEditor } from './PlanEditor';
 import type { ReviewNote } from './PlanEditor';
 import { useNetworkPrices } from './NetworkPrices';
 import Spinner from './ui/Spinner';
@@ -48,8 +50,9 @@ function getWorkerSrc(): string {
   return workerSrc;
 }
 
-function ImportSummary({ result, notes, position, total, fileName }: { result: SbcParseResult; notes: number; position: number; total: number; fileName: string }) {
+function ImportSummary({ result, notes, position, total, fileName, check }: { result: SbcParseResult; notes: number; position: number; total: number; fileName: string; check: ExampleCheck }) {
   const read = result.fields.length;
+  const p = result.plan;
   return (
     <div className="mb-4 rounded-control bg-accent-50 p-3 text-sm text-accent-900" data-testid="import-summary">
       {total > 1 && (
@@ -59,6 +62,24 @@ function ImportSummary({ result, notes, position, total, fileName }: { result: S
       )}
       <p className="font-medium">
         Read {read} field{read === 1 ? '' : 's'} from the SBC; {notes === 0 ? 'nothing needs' : `${notes} need${notes === 1 ? 's' : ''}`} your review.
+      </p>
+      <dl className="mt-2 grid grid-cols-2 gap-2" data-testid="import-limits">
+        <div className="rounded-control bg-white px-2.5 py-1.5">
+          <dt className="text-xs text-gray-600">Deductible</dt>
+          <dd className="font-semibold tnum text-ink" data-testid="import-deductible">
+            {money(p.deductibleIndividual)} individual / {money(p.deductibleFamily)} family
+          </dd>
+        </div>
+        <div className="rounded-control bg-white px-2.5 py-1.5">
+          <dt className="text-xs text-gray-600">Out-of-pocket maximum</dt>
+          <dd className="font-semibold tnum text-ink" data-testid="import-oop">
+            {money(p.oopMaxIndividual)} individual / {money(p.oopMaxFamily)} family
+          </dd>
+        </div>
+      </dl>
+      <p className="mt-1 text-xs">Check these against the SBC&rsquo;s first page; everything else builds on them.</p>
+      <p className={`mt-2 text-xs ${check.allWithin ? 'text-green-800' : 'font-medium text-caution-900'}`} data-testid="import-example-check">
+        {check.line}
       </p>
       <p className="mt-0.5 text-xs">An SBC never lists premiums or employer HSA deposits, so add those below.</p>
       {result.meta.insurer && (
@@ -158,11 +179,24 @@ export default function SbcImportButton({ disabled }: { disabled?: boolean }) {
     for (let n = 2; ids.has(id); n += 1) id = `${base}-${n}`;
     draft.id = id;
 
+    // The insurer's three coverage examples repriced on the plan as read: when one comes out too far
+    // off, the rows it uses are marked for review.
+    const check = checkCoverageExamples(draft, result.examples);
+    if (!check.allWithin && check.worst) {
+      const w = check.worst;
+      for (const k of w.services) {
+        const path = `services.${k}`;
+        if (reviewNotes.some((n) => n.path === path)) continue;
+        reviewNotes.push({ path, label: SERVICE_LABELS[k], reason: `Used in the insurer’s example for ${w.label}, which comes out ${money(Math.abs(w.difference))} different from this calculator. Check this row against the SBC.` });
+      }
+    }
+
     openPlanEditor(draft, {
       mode: 'new',
       importMode: true,
       reviewNotes,
-      summary: <ImportSummary result={result} notes={reviewNotes.length} position={i + 1} total={queue.length} fileName={file.name} />,
+      summary: <ImportSummary result={result} notes={reviewNotes.length} position={i + 1} total={queue.length} fileName={file.name} check={check} />,
+      replaceSample: true,
       onSaved: (plan) => noteImported(plan.id),
       // Next file once this one is saved or skipped (after the store has the saved plan).
       onClosed: () => setTimeout(() => openReview(queue, i + 1), 0),

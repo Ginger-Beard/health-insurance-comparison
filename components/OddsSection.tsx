@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { personEvents, RISK_LEVEL_LABELS } from '@/lib/riskBlocks';
 import { utilizationTableFor } from '@/data/utilization';
 import type { simulate } from '@/lib/simulation';
+import { missingPremiumNames } from '@/lib/verdictInputs';
 import { useWorkspaceStore } from '@/lib/workspaceStore';
 import { useSimulation } from './SimulationProvider';
 import type { PlanMeta as SimMeta } from './SimulationProvider';
@@ -71,6 +72,19 @@ export default function OddsSection() {
   const meta: PlanMeta = useMemo(() => ({ ...simMeta, ids: simMeta.ids.filter((id) => sim.stats[id]) }), [simMeta, sim]);
 
   if (meta.ids.length === 0) return null;
+  // No ranking while a premium is missing: a $0 premium would put that plan's line too low.
+  if (missingPremiumNames(workspace).length > 0) {
+    return (
+      <section aria-labelledby="odds-title" className="card card-pad" data-testid="odds">
+        <h2 id="odds-title" className="section-title text-gray-600">
+          Cost from the lightest to the heaviest year
+        </h2>
+        <p className="mt-1 text-sm text-gray-600" data-testid="odds-missing">
+          The chart appears once every plan has a premium.
+        </p>
+      </section>
+    );
+  }
 
   const sortedByWin = [...meta.ids].sort((a, b) => sim.stats[b].winShare - sim.stats[a].winShare);
 
@@ -453,7 +467,7 @@ function CurveChart({ sim, meta, population = false }: { sim: Sim; meta: PlanMet
               </text>
             </g>
           ))}
-          {[0, 25, 50, 75, 100].map((p) => (
+          {(pw < 260 ? [0, 50, 100] : [0, 25, 50, 75, 100]).map((p) => (
             <text key={p} x={x(p)} y={m.top + ph + 16} textAnchor={p === 0 ? 'start' : p === 100 ? 'end' : 'middle'} fontSize={11} fill={MUTED}>
               {p}%
             </text>

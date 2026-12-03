@@ -6,31 +6,48 @@
 
 import { useMemo, useState } from 'react';
 import { familyStyleText, networkPricesText, notIncludedGroups, populationText, surveyText, taxText } from '@/lib/aboutEstimate';
-import { beyondSurveyAge, CARE_LABELS, profileBandForAge } from '@/lib/populationSim';
+import { beyondSurveyAge, CARE_LABELS, profileBandForAge, tableCorrelation } from '@/lib/populationSim';
+import { SERVICE_KEYS } from '@/lib/schema';
+import { doctorFeeShareFor } from '@/lib/surveyTables';
 import { personAge } from '@/lib/household';
 import { profileTableFor } from '@/data/profiles';
 import { useSimulation } from './SimulationProvider';
 import { workspaceRegion } from '@/lib/priceBasis';
 import { priceTableFor } from '@/data/prices';
 import type { AboutGroup } from '@/lib/aboutEstimate';
-import { freshnessLine } from '@/lib/freshness';
+import { trendFreshness, userFreshness } from '@/lib/freshness';
+import { trendSummary } from '@/lib/trend';
+import { acaOopLimitsFor } from '@/lib/tax';
+import { workspaceHsa } from '@/lib/comparison';
+import CorrectionsLink from './CorrectionsLink';
 import { usePriceBook, useWorkspace } from '@/lib/workspaceStore';
 import Disclosure from './ui/Disclosure';
 
 export default function AboutThisEstimate() {
   const ws = useWorkspace();
   const plans = ws.planSet.plans;
-  const family = useMemo(() => familyStyleText(plans), [plans]);
+  const capYear = ws.planSet.planYear;
+  const peopleOnTier = ws.household.tier !== 'employee';
+  const family = useMemo(() => {
+    const cap = acaOopLimitsFor(capYear);
+    return familyStyleText(plans, peopleOnTier && cap ? { amount: cap.selfOnly, year: cap.year } : null);
+  }, [plans, capYear, peopleOnTier]);
   const peopleCount = ws.household.people.length;
-  const tax = useMemo(() => taxText(ws.tax, plans, ws.planSet.planYear, peopleCount), [ws.tax, plans, ws.planSet.planYear, peopleCount]);
-  const freshness = useMemo(() => freshnessLine(ws.planSet.planYear), [ws.planSet.planYear]);
+  const firstHsa = plans.find((p) => p.hsaEligible);
+  const ownHsa = firstHsa ? workspaceHsa(ws, firstHsa).ownAnnual : undefined;
+  const tax = useMemo(() => taxText(ws.tax, plans, ws.planSet.planYear, peopleCount, ownHsa), [ws.tax, plans, ws.planSet.planYear, peopleCount, ownHsa]);
+  const freshness = useMemo(() => {
+    const notices = userFreshness(ws.planSet.planYear, ws.tax.state);
+    const trend = trendFreshness(ws.planSet.planYear);
+    return `${notices.length ? `Tax figures: ${notices.join(' ')}` : 'Tax figures: current for this plan year.'}${trend.length ? ` Medical cost growth: ${trend.join(' ')}` : ''}`;
+  }, [ws.planSet.planYear, ws.tax.state]);
   const groups = useMemo(() => notIncludedGroups(plans), [plans]);
   const network = useMemo(() => networkPricesText(plans), [plans]);
   const book = usePriceBook();
   const region = workspaceRegion(ws);
   const survey = useMemo(() => {
     const table = priceTableFor(ws.planSet.planYear);
-    return surveyText({ book, region, level: ws.priceLevel, anchorVisit: ws.priceBasis.anchorVisit, dataYear: table.dataYear, planYear: ws.planSet.planYear, citation: table.citation });
+    return surveyText({ book, region, level: ws.priceLevel, anchorVisit: ws.priceBasis.anchorVisit, dataYear: table.dataYear, planYear: ws.planSet.planYear, citation: table.citation, trend: trendSummary(table.dataYear, ws.planSet.planYear, 'price') });
   }, [book, region, ws.priceLevel, ws.priceBasis.anchorVisit, ws.planSet.planYear]);
 
   const notIncluded = groups.reduce((n, g) => n + g.count, 0);
@@ -54,6 +71,13 @@ export default function AboutThisEstimate() {
         return { name: p.name, age, band: profileBandForAge(table, age).label, beyond: beyondSurveyAge(table, age) };
       }),
       citation: table.citation,
+      trend: population.trend,
+      familyCorrelation: population.drawn.correlated ? tableCorrelation(table) : null,
+      expecting: population.drawn.expecting ? { name: ws.household.people.find((p) => p.expectingBaby)?.name ?? 'Someone', newbornIncluded: population.drawn.newbornIncluded } : null,
+      preventiveRxPlans: plans.filter((p) => p.preventiveRxBeforeDeductible).map((p) => p.name),
+      preventiveRxClasses: Object.values(table.preventiveRx.groups).map((g) => g.label),
+      doctorFeePlans: plans.filter((p) => SERVICE_KEYS.some((k) => { const sh = p.services[k]; return (sh.kind === 'copay' || sh.kind === 'perDayCopay') && !!sh.doctorFees && sh.deductibleShare === undefined; })).map((p) => p.name),
+      erDoctorShare: doctorFeeShareFor(priceTableFor(ws.planSet.planYear), 'erVisitNotAdmitted', region)?.cell.share,
     });
   }, [population, ws.planSet.planYear, ws.household.people, region, plans]);
 
@@ -86,7 +110,7 @@ export default function AboutThisEstimate() {
             <li>Plan rules come from the loaded plan set; caveats are listed on each plan&apos;s card under &quot;Notes for this plan&quot;.</li>
             <li data-testid="about-freshness">{freshness}</li>
             <li data-testid="about-sources">
-              Tax figures come from the IRS and each state&apos;s own publication. Sources: see the &quot;Data sources&quot; section of the project&apos;s README and data/NOTICE.md.
+              Tax figures come from the IRS and each state&apos;s own publication. <CorrectionsLink />
             </li>
           </ul>
 
