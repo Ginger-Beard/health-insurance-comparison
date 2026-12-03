@@ -30,25 +30,32 @@
  *    the individual deductible/OOP max) or aggregate (family amounts only).
  */
 
-import { CalcOptions, CalcPerson, PlanResult, applyTaxes, calculatePlanCost } from './lib/calculator';
-import { HEALTHCARE_FSA_MAX, emptyUsage, hsaLimit } from './lib/defaults';
+import { CalcOptions, CalcPerson, PlanResult, applyTaxes, calculatePlanCost, combineStayLength } from './lib/calculator';
+import { HEALTHCARE_FSA_MAX, defaultTaxOptions, emptyUsage, hsaLimit } from './lib/defaults';
+import { defaultHsaChoice, hsaHolderAge, hsaLegalLimit, resolveHsa } from './lib/hsa';
+import { plansMissingPremium, premiumEnteredFor } from './lib/premiums';
 import { getSampleWorkspace } from './lib/sampleData';
-import { RISK_BLOCKS, RISK_LEVEL_MULTIPLIER, allRisks, blockById, baselineEvents, buildRisks, effectivePeople, personEvents, plannedFromBlocks, scaleOdds } from './lib/riskBlocks';
+import { RISK_BLOCKS, RISK_LEVEL_MULTIPLIER, allRisks, blockById, baselineEvents, buildRisks, effectivePeople, mergeUsage, personEvents, plannedFromBlocks, scaleOdds } from './lib/riskBlocks';
 import { UNSOURCED_DEFAULT_PRICES, applyAnchor, migratePrices, priceBook, pricesAt, regionForState, resolvePrices, surveyPriceBook, workspaceRegion } from './lib/priceBasis';
 import type { PriceBook } from './lib/priceBasis';
 import { priceTableFor } from './data/prices';
 import { emptyUtilizationTable, fixturePriceTable, fixtureUtilizationTable } from './tests/fixtures/survey-fixture';
-import { comparePlans } from './lib/comparison';
+import { comparePlans, workspaceHsa } from './lib/comparison';
 import { checkTierConsistency, makePerson } from './lib/household';
 import { householdPresets, presetHousehold } from './lib/householdPresets';
 import { PRICE_KEYS, SCHEMA_VERSION } from './lib/schema';
 import type { CoverageTier, Household, Person, PersonUsage, PlanDoc, PriceAssumptions, TaxOptions } from './lib/schema';
-import { RiskEvent, simulate } from './lib/simulation';
-import { estimateRates, hdhpMinimumsFor, preTaxSavings, progressiveTax, stateDeduction, stateTreatment, taxData, unconfirmedWhat } from './lib/tax';
-import { buildVerdict, tieThreshold } from './lib/verdict';
+import { RiskEvent, addUsage, simulate } from './lib/simulation';
+import { asksOwnWages, estimateRates, hdhpMinimumsFor, preTaxSavings, progressiveTax, stateDeduction, stateTreatment, taxData, unconfirmedWhat } from './lib/tax';
+import { ESTIMATE_MARGIN, about, buildVerdict, closenessOf, shareWords, tieThreshold } from './lib/verdict';
+import { hsaChangeSentence, missingPremiumNames, verdictHsaFor, verdictPlanExtras } from './lib/verdictInputs';
+import { friendlyImportLines, UPGRADED_LINE } from './lib/importMessages';
+import { userFreshness } from './lib/freshness';
+import { trendSummary } from './lib/trend';
+import { holdsOnlySamplePlans, isSamplePlan } from './lib/sampleData';
 import { hsaEligibleConfidently, looksLikeNetworkName, nameFromNumbers, proposePlanName } from './lib/planNaming';
 import { validatePlanDoc, validateWorkspace } from './lib/validate';
-import { familyStyleText, joinNames, notIncludedGroups, outOfNetworkText, planSbcNotes, surveyText, taxText } from './lib/aboutEstimate';
+import { familyStyleText, joinNames, noOutOfNetworkLine, notIncludedGroups, outOfNetworkText, planLimitLines, planSbcNotes, surveyText, taxText } from './lib/aboutEstimate';
 import { workspaceReducer } from './lib/workspaceStore';
 import { FIXTURE_PAYCHECKS, FixtureKey, fixtureOrder, fixturePlans } from './tests/fixtures/plans';
 
@@ -455,9 +462,45 @@ check('HSA Saver embedded, one $20k user = 4700', oop('hsa', oneHeavy, 'family')
 check('HSA Saver aggregate, one $20k user = 7400', oop(hsaAgg, oneHeavy, 'family'), 7400);
 // net: 5330 + 7400 - 1200 = 11530
 check('HSA Saver aggregate net', run(hsaAgg, oneHeavy, 'family').netCost, 11530);
-// Aggregate, 5 stays + 2 surgeries = 60000 + 16000 = 76000: 6000 + 10% x 70000 = 13000 -> family cap 12800
+// Aggregate, 5 stays + 2 surgeries = 60000 + 16000 = 76000: 6000 + 10% x 70000 = 13000. No one
+// person pays more than the ACA self-only limit ($12,000 for 2027, the newest bundled figure, used
+// when no plan year is given), even on an aggregate plan -> 12000 (under the 12800 family cap).
 const veryHeavy = [person({ hospitalStays: 5, outpatientSurgeries: 2 }, 'E'), person({}, 'S')];
-check('HSA Saver aggregate capped at family OOP max', oop(hsaAgg, veryHeavy, 'employeeSpouse'), 12800);
+check('HSA Saver aggregate, one heavy person capped at the ACA self-only limit 12000', oop(hsaAgg, veryHeavy, 'employeeSpouse'), 12000);
+checkTrue('... and flagged as at their own cap', run(hsaAgg, veryHeavy, 'employeeSpouse').people[0].hitIndividualOopMax);
+// Without the ACA cap (perPersonOopLimit: null) the old rule: 13000 -> family cap 12800
+check('HSA Saver aggregate without the ACA cap -> family cap 12800', oop(hsaAgg, veryHeavy, 'employeeSpouse', { perPersonOopLimit: null }), 12800);
+// The cap follows the plan year: 2027 has it; 2024 has no figure at or before it -> no ACA cap.
+check('ACA cap looked up for plan year 2027 = 12000', oop(hsaAgg, veryHeavy, 'employeeSpouse', { hsa: { hsaChoice: 'custom', hsaContribution: 0, employerHsaMinPerPaycheck: { employee: 0, employeeSpouse: 0, employeeChildren: 0, family: 0 }, planYear: 2027 } }), 12000);
+check('no ACA figure at or before plan year 2024 -> no ACA cap, 12800', oop(hsaAgg, veryHeavy, 'employeeSpouse', { hsa: { hsaChoice: 'custom', hsaContribution: 0, employerHsaMinPerPaycheck: { employee: 0, employeeSpouse: 0, employeeChildren: 0, family: 0 }, planYear: 2024 } }), 12800);
+
+// A wide aggregate plan (family deductible 6000, family OOP max 30000, 10% coinsurance) so the
+// family maximum does not hide the per-person cap.
+const wideAgg: PlanDoc = { ...hsaAgg, id: 'hsa-wide-aggregate', oopMaxIndividual: 15000, oopMaxFamily: 30000 };
+const eightStays = (name: string) => person({ hospitalStays: 8 }, name); // 8 x 3 x 4000 = 96000
+// One heavy member (96000) and one moderate (one stay + one surgery = 20000). Each person's share
+// of the family deductible is pro rata to their deductible-eligible bills, but no more than the room
+// below their own cap: E min(96000, 12000) = 12000, S min(20000, 12000) = 12000 -> 3000 each.
+// E: 3000 + 10% x 93000 = 12300 -> capped 12000. S: 3000 + 10% x 17000 = 4700. Total 16700.
+const oneHeavyWide = [eightStays('E'), person({ hospitalStays: 1, outpatientSurgeries: 1 }, 'S')];
+check('Wide aggregate, one heavy member: 12000 + 4700 = 16700', oop(wideAgg, oneHeavyWide, 'employeeSpouse'), 16700);
+check('Wide aggregate, one heavy member: heavy person pays 12000', run(wideAgg, oneHeavyWide, 'employeeSpouse').people[0].total, 12000);
+check('Wide aggregate, one heavy member: deductible paid 6000', run(wideAgg, oneHeavyWide, 'employeeSpouse').deductiblePaid, 6000);
+// Without the ACA cap: one uniform 10% rate, so 6000 + 10% x (116000 - 6000) = 17000.
+check('Wide aggregate, one heavy member, no ACA cap = 17000', oop(wideAgg, oneHeavyWide, 'employeeSpouse', { perPersonOopLimit: null }), 17000);
+// Two heavy members (96000 each): rooms 12000 + 12000 -> 3000 of the deductible each; each
+// 3000 + 10% x 93000 = 12300 -> 12000. Total 24000: the 300 each would owe above their cap does not
+// count toward the 30000 family maximum. (No ACA cap: 6000 + 10% x 186000 = 24600.)
+const twoHeavyWide = [eightStays('E'), eightStays('S')];
+check('Wide aggregate, two heavy members: 2 x 12000 = 24000', oop(wideAgg, twoHeavyWide, 'employeeSpouse'), 24000);
+check('Wide aggregate, two heavy members, no ACA cap = 24600', oop(wideAgg, twoHeavyWide, 'employeeSpouse', { perPersonOopLimit: null }), 24600);
+checkTrue('Wide aggregate, two heavy members: family maximum not reached', !run(wideAgg, twoHeavyWide, 'employeeSpouse').hitFamilyOopMax);
+// Embedded plan whose individual maximum (15000) is above the ACA limit: each person stops at
+// 12000. E: 3000 + 10% x 93000 = 12300 -> 12000; with the family deductible 6000 = 2 x 3000.
+const wideEmb: PlanDoc = { ...wideAgg, id: 'hsa-wide-embedded', familyAccumulation: 'embedded' };
+check('Wide embedded (individual max 15000), two heavy members: 2 x 12000', oop(wideEmb, twoHeavyWide, 'employeeSpouse'), 24000);
+// Employee-only coverage keeps the plan's own individual maximum: 3000 + 10% x 93000 = 12300 (< 15000).
+check('Employee-only: ACA cap not applied, plan maximum 15000 -> 12300', oop(wideAgg, [eightStays('E')], 'employee'), 12300);
 // Light user (2150 of bills, all below either deductible) pays the same either way
 const light = [copayUser, person({}, 'S')];
 check('HSA Saver aggregate light user = embedded = 2150', oop(hsaAgg, light, 'employeeSpouse'), 2150);
@@ -800,10 +843,12 @@ for (let iter = 0; iter < 1500; iter++) {
   const prices = randomPrices();
   const o = opts(tier, { tier1Providers: rand() < 0.5, mailOrder: rand() < 0.5 });
   const aggregateHsa = rand() < 0.5;
+  // Half the aggregate runs use the wide aggregate plan (family max 30000), where the ACA per-person cap binds often.
+  const wideHsa = rand() < 0.5;
 
   for (const key of planOrder) {
     counts.scenarios++;
-    const plan = key === 'hsa' && aggregateHsa ? hsaAgg : plans[key];
+    const plan = key === 'hsa' && aggregateHsa ? (wideHsa ? wideAgg : hsaAgg) : plans[key];
     const r = calculatePlanCost(plan, people, prices, o);
     const ctx = () => `${key} ${tier} ${JSON.stringify(o)} people=${JSON.stringify(people)}`;
     const aggregate = plan.familyAccumulation === 'aggregate' && tier !== 'employee';
@@ -814,6 +859,11 @@ for (let iter = 0; iter < 1500; iter++) {
     invariant(
       'No person exceeds the individual OOP max (embedded)',
       aggregate || r.people.every((p) => p.total <= plan.oopMaxIndividual + EPS),
+      ctx
+    );
+    invariant(
+      'No person exceeds the ACA self-only limit on a multi-person tier',
+      tier === 'employee' || r.people.every((p) => p.total <= 12000 + EPS),
       ctx
     );
     invariant('OOP is never negative', r.totalOutOfPocket >= -EPS, ctx);
@@ -1291,6 +1341,43 @@ section('Exact pre-tax savings (preTaxSavings)');
   check('wage base crossing: Medicare 1.45% x 5,000 = 72.50', ssCross.byPart.medicare, 72.5);
   check('wage base crossing: federal 24% x 5,000 = 1,200 (taxable 178,400 -> 173,400)', ssCross.byPart.federal, 1200);
 
+  // 4b. Two earners filing jointly (tax.ownWages): Social Security is per earner, so it is worked out on the employee's
+  //     own pay. Couple at 250,000 (over the 192,300 base), own pay 125,000, premiums 6,000 + HSA 4,000 = 10,000:
+  //     125,000 -> 115,000, all under the base: 6.2% x 10,000 = 620. Without the answer: 250,000 -> 240,000, both over
+  //     the base: 0 (the old behaviour).
+  const own = (income: number, filingStatus: 'single' | 'marriedJoint', ownWages: number | undefined, amounts = { premiums: 6000, hsa: 4000, fsa: 0 }) =>
+    preTaxSavings({ income, filingStatus, state: null, ownWages }, amounts);
+  check('two earners: own pay 125,000 of 250,000 -> Social Security 6.2% x 10,000 = 620', own(250000, 'marriedJoint', 125000).byPart.socialSecurity, 620);
+  check('two earners: Social Security split pro rata, premiums 6.2% x 6,000 = 372 of it', own(250000, 'marriedJoint', 125000).byItem.premiums - own(250000, 'marriedJoint', undefined).byItem.premiums, 372);
+  check('two earners, no answer: old behaviour, Social Security 0', own(250000, 'marriedJoint', undefined).byPart.socialSecurity, 0);
+  // Own pay 210,000: 210,000 -> 200,000, over the base before and after -> 0.
+  check('own pay above the wage base (210,000 -> 200,000): Social Security 0', own(250000, 'marriedJoint', 210000).byPart.socialSecurity, 0);
+  // Own pay 200,000: 200,000 -> 190,000 crosses the base: 6.2% x (192,300 - 190,000) = 6.2% x 2,300 = 142.60.
+  check('own pay crossing the base (200,000 -> 190,000): 6.2% x 2,300 = 142.60', own(250000, 'marriedJoint', 200000).byPart.socialSecurity, 142.6);
+  // Own pay above the household income is clamped to it: 300,000 -> 250,000 -> as without the answer, 0.
+  check('own pay clamped to the household income', own(250000, 'marriedJoint', 300000).byPart.socialSecurity, 0);
+  // Single filer: one earner, the answer is ignored: 250,000 -> 240,000 over the base -> 0.
+  check('single filer: own pay ignored (0)', own(250000, 'single', 125000).byPart.socialSecurity, 0);
+  // Couple below the base (150,000): not asked, the answer is ignored; 150,000 -> 140,000 under the base: 620 either way.
+  check('couple below the wage base: own pay ignored (620 either way)', own(150000, 'marriedJoint', 20000, { premiums: 6000, hsa: 4000, fsa: 0 }).byPart.socialSecurity, 620);
+  // Federal income tax and the additional Medicare tax keep the household income: couple 300,000 (over the 250,000
+  // joint threshold before and after), own pay 125,000: Medicare 1.45% x 10,000 + 0.9% x 10,000 = 145 + 90 = 235.
+  check('own pay: additional Medicare still on household income (235)', own(300000, 'marriedJoint', 125000).byPart.medicare, 235);
+  check('own pay: federal income tax unchanged by the answer', own(300000, 'marriedJoint', 125000).byPart.federal, own(300000, 'marriedJoint', undefined).byPart.federal);
+  checkTrue('asksOwnWages: only joint filers above the base', asksOwnWages('marriedJoint', 192301) && !asksOwnWages('marriedJoint', 192300) && !asksOwnWages('single', 400000) && !asksOwnWages('headOfHousehold', 400000));
+  check('estimateRates: couple 250,000 with own pay 125,000 shows Social Security 6.2%', estimateRates({ income: 250000, filingStatus: 'marriedJoint', state: null, ownWages: 125000 }).socialSecurity, 0.062);
+  check('estimateRates: without the answer 0', estimateRates({ income: 250000, filingStatus: 'marriedJoint', state: null }).socialSecurity, 0);
+  {
+    // Through applyTaxes (tax.ownWages on the workspace's tax options): the Social Security part is 6.2% of the
+    // pre-tax amounts. EPO family premiums: whatever they are, the saving rises by exactly 6.2% x premiums.
+    const t0: TaxOptions = { ...defaultTaxOptions, enabled: true, mode: 'estimate', income: 250000, filingStatus: 'marriedJoint', state: null, fsaContribution: 0, hsaContribution: 0 };
+    const r = calculatePlanCost(plans.epo, [person({}, 'E'), person({}, 'S')], P, opts('employeeSpouse'));
+    const without = applyTaxes(plans.epo, r, t0);
+    const withOwn = applyTaxes(plans.epo, r, { ...t0, ownWages: 125000 });
+    check('applyTaxes: own pay adds Social Security 6.2% x premiums', withOwn.totalTaxSavings - without.totalTaxSavings, 0.062 * r.annualPremiums);
+    check('applyTaxes: byTax.socialSecurity = 6.2% x premiums', withOwn.byTax!.socialSecurity, 0.062 * r.annualPremiums);
+  }
+
   // 5. Additional Medicare threshold: single 202,000, premiums 5,000 -> 197,000. 1.45% x 5,000 + 0.9% x 2,000 = 72.50 + 18.
   const medCross = sv(202000, 'single', null, { premiums: 5000 });
   check('additional-Medicare threshold: 72.50 + 18 = 90.50', medCross.byPart.medicare, 90.5);
@@ -1473,13 +1560,18 @@ section('Exact pre-tax savings (preTaxSavings)');
 
 section('Own HSA contribution follows the employer amount (workspace reducer)');
 {
+  const eqChoice = (name: string, got: unknown, want: unknown) => checkTrue(name, got === want, `got ${String(got)}`);
   const ws = getSampleWorkspace();
   const hdhp = ws.planSet.plans.find((p) => p.hsaEligible)!;
   const tier = ws.household.tier;
   const room = hsaLimit[tier] - hdhp.employerHSA[tier];
-  check('sample: contribution starts at the most allowed', ws.tax.hsaContribution, room);
-  // Employer deposit goes up by 4000: only hsaLimit - (employer + 4000) is left for your own money.
-  const raised = workspaceReducer(ws, { type: 'setPlanTierValue', planId: hdhp.id, field: 'employerHSA', tier, value: hdhp.employerHSA[tier] + 4000 });
+  // The sample starts at the employer's minimum: family $20 a paycheck x 26 = $520 (typed amount 520 too).
+  eqChoice('sample: HSA choice starts at the employer minimum', ws.tax.hsaChoice, 'minimum');
+  check('sample: typed contribution is the minimum, 20 x 26', ws.tax.hsaContribution, 520);
+  // A custom amount at the most allowed (9,000 - 1,200 = 7,800); then the employer deposit goes up
+  // by 4000: only 9,000 - 5,200 = 3,800 is left for your own money.
+  const atMax = workspaceReducer(ws, { type: 'setTax', patch: { hsaChoice: 'custom', hsaContribution: room } });
+  const raised = workspaceReducer(atMax, { type: 'setPlanTierValue', planId: hdhp.id, field: 'employerHSA', tier, value: hdhp.employerHSA[tier] + 4000 });
   check('raising the employer HSA lowers your contribution to what is left', raised.tax.hsaContribution, Math.max(0, room - 4000));
   const same = workspaceReducer(ws, { type: 'setTax', patch: { hsaContribution: 100 } });
   check('a contribution under the limit is left alone', same.tax.hsaContribution, 100);
@@ -1554,6 +1646,8 @@ section('About this estimate: names, family style');
   eqS('family: single embedded plan', familyStyleText([plans.epo]), 'Family coverage on Test Copay EPO is embedded: each person has their own deductible and out-of-pocket limit inside the family ones.');
   eqS('family: single aggregate plan', familyStyleText([agg(plans.hsa)]), 'Family coverage on Test HSA Saver is aggregate: the whole family deductible must be met before the plan pays for anyone.');
   eqS('family: all aggregate', familyStyleText([agg(plans.choicePpo), agg(plans.hsa)]), 'Family coverage is aggregate on every plan: the whole family deductible must be met before the plan pays for anyone.');
+  eqS('family: aggregate with the ACA per-person cap', familyStyleText([agg(plans.hsa)], { amount: 12000, year: 2027 }), 'Family coverage on Test HSA Saver is aggregate: the whole family deductible must be met before the plan pays for anyone. Even then, no one person pays more than $12,000 a year, the federal limit for 2027.');
+  eqS('family: embedded only, no cap sentence', familyStyleText(all, { amount: 12000, year: 2027 }), 'Family coverage is embedded on every plan: each person has their own deductible and out-of-pocket limit inside the family ones.');
   eqS(
     'family: mixed (one aggregate)',
     familyStyleText([plans.epo, plans.choicePpo, agg(plans.hsa)]),
@@ -1593,6 +1687,9 @@ section('About this estimate: taxes');
     "Treated as one earner's wages, that income is at or above the $192,300 Social Security wage base, so only Medicare tax is saved on pre-tax deductions.",
     assumedNoLocal,
   ]);
+  const ownPay = taxText(T({ mode: 'estimate', income: 250000, filingStatus: 'marriedJoint', state: 'AZ', ownWages: 125000 }), all)!;
+  checkTrue('own pay given: Social Security worked out on it', ownPay.includes('Social Security tax is worked out on your own pay of $125,000, below the $192,300 wage base, so the deductions from your paycheck also save Social Security tax (only on the part below the wage base when they cross it); income tax and Medicare use the household income.'), JSON.stringify(ownPay));
+  checkTrue('own pay given: rates line shows Social Security and Medicare 7.65%', ownPay[0].includes('Social Security and Medicare 7.65%'), ownPay[0]);
   const il = taxText(T({ mode: 'estimate', income: 100000, filingStatus: 'marriedJoint', state: 'IL', hsaContribution: 7000 }), all)!;
   checkTrue('unconfirmed flags are named as assumed', il.includes("Illinois's treatment of payroll-deducted premiums, HSA contributions and FSA elections is assumed (not confirmed from the state)."), JSON.stringify(il));
   eqS('manual rates, FSA on the non-HSA plans', taxText(T({ mode: 'manual', federalRate: 24, stateRate: 5, payrollRate: 7.65, fsaContribution: 2000 }), all), [
@@ -1726,12 +1823,19 @@ section('Verdict');
   const v1 = buildVerdict({ runs: 5000, plans: [vp('B', 8500, 9000, 0.4), vp('A', 8000, 10000, 0.6)] });
   eqS('verdict: leader is the lowest average', v1.leaderId, 'A');
   eqS('verdict: headline', v1.headline, 'A is likely to cost the least: about $8,000 in an average year, $500 less than B.');
-  eqS('verdict: win share', v1.details, ['It was the cheapest plan in 60% of 5,000 simulated years.']);
+  // Win share 0.6 -> "about 6 in 10".
+  eqS('verdict: win share', v1.details, ['It was the cheapest plan in about 6 in 10 simulated years.']);
   eqS('verdict: bad-year flip', v1.flips, ['In a bad year (1 in 10), B would cost less: about $9,000 against $10,000.']);
 
   // Another plan wins more often but costs more on average.
   const v2 = buildVerdict({ runs: 5000, plans: [vp('EPO', 8076, 9000, 0.6), vp('HDHP', 7753, 9100, 0.4, true)] });
-  eqS('verdict: most-often winner differs', v2.details, ['EPO was cheapest more often (60% of 5,000 simulated years against 40%), but its expensive years cost more, so it loses on average.']);
+  eqS('verdict: most-often winner differs', v2.details, ['EPO was cheapest more often (about 6 in 10 simulated years against about 4 in 10), but its expensive years cost more, so it loses on average.']);
+  // Gap 8,076 - 7,753 = 323: above the tie threshold max(100, 77.53) but under the $500 margin -> close.
+  eqS('verdict: a gap under the margin is "slightly ahead"', [v2.closeness, v2.tie, v2.headline], [
+    'close',
+    false,
+    'HDHP is slightly ahead of EPO: about $7,800 in an average year, $300 less, within this estimate’s margin of roughly ±$500, so treat these two as close.',
+  ]);
   // 9,100 - 9,000 = 100 < max(100, 90) is false (100 >= 100), so the bad-year flip is shown.
   eqS('verdict: bad-year flip at the threshold', v2.flips, ['In a bad year (1 in 10), EPO would cost less: about $9,000 against $9,100.']);
 
@@ -1747,13 +1851,14 @@ section('Verdict');
 
   // Tie: 8,050 - 8,000 = 50 < max(100, 80).
   const v6 = buildVerdict({ runs: 5000, plans: [vp('A', 8000, 9000, 0.5), vp('B', 8050, 9000, 0.5)] });
-  eqS('verdict: tie headline', [v6.tie, v6.headline], [true, 'A and B are effectively tied: about $8,000 and $8,050 in an average year.']);
+  // Dollar figures round to the nearest $100: 8,050 -> $8,100.
+  eqS('verdict: tie headline', [v6.tie, v6.closeness, v6.headline], [true, 'tie', 'A and B are effectively tied: about $8,000 and $8,100 in an average year.']);
   eqS('verdict: tie has no flips when bad years match', v6.flips, []);
 
   const v7 = buildVerdict({ runs: 5000, plans: [vp('Solo', 6123, 9000, 1)] });
   eqS('verdict: one plan', [v7.headline, v7.details], ['Solo would cost about $6,100 in an average year.', ['Only one plan is loaded; add another to compare.']]);
   const v8 = buildVerdict({ runs: 5000, plans: [vp('A', 5000, 6000, 1), vp('B', 7000, 8000, 0)] });
-  eqS('verdict: wins every year', v8.details, ['It was the cheapest plan in every one of 5,000 simulated years.']);
+  eqS('verdict: wins every year', v8.details, ['It was the cheapest plan in virtually all simulated years.']);
   eqS('verdict: no plans', buildVerdict({ runs: 5000, plans: [] }).leaderId, null);
   check('verdict: tie threshold floor', tieThreshold(2000), 100);
   check('verdict: tie threshold 1%', tieThreshold(25000), 250);
@@ -1777,12 +1882,29 @@ section('Import naming and HSA inference');
   const base = plans.hsa;
   const coins = { kind: 'coinsurance' as const, rate: 0.2 };
   const svc = { ...base.services, pcp: coins, specialist: coins };
-  checkTrue('HSA: HDHP above the minimum with visits after the deductible', hsaEligibleConfidently({ ...base, type: 'HDHP', deductibleIndividual: 3000, deductibleFamily: 6000, services: svc }, mins));
+  checkTrue('HSA: HDHP above the minimum with visits after the deductible', hsaEligibleConfidently({ ...base, type: 'HDHP', deductibleIndividual: 3500, deductibleFamily: 7000, services: svc }, mins));
+  checkTrue('HSA: aggregate family deductible needs no embedded check', hsaEligibleConfidently({ ...base, type: 'HDHP', familyAccumulation: 'aggregate', deductibleIndividual: 3000, deductibleFamily: 6000, services: svc }, mins));
+  // (a) Embedded: the individual deductible inside family coverage must reach the family minimum (3,000 < 3,500).
+  checkTrue('HSA: embedded individual deductible below the family minimum stays flagged', !hsaEligibleConfidently({ ...base, type: 'HDHP', familyAccumulation: 'embedded', deductibleIndividual: 3000, deductibleFamily: 6000, services: svc }, mins));
+  // (b) Out-of-pocket maximums above the 2027 limits (8,700 self-only / 17,400 family).
+  const lim = hdhpMinimumsFor(2027);
+  const okPlan = { ...base, type: 'HDHP' as const, deductibleIndividual: 3500, deductibleFamily: 7000, services: svc };
+  checkTrue('HSA: within the 2027 out-of-pocket limits', hsaEligibleConfidently({ ...okPlan, oopMaxIndividual: 8700, oopMaxFamily: 17400 }, lim));
+  checkTrue('HSA: individual out-of-pocket max above the limit stays flagged', !hsaEligibleConfidently({ ...okPlan, oopMaxIndividual: 8701 }, lim));
+  checkTrue('HSA: family out-of-pocket max above the limit stays flagged', !hsaEligibleConfidently({ ...okPlan, oopMaxFamily: 17401 }, lim));
+  checkTrue('HSA: no out-of-pocket limits in the data -> that check is skipped', hsaEligibleConfidently({ ...okPlan, oopMaxIndividual: 20000, oopMaxFamily: 40000 }, mins));
+  // (c) Anything but preventive care (and telehealth) paid before the deductible.
+  checkTrue('HSA: generic drug copay before the deductible stays flagged', !hsaEligibleConfidently({ ...okPlan, services: { ...svc, rxGeneric: { kind: 'copay', amount: 10 } } }, lim));
+  checkTrue('HSA: "no charge" labs before the deductible stay flagged', !hsaEligibleConfidently({ ...okPlan, services: { ...svc, labXray: { kind: 'copay', amount: 0 } } }, lim));
+  checkTrue('HSA: ER copay + coinsurance (deductible does not apply) stays flagged', !hsaEligibleConfidently({ ...okPlan, services: { ...svc, emergencyRoom: { kind: 'copayPlusCoinsurance', copay: 250, rate: 0.2 } } }, lim));
+  checkTrue('HSA: specialty drugs not after the deductible stay flagged', !hsaEligibleConfidently({ ...okPlan, services: { ...svc, rxSpecialty: { kind: 'specialty', rate: 0.2, maxPerFill: 250, afterDeductible: false } } }, lim));
+  checkTrue('HSA: mail-order copay before the deductible stays flagged', !hsaEligibleConfidently({ ...okPlan, mailOrder: { ...okPlan.mailOrder, rxGeneric: { kind: 'copay', amount: 20 } } }, lim));
+  checkTrue('HSA: telehealth copay before the deductible is allowed (safe harbor)', hsaEligibleConfidently({ ...okPlan, services: { ...svc, telehealth: { kind: 'copay', amount: 0 } } }, lim));
   checkTrue('HSA: below the IRS minimum stays flagged', !hsaEligibleConfidently({ ...base, type: 'HDHP', deductibleIndividual: 1500, deductibleFamily: 3000, services: svc }, mins));
   checkTrue('HSA: family deductible below the minimum stays flagged', !hsaEligibleConfidently({ ...base, type: 'HDHP', deductibleIndividual: 2000, deductibleFamily: 3000, services: svc }, mins));
   checkTrue('HSA: copay office visits stay flagged', !hsaEligibleConfidently({ ...base, type: 'HDHP', deductibleIndividual: 3000, deductibleFamily: 6000, services: { ...svc, pcp: { kind: 'copay', amount: 30 } } }, mins));
   checkTrue('HSA: not an HDHP stays flagged', !hsaEligibleConfidently({ ...base, type: 'PPO', deductibleIndividual: 3000, deductibleFamily: 6000, services: svc }, mins));
-  eqS('HSA: bundled 2027 minimums', hdhpMinimumsFor(2027), { selfOnly: 1750, family: 3500 });
+  eqS('HSA: bundled 2027 limits', hdhpMinimumsFor(2027), { selfOnly: 1750, family: 3500, maxOopSelfOnly: 8700, maxOopFamily: 17400 });
 }
 
 // ---------------------------------------------------------------------------
@@ -1881,7 +2003,21 @@ section('Survey prices (lib/priceBasis.ts, invented fixture table)');
     const again = validateWorkspace(JSON.parse(JSON.stringify(mig.workspace)));
     return again.ok && JSON.stringify(again.workspace) === JSON.stringify(mig.workspace) && again.warnings.length === 0;
   })());
-  checkTrue('a version-6 document is rejected as newer', !validateWorkspace({ ...JSON.parse(JSON.stringify(sample)), schemaVersion: 6 }).ok);
+  checkTrue('a version-9 document is rejected as newer', !validateWorkspace({ ...JSON.parse(JSON.stringify(sample)), schemaVersion: 9 }).ok);
+  // Version 7: optional tax.ownWages. A version-6 document has none (the old behaviour); a value round-trips;
+  // a negative one is reported.
+  {
+    const v6 = JSON.parse(JSON.stringify(sample));
+    v6.schemaVersion = 6;
+    const r6 = validateWorkspace(v6);
+    checkTrue('version-6 document opens as the current version without ownWages', r6.ok && r6.workspace.schemaVersion === SCHEMA_VERSION && r6.workspace.tax.ownWages === undefined);
+    const v7 = JSON.parse(JSON.stringify(sample));
+    v7.tax.ownWages = 125000;
+    const r7 = validateWorkspace(v7);
+    checkTrue('ownWages is read and round-trips', r7.ok && r7.workspace.tax.ownWages === 125000);
+    v7.tax.ownWages = -5;
+    checkTrue('negative ownWages is reported', !validateWorkspace(v7).ok);
+  }
 
   // Version 5: every state has bundled tax figures. An older estimate-mode workspace that typed a state rate for a state
   // that had none keeps using it (useEnteredStateRate) until the user switches; anything else uses the bundled figures.
@@ -2078,7 +2214,13 @@ section('About this estimate: survey lines');
   checkTrue('names the survey and population', /2024 Medical Expenditure Panel Survey \(MEPS\) of privately insured people under 65, national figures/.test(lines[0]), lines[0]);
   checkTrue('explains typical and high', lines.some((l) => /typical and a high level because real bills/.test(l) && /show typical bills/.test(l)));
   checkTrue('lists the unsourced defaults', lines.some((l) => l.startsWith('Still unsourced defaults: prices for urgent care, lab tests and X-rays, non-preferred brand drugs, specialty drugs and childbirth')), lines.join(' | '));
-  checkTrue('states the dollar year and no inflation', lines.some((l) => l === 'Prices are in 2024 dollars, the survey year: no inflation adjustment to 2027 is applied, so real 2027 bills are probably somewhat higher.'));
+  checkTrue('without a trend summary: survey-year dollars', lines.some((l) => l === 'Survey prices are in 2024 dollars.'));
+  // Overall price index (personal health care) 2024 116.0 -> 2027 125.1: x1.0784 -> about +8%.
+  const trended = surveyText({ ...base, book: surveyPriceBook(table, null), trend: trendSummary(2024, 2027, 'price') });
+  checkTrue('with trend: one sentence, price growth by type of service, about +8%', trended.some((l) => l === 'Survey prices are scaled to 2027 by CMS projected growth in health care prices, by type of service (about +8% from 2024 to 2027); your own figures, network prices and unsourced defaults are not scaled.'), trended.join(' | '));
+  // 2036 is past the last projected year (2034): 150.5 / 116.0 = 1.297 -> about +30%, held.
+  const held = surveyText({ ...base, planYear: 2036, book: surveyPriceBook(table, null), trend: trendSummary(2024, 2036, 'price') });
+  checkTrue('past the last projected year: says the level is held', held.some((l) => /about \+30% from 2024 to 2034, the last year CMS projects, held after that/.test(l)));
   checkTrue('ends with the citation', lines[lines.length - 1] === 'Invented citation.');
   const mwLines = surveyText({ ...base, region: 'Midwest', book: surveyPriceBook(table, 'Midwest') });
   checkTrue('names the region when one applies', /using Midwest figures for prices where the survey has enough cases/.test(mwLines[0]), mwLines[0]);
@@ -2087,6 +2229,285 @@ section('About this estimate: survey lines');
   checkTrue('mentions the user’s own figures', anchored.some((l) => l === 'Your own figure is used for MRI / CT scans at both levels.'));
   checkTrue('the bundled table carries the AHRQ citation with "computed by this project"', priceTableFor(2027).citation.startsWith('Source: Agency for Healthcare Research and Quality, Medical Expenditure Panel Survey (MEPS)') && priceTableFor(2027).citation.endsWith('Estimates computed by this project from MEPS public-use data.'));
   checkTrue('sample workspace: national survey prices, no overrides', workspaceRegion(sample) === null && Object.keys(sample.priceBasis.overrides).length === 0);
+}
+
+/** Tax options for the checks below: the defaults with no employer minimum. */
+const defaultTaxForTests: TaxOptions = { ...defaultTaxOptions, employerHsaMinPerPaycheck: { employee: 0, employeeSpouse: 0, employeeChildren: 0, family: 0 } };
+
+// ---------------------------------------------------------------------------
+// Hospital stay lengths in the simulation (lib/simulation.ts addUsage, combineStayLength)
+// ---------------------------------------------------------------------------
+section('Simulated hospital stays keep their own length');
+{
+  // A per-day-copay plan: $300 a day, at most 5 days per stay, no doctor-fee share; facility price $4,000 a night.
+  const perDay: PlanDoc = { ...plans.epo, id: 'per-day', services: { ...plans.epo.services, inpatient: { kind: 'perDayCopay', amount: 300, maxDays: 5 } } };
+  const zero = calculatePlanCost(perDay, [person({}, 'Solo')], P, opts('employee'));
+  // emptyUsage() has hospitalDaysPerStay 3 with no stays. A random 1-night stay must be priced as 1 night.
+  const u = { ...emptyUsage() };
+  addUsage(u, { hospitalStays: 1, hospitalDaysPerStay: 1 }, 1);
+  check('addUsage: a 1-night stay on an empty year is 1 night (not the 3 on file)', u.hospitalDaysPerStay, 1);
+  const u2 = { ...emptyUsage() };
+  addUsage(u2, { hospitalDaysPerStay: 1, hospitalStays: 1 }, 1);
+  check('addUsage: the result does not depend on the key order', u2.hospitalDaysPerStay, 1);
+  const oneNight: RiskEvent = { id: 'stay', personId: 'Solo', label: 'stay', kind: 'chance', value: 100, usage: { hospitalStays: 1, hospitalDaysPerStay: 1 } };
+  const simOne = simulate([perDay], [person({}, 'Solo')], [oneNight], P, opts('employee'), { ...defaultTaxForTests, enabled: false }, 20);
+  // Every year: one 1-night stay -> 1 x min(300 x 1, 4,000) = 300 on top of the no-care year.
+  check('simulate: a certain 1-night stay costs one day\'s copay ($300)', simOne.stats[perDay.id].mean - zero.netCost, 300);
+  // Planned 7-night stay plus a random 2-night stay: 9 nights over 2 stays = 4.5 each.
+  const planned = person({ hospitalStays: 1, hospitalDaysPerStay: 7 }, 'Solo');
+  const u3 = { ...planned.usage };
+  addUsage(u3, { hospitalStays: 1, hospitalDaysPerStay: 2 }, 1);
+  check('addUsage: planned 7 + random 2 nights -> 2 stays of 4.5 (total nights exact)', u3.hospitalDaysPerStay, 4.5);
+  check('addUsage: two stays', u3.hospitalStays, 2);
+  const twoNight: RiskEvent = { ...oneNight, usage: { hospitalStays: 1, hospitalDaysPerStay: 2 } };
+  const simTwo = simulate([perDay], [planned], [twoNight], P, opts('employee'), { ...defaultTaxForTests, enabled: false }, 20);
+  // 2 stays x min(4.5, 5) days x $300 = 2,700. Two 7-night stays would be 2 x 5 x 300 = 3,000.
+  check('simulate: planned 7 + random 2 nights is not two 7-night stays (2 x 4.5 x 300)', simTwo.stats[perDay.id].mean - zero.netCost, 2700);
+  check('combineStayLength: nothing on file -> the added length', combineStayLength(0, 3, 1, 1), 1);
+  check('combineStayLength: 2 stays of 3 + 1 stay of 6 -> 12 / 3 = 4', combineStayLength(2, 3, 1, 6), 4);
+  check('mergeUsage (care patterns) uses the same rule: 7 + 3 -> 5', mergeUsage({ ...emptyUsage(), hospitalStays: 1, hospitalDaysPerStay: 7 }, { hospitalStays: 1, hospitalDaysPerStay: 3 }).hospitalDaysPerStay, 5);
+}
+
+// ---------------------------------------------------------------------------
+// Own HSA contribution, employer minimum, catch-up, legal cap (lib/hsa.ts, engine)
+// ---------------------------------------------------------------------------
+section('HSA: choice, employer minimum, catch-up and the legal cap');
+{
+  const hsaP = plans.hsa; // employer 600 self-only / 1,200 family; family premium 205 x 26 = 5,330
+  const fam = peopleFor('family');
+  const min20 = { employee: 10, employeeSpouse: 20, employeeChildren: 20, family: 20 };
+  const withHsa = (hsaChoice: TaxOptions['hsaChoice'], hsaContribution = 0, holderAge?: number, minimum = min20) =>
+    opts('family', { hsa: { hsaChoice, hsaContribution, employerHsaMinPerPaycheck: minimum, planYear: 2027, holderAge } });
+  // Below the minimum: none -> employer money not credited.
+  const none = calculatePlanCost(hsaP, fam, P, withHsa('none'));
+  check('none: employer money nominal', none.employerHSANominal, 1200);
+  check('none: employer money credited 0', none.employerHSAContribution, 0);
+  check('none: forfeited 1,200', none.employerHSAForfeited, 1200);
+  check('none: net cost = 5,330 + 0 - 0', none.netCost, 5330);
+  check('none: best case = 5,330', none.bestCase, 5330);
+  check('none: worst case = 5,330 + 12,800', none.worstCase, 18130);
+  // Minimum: 20 x 26 = 520 -> credited.
+  const atMin = calculatePlanCost(hsaP, fam, P, withHsa('minimum'));
+  check('minimum: own contribution 20 x 26 = 520', atMin.hsa!.ownAnnual, 520);
+  check('minimum: credited 1,200, net cost 5,330 - 1,200', atMin.netCost, 4130);
+  // Custom 519: a dollar short -> not credited.
+  check('custom 519 (< 520): not credited', calculatePlanCost(hsaP, fam, P, withHsa('custom', 519)).employerHSAContribution, 0);
+  check('custom 520: credited', calculatePlanCost(hsaP, fam, P, withHsa('custom', 520)).employerHSAContribution, 1200);
+  // Max: family limit 9,000 - 1,200 = 7,800; holder 55+ adds the 1,000 catch-up -> 8,800.
+  check('max (holder 40): 9,000 - 1,200', calculatePlanCost(hsaP, fam, P, withHsa('max', 0, 40)).hsa!.ownAnnual, 7800);
+  check('max (holder 55): 9,000 + 1,000 - 1,200', calculatePlanCost(hsaP, fam, P, withHsa('max', 0, 55)).hsa!.ownAnnual, 8800);
+  check('max (holder 54): no catch-up', calculatePlanCost(hsaP, fam, P, withHsa('max', 0, 54)).hsa!.ownAnnual, 7800);
+  // Self-only, holder 56: 4,500 + 1,000 - 600 = 4,900.
+  check('max self-only (holder 56): 4,500 + 1,000 - 600', resolveHsa(hsaP, { hsaChoice: 'max', hsaContribution: 0, employerHsaMinPerPaycheck: min20 }, { tier: 'employee', paychecksPerYear: 26, planYear: 2027, holderAge: 56 }).ownAnnual, 4900);
+  check('legal limit: catch-up from the 2027 data', hsaLegalLimit('family', 2027, 60).catchUp, 1000);
+  // The cap: a file carrying 20,000 is priced as 7,800.
+  const over = calculatePlanCost(hsaP, fam, P, withHsa('custom', 20000, 40));
+  checkTrue('custom 20,000 is clamped to 7,800', over.hsa!.ownAnnual === 7800 && over.hsa!.clamped && over.hsa!.requestedAnnual === 20000);
+  const flat30: TaxOptions = { ...defaultTaxForTests, enabled: true, mode: 'manual', federalRate: 22, stateRate: 0, payrollRate: 8, hsaContribution: 20000 };
+  const tOver = applyTaxes(hsaP, over, flat30, 2027);
+  // Tax saved: 0.3 x (5,330 + 7,800) = 3,939; total 5,330 - 1,200 - 3,939 = 191 (never negative).
+  check('clamped: HSA tax saving on 7,800 only (0.3 x 7,800)', tOver.hsaTaxSavings, 2340);
+  check('clamped: after-tax net cost 5,330 - 1,200 - 0.3 x 13,130', tOver.afterTaxNetCost, 191);
+  // Engine without HSA settings (legacy direct call): still clamped to limit - employer money.
+  const legacy = calculatePlanCost(hsaP, fam, P, opts('family'));
+  check('no HSA settings: employer money credited (no minimum known)', legacy.employerHSAContribution, 1200);
+  check('no HSA settings: applyTaxes still clamps a 20,000 contribution to 7,800', applyTaxes(hsaP, legacy, flat30, 2027).hsaAmount, 7800);
+  // Not HSA-eligible: no own contribution, HRA money always credited.
+  const hra: PlanDoc = { ...plans.epo, employerHSA: { employee: 500, employeeSpouse: 500, employeeChildren: 500, family: 500 } };
+  const rHra = calculatePlanCost(hra, fam, P, withHsa('none'));
+  checkTrue('non-HSA plan: employer (HRA) money credited regardless of the minimum', rHra.employerHSAContribution === 500 && rHra.hsa!.ownAnnual === 0);
+  // Simulation fills the HSA settings from the tax options: every year moves by the 1,200 forfeited.
+  const taxNone: TaxOptions = { ...defaultTaxForTests, enabled: false, hsaChoice: 'none', employerHsaMinPerPaycheck: min20 };
+  const taxMin: TaxOptions = { ...taxNone, hsaChoice: 'minimum' };
+  const sNone = simulate([hsaP], fam, [], P, opts('family'), taxNone, 10);
+  const sMin = simulate([hsaP], fam, [], P, opts('family'), taxMin, 10);
+  check('simulate: below the minimum costs exactly the 1,200 more', sNone.stats[hsaP.id].mean - sMin.stats[hsaP.id].mean, 1200);
+  // Holder: the first person covered as an adult.
+  check('holder: first adult slot', hsaHolderAge([{ ageBand: 'child', coveredAs: 'child', age: 10 }, { ageBand: 'adult', coveredAs: 'adult', age: 57 }])!, 57);
+  // Default choice: minimum when the tier has one.
+  checkTrue('default choice: minimum when set, else none', defaultHsaChoice({ employerHsaMinPerPaycheck: min20 }, 'family') === 'minimum' && defaultHsaChoice({ employerHsaMinPerPaycheck: { ...min20, family: 0 } }, 'family') === 'none');
+}
+
+section('HSA in the workspace: migration, validation clamp, reducer');
+{
+  const sample = getSampleWorkspace();
+  const raw = JSON.parse(JSON.stringify(sample));
+  // Version 5 without a choice: the typed amount is kept as 'custom'.
+  const v5 = JSON.parse(JSON.stringify(raw));
+  v5.schemaVersion = 5;
+  delete v5.tax.hsaChoice;
+  v5.tax.hsaContribution = 3000;
+  const r5 = validateWorkspace(v5);
+  checkTrue('v5: typed HSA amount kept as custom', r5.ok && r5.workspace.tax.hsaChoice === 'custom' && r5.workspace.tax.hsaContribution === 3000);
+  const noTax = JSON.parse(JSON.stringify(raw));
+  delete noTax.tax;
+  const rNo = validateWorkspace(noTax);
+  checkTrue('no tax block: default choice for the tier (defaults set no minimum -> none)', rNo.ok && rNo.workspace.tax.hsaChoice === 'none');
+  checkTrue('an unknown HSA choice is a problem', !validateWorkspace({ ...raw, tax: { ...raw.tax, hsaChoice: 'lots' } }).ok);
+  // 20,000 in a file: family limit 9,000 - employer 1,200 = 7,800, with a warning (holder Adult 1 is 41: no catch-up).
+  const big = validateWorkspace({ ...raw, tax: { ...raw.tax, hsaChoice: 'custom', hsaContribution: 20000 } });
+  checkTrue('validation clamps 20,000 to 7,800 with a warning', big.ok && big.workspace.tax.hsaContribution === 7800 && big.warnings.some((w) => /tax\.hsaContribution/.test(w) && /7,800/.test(w)), big.ok ? big.warnings.join(' | ') : '');
+  const old = JSON.parse(JSON.stringify(raw));
+  old.household.people[0].age = 58;
+  const bigOld = validateWorkspace({ ...old, tax: { ...old.tax, hsaContribution: 20000 } });
+  checkTrue('validation: the holder aged 58 gets the catch-up (8,800)', bigOld.ok && bigOld.workspace.tax.hsaContribution === 8800);
+  // comparePlans uses the choice: the sample's minimum (20 x 26 = 520) keeps the employer money.
+  const cmp = comparePlans(sample).find((c) => c.plan.hsaEligible)!;
+  checkTrue('sample: HSA plan priced with 520 own and 1,200 employer money credited', cmp.result.hsa!.ownAnnual === 520 && cmp.result.employerHSAContribution === 1200 && cmp.tax.hsaAmount === 520);
+  const cmpNone = comparePlans({ ...sample, tax: { ...sample.tax, hsaChoice: 'none' } }).find((c) => c.plan.hsaEligible)!;
+  checkTrue('sample with choice none: employer money forfeited, shown as nominal vs credited', cmpNone.result.employerHSANominal === 1200 && cmpNone.result.employerHSAContribution === 0);
+  checkTrue('workspaceHsa resolves the same', workspaceHsa(sample, cmp.plan).ownAnnual === 520);
+  // Tier change: the contribution is no longer set to the maximum.
+  const custom = workspaceReducer(sample, { type: 'setTax', patch: { hsaChoice: 'custom', hsaContribution: 1000 } });
+  const toEmployee = workspaceReducer(custom, { type: 'setTier', tier: 'employee' });
+  checkTrue('tier change keeps your choice and amount (no silent maximum)', toEmployee.tax.hsaChoice === 'custom' && toEmployee.tax.hsaContribution === 1000);
+  const minToEmployee = workspaceReducer(sample, { type: 'setTier', tier: 'employee' });
+  checkTrue('tier change keeps "minimum", which now resolves to 10 x 26 = 260', minToEmployee.tax.hsaChoice === 'minimum' && workspaceHsa(minToEmployee, cmp.plan).ownAnnual === 260);
+}
+
+section('Premiums: "not entered yet" is its own state');
+{
+  const sample = getSampleWorkspace();
+  const tier = sample.household.tier;
+  const plan0 = sample.planSet.plans[0];
+  checkTrue('sample: every premium entered', plansMissingPremium(sample.planSet, tier).length === 0 && sample.planSet.plans.every((p) => p.premiumEntered?.family === true));
+  const zeroed = workspaceReducer(sample, { type: 'setPlanTierValue', planId: plan0.id, field: 'premiumPerPaycheck', tier, value: 0 });
+  const z = zeroed.planSet.plans[0];
+  checkTrue('typing 0 is an entered $0 premium', z.premiumPerPaycheck[tier] === 0 && z.premiumEntered?.[tier] === true && plansMissingPremium(zeroed.planSet, tier).length === 0);
+  const cleared = workspaceReducer(sample, { type: 'setPlanTierValue', planId: plan0.id, field: 'premiumPerPaycheck', tier, value: null });
+  checkTrue('clearing makes it not entered', cleared.planSet.plans[0].premiumEntered?.[tier] === false && plansMissingPremium(cleared.planSet, tier).map((p) => p.id).join() === plan0.id);
+  const negative = workspaceReducer(sample, { type: 'setPlanTierValue', planId: plan0.id, field: 'premiumPerPaycheck', tier, value: -50 });
+  checkTrue('a negative premium is rejected (nothing changes)', negative.planSet.plans[0].premiumPerPaycheck[tier] === plan0.premiumPerPaycheck[tier] && negative.planSet.plans[0].premiumEntered?.[tier] === true);
+  const nan = workspaceReducer(sample, { type: 'setPlanTierValue', planId: plan0.id, field: 'premiumPerPaycheck', tier, value: Number.NaN });
+  checkTrue('a non-number premium is rejected', nan.planSet.plans[0].premiumPerPaycheck[tier] === plan0.premiumPerPaycheck[tier]);
+  // An imported plan (no premiums entered) stays not entered; editing one tier marks only that tier.
+  const imported: PlanDoc = { ...plans.epo, id: 'imported', premiumPerPaycheck: { employee: 0, employeeSpouse: 0, employeeChildren: 0, family: 0 }, premiumEntered: { employee: false, employeeSpouse: false, employeeChildren: false, family: false } };
+  const added = workspaceReducer(sample, { type: 'addPlan', plan: imported });
+  checkTrue('an imported plan is listed as missing its premium', plansMissingPremium(added.planSet, tier).map((p) => p.id).join() === 'imported');
+  const edited = workspaceReducer(added, { type: 'updatePlan', planId: 'imported', patch: { premiumPerPaycheck: { ...imported.premiumPerPaycheck, family: 125, employee: -3 } } });
+  const e = edited.planSet.plans.find((p) => p.id === 'imported')!;
+  checkTrue('editor patch: the changed tier is entered, a negative value is dropped', e.premiumEntered?.family === true && e.premiumPerPaycheck.family === 125 && e.premiumEntered?.employee === false && e.premiumPerPaycheck.employee === 0);
+  // Validation migration: version 5 plan with 0 for a tier -> not entered; > 0 -> entered; an explicit flag wins.
+  const raw = JSON.parse(JSON.stringify(sample));
+  raw.schemaVersion = 5;
+  delete raw.planSet.plans[0].premiumEntered;
+  raw.planSet.plans[0].premiumPerPaycheck.employee = 0;
+  raw.planSet.plans[1].premiumPerPaycheck.employee = 0;
+  raw.planSet.plans[1].premiumEntered = { employee: true };
+  const v = validateWorkspace(raw);
+  checkTrue('migration: 0 without a flag is not entered, > 0 is entered, an explicit true for 0 is kept', v.ok && v.workspace.planSet.plans[0].premiumEntered?.employee === false && v.workspace.planSet.plans[0].premiumEntered?.family === true && v.workspace.planSet.plans[1].premiumEntered?.employee === true);
+  checkTrue('a negative premium in a file is a problem', !validateWorkspace({ ...JSON.parse(JSON.stringify(sample)), planSet: { ...sample.planSet, plans: sample.planSet.plans.map((p, i) => (i === 0 ? { ...p, premiumPerPaycheck: { ...p.premiumPerPaycheck, family: -1 } } : p)) } }).ok);
+  checkTrue('premiumEnteredFor: no flag -> above 0', premiumEnteredFor({ premiumPerPaycheck: { employee: 0, employeeSpouse: 5, employeeChildren: 0, family: 0 } }, 'employeeSpouse') && !premiumEnteredFor({ premiumPerPaycheck: { employee: 0, employeeSpouse: 5, employeeChildren: 0, family: 0 } }, 'employee'));
+}
+
+section('Verdict: precision, HSA cliff, network note, incomplete inputs');
+{
+  const eqS = (name: string, got: unknown, want: unknown) => checkTrue(name, JSON.stringify(got) === JSON.stringify(want), `\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`);
+  const vp = (id: string, mean: number, p90: number, winShare: number, hsaEligible = false) => ({ id, name: id, hsaEligible, mean, p50: mean, p90, winShare });
+  check('margin constant', ESTIMATE_MARGIN, 500);
+  eqS('closeness: 50 on 8,000 is a tie, 300 close, 500 clear', [closenessOf(50, 8000), closenessOf(300, 8000), closenessOf(500, 8000)], ['tie', 'close', 'clear']);
+  eqS('shareWords', [0, 0.02, 0.05, 0.38, 0.6, 0.94, 0.972, 0.999].map(shareWords), ['none', 'fewer than 1 in 20', 'about 1 in 10', 'about 4 in 10', 'about 6 in 10', 'about 9 in 10', 'more than 9 in 10', 'virtually all']);
+  eqS('about(): nearest $100', [about(8049), about(8050), about(149)], ['$8,000', '$8,100', '$100']);
+  // Cliff: own 520 = minimum (20 x 26). Gap 600, rate 0.25: linear 520 - 2,400 < 0 never flips; just below
+  // 520 the HDHP loses 1,200: 8,000 + 1,200 > 8,600 -> PPO.
+  const cliff = buildVerdict({ runs: 5000, plans: [{ ...vp('HDHP', 8000, 9000, 0.7, true), employerHsa: 1200 }, vp('PPO', 8600, 9500, 0.3)], hsa: { contribution: 520, rate: 0.25, minimum: { perPaycheck: 20, annual: 520 } } });
+  eqS('cliff: per paycheck and per year', cliff.flips, ['If you put less than $520 a year ($20 a paycheck) into the HSA, HDHP loses its $1,200 employer HSA money and PPO would come out ahead.']);
+  // Linear threshold above the minimum: 4,000 - 500 / 0.25 = 2,000 > 520 -> the linear sentence.
+  const lin = buildVerdict({ runs: 5000, plans: [{ ...vp('HDHP', 8000, 9000, 0.7, true), employerHsa: 1200 }, vp('PPO', 8500, 9500, 0.3)], hsa: { contribution: 4000, rate: 0.25, minimum: { perPaycheck: 20, annual: 520 } } });
+  eqS('linear threshold above the minimum', lin.flips, ['If you put less than $2,000 a year into the HSA, PPO would come out ahead.']);
+  // Employer money larger than the lead would not flip: 8,000 + 100 + tiny < 9,000 -> no sentence.
+  const safe = buildVerdict({ runs: 5000, plans: [{ ...vp('HDHP', 8000, 9000, 0.7, true), employerHsa: 100 }, vp('PPO', 9000, 9500, 0.3)], hsa: { contribution: 520, rate: 0.25, minimum: { perPaycheck: 20, annual: 520 } } });
+  eqS('cliff that does not change the leader: no sentence', safe.flips, []);
+  // Below the minimum now: reaching 520 gains 1,200 + 0.25 x 520 = 1,330: 8,600 - 1,330 = 7,270 < 8,000.
+  const reach = buildVerdict({ runs: 5000, plans: [vp('PPO', 8000, 9000, 0.6), { ...vp('HDHP', 8600, 9500, 0.4, true), employerHsa: 1200 }], hsa: { contribution: 0, rate: 0.25, minimum: { perPaycheck: 20, annual: 520 } } });
+  eqS('below the minimum: reaching it would change the leader', reach.flips, ['If you put at least $520 a year ($20 a paycheck) into the HSA, you would get HDHP’s $1,200 employer HSA money and HDHP would come out ahead.']);
+  // Per-paycheck amounts with cents are quoted exactly: 19.23 x 26 = 499.98.
+  const cents = buildVerdict({ runs: 5000, plans: [{ ...vp('HDHP', 8000, 9000, 0.7, true), employerHsa: 1200 }, vp('PPO', 8600, 9500, 0.3)], hsa: { contribution: 499.98, rate: 0.25, minimum: { perPaycheck: 19.23, annual: 499.98 } } });
+  eqS('cliff: cents kept in the exact amounts', cents.flips, ['If you put less than $499.98 a year ($19.23 a paycheck) into the HSA, HDHP loses its $1,200 employer HSA money and PPO would come out ahead.']);
+  // Network note.
+  const net = buildVerdict({ runs: 5000, plans: [{ ...vp('A', 8000, 9000, 0.6), hasOutOfNetworkCoverage: false }, { ...vp('B', 9000, 9000, 0.3), hasOutOfNetworkCoverage: false }, { ...vp('C', 9500, 9000, 0.1), hasOutOfNetworkCoverage: true }] });
+  eqS('network note: one sentence naming each plan without out-of-network coverage', net.networkNote, 'A and B cover no out-of-network care except emergencies; check that your doctors are in their networks.');
+  eqS('network note: none when all plans agree', buildVerdict({ runs: 5000, plans: [{ ...vp('A', 8000, 9000, 0.6), hasOutOfNetworkCoverage: true }, { ...vp('B', 9000, 9000, 0.4), hasOutOfNetworkCoverage: true }] }).networkNote, null);
+  // Incomplete inputs.
+  const inc = buildVerdict({ runs: 5000, plans: [vp('A', 8000, 9000, 0.6), vp('B', 9000, 9000, 0.4)], missingPremiums: ['A', 'B'] });
+  eqS('incomplete: no verdict, names the plans', [inc.status, inc.leaderId, inc.headline, inc.missingPremiums], ['incomplete', null, 'Enter the premium for A and B to compare the plans.', ['A', 'B']]);
+  // Robustness within the margin: high bills A 9,300, B 9,000 -> B ahead by 300.
+  const rob = buildVerdict({ runs: 5000, plans: [vp('A', 8000, 9000, 0.6), vp('B', 8600, 9000, 0.4)], other: { level: 'high', plans: [{ id: 'A', name: 'A', mean: 9300 }, { id: 'B', name: 'B', mean: 9000 }] } });
+  eqS('robustness: a flip within the margin is "slightly ahead"', rob.robustness, 'If your bills run high, B comes out slightly ahead, by about $300, which is within this estimate’s margin.');
+  // Workspace -> verdict inputs (sample: family, minimum $20 x 26 = 520, HSA Saver employer 1,200, EPO without out-of-network cover).
+  const ws = getSampleWorkspace();
+  const hsaPlan = ws.planSet.plans.find((p) => p.hsaEligible)!;
+  eqS('verdictHsaFor: contribution as priced, rate, minimum', verdictHsaFor(ws, hsaPlan.id, 0.3), { contribution: 520, rate: 0.3, minimum: { perPaycheck: 20, annual: 520 } });
+  eqS('verdictHsaFor: rate 0 with tax off', verdictHsaFor({ ...ws, tax: { ...ws.tax, enabled: false } }, hsaPlan.id, 0.3)?.rate, 0);
+  eqS('verdictPlanExtras: HSA plan carries its employer money', verdictPlanExtras(ws, hsaPlan), { hasOutOfNetworkCoverage: true, employerHsa: 1200 });
+  eqS('verdictPlanExtras: EPO', verdictPlanExtras(ws, ws.planSet.plans[0]), { hasOutOfNetworkCoverage: false });
+  eqS('missingPremiumNames: none on the sample', missingPremiumNames(ws), []);
+}
+
+section('UI helpers: HSA change sentence, import lines, freshness, plan-card lines, sample replacement');
+{
+  const eqS = (name: string, got: unknown, want: unknown) => checkTrue(name, JSON.stringify(got) === JSON.stringify(want), `\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`);
+  // Hand-built effects for an HSA plan H against P (averages 8,000 and 9,000; $20 x 26 = $520 now).
+  // none: 9,300 (1,300 more: 1,200 employer money lost + 100 less tax saved), P ahead by 300 (< 500: slightly).
+  // max: 6,600 (1,400 less), ahead of P by 2,400.
+  const effects = {
+    planId: 'H',
+    current: 'minimum' as const,
+    currentAnnual: 520,
+    outcomes: [
+      { choice: 'none' as const, available: true, annual: 0, perPaycheck: 0, employerCredited: 0, mean: 9300, nextPlanId: 'P', lead: -300 },
+      { choice: 'minimum' as const, available: true, annual: 520, perPaycheck: 20, employerCredited: 1200, mean: 8000, nextPlanId: 'P', lead: 1000 },
+      { choice: 'max' as const, available: true, annual: 7350, perPaycheck: 282.69, employerCredited: 1200, mean: 6600, nextPlanId: 'P', lead: 2400 },
+    ],
+  };
+  eqS(
+    'hsaChangeSentence: nothing and the most allowed, against the current minimum',
+    hsaChangeSentence({ effects, means: { H: 8000, P: 9000 }, name: (id) => id, employerNominal: 1200, paychecksPerYear: 26 }),
+    'Assumes you put $520 a year into the HSA ($20 a paycheck). With nothing: H would cost about $1,300 more a year (you’d miss the employer’s $1,200), and P would be slightly ahead; with the most allowed ($7,350 a year): H would cost about $1,400 less a year, ahead of P by about $2,400.'
+  );
+  // Current 'none' with no employer minimum: only the most allowed is offered. 8,000 -> 7,960 is under $50: "about the same"; lead 40 on 7,960 is a tie (under $100).
+  const none = {
+    planId: 'H',
+    current: 'none' as const,
+    currentAnnual: 0,
+    outcomes: [
+      { choice: 'none' as const, available: true, annual: 0, perPaycheck: 0, employerCredited: 0, mean: 8000, nextPlanId: 'P', lead: 1000 },
+      { choice: 'minimum' as const, available: false, annual: 0, perPaycheck: 0, employerCredited: 0, mean: 8000, nextPlanId: 'P', lead: 1000 },
+      { choice: 'max' as const, available: true, annual: 4400, perPaycheck: 169.23, employerCredited: 0, mean: 7960, nextPlanId: 'P', lead: 40 },
+    ],
+  };
+  eqS(
+    'hsaChangeSentence: from nothing, unavailable minimum left out',
+    hsaChangeSentence({ effects: none, means: { H: 8000, P: 8000 }, name: (id) => id, employerNominal: 0, paychecksPerYear: 26 }),
+    'Assumes you put nothing into the HSA yourself. With the most allowed ($4,400 a year): H would cost about the same, about even with P.'
+  );
+  eqS('import lines: migration warnings become one line', friendlyImportLines(['prices: older price format: every price was a built-in default', 'estimateMode: saved before the simpler estimate'], false), [UPGRADED_LINE]);
+  eqS('import lines: an older file with a dropped part', friendlyImportLines(['planSet.plans.0.sbc: expected an object; ignored'], true), [UPGRADED_LINE, 'One part of the file could not be read and was left out.']);
+  eqS('import lines: nothing to say for a current, clean file', friendlyImportLines([], false), []);
+  eqS('userFreshness: plan-year fallback, no state counts', userFreshness(2028, null, '2026-12-01'), ['Using 2027 tax figures for a 2028 plan year.']);
+  checkTrue('userFreshness: never counts state entries', !userFreshness(2027, 'IL', '2026-12-01').some((n) => /state entries|of \d+ state/.test(n)));
+  const limited: PlanDoc = {
+    ...plans.epo,
+    hasOutOfNetworkCoverage: false,
+    sbc: { otherRows: [], limits: [{ service: 'physicalTherapy', text: '30 visits per year.' }, { service: 'emergencyRoom', text: 'copay waived if admitted.' }] },
+  };
+  eqS('planLimitLines: only the caps', planLimitLines(limited), ['Physical therapy and rehabilitation: 30 visits per year.']);
+  eqS('planSbcNotes without the caps keeps other conditions', planSbcNotes(limited, { limits: false }), ['SBC limit, emergency room: Copay waived if admitted.']);
+  eqS('noOutOfNetworkLine: no coverage', noOutOfNetworkLine(limited), 'No out-of-network coverage except emergencies: check that your doctors are in this plan’s network.');
+  eqS('noOutOfNetworkLine: covered', noOutOfNetworkLine({ ...limited, hasOutOfNetworkCoverage: true, sbc: undefined }), null);
+  // Sample replacement: the first own plan replaces the sample plans; the next one is added.
+  const sample = getSampleWorkspace();
+  checkTrue('sample holds only sample plans', holdsOnlySamplePlans(sample.planSet) && isSamplePlan(sample.planSet.plans[0]) && !isSamplePlan({ ...sample.planSet.plans[0], name: 'Renamed' }));
+  const mine: PlanDoc = { ...plans.epo, id: 'mine', name: 'My EPO' };
+  const first = workspaceReducer(sample, { type: 'addPlan', plan: mine, replaceSample: true });
+  checkTrue(
+    'first own plan: replaces the sample, neutral set name, sample minimum cleared, "minimum" back to "none"',
+    first.planSet.plans.length === 1 && first.planSet.plans[0].id === 'mine' && first.planSet.name === 'My plans' && first.tax.employerHsaMinPerPaycheck.family === 0 && first.tax.hsaChoice === 'none'
+  );
+  const second = workspaceReducer(first, { type: 'addPlan', plan: { ...mine, id: 'mine-2', name: 'My PPO' }, replaceSample: true });
+  checkTrue('second own plan is added', second.planSet.plans.map((p) => p.id).join() === 'mine,mine-2');
+  const dup = workspaceReducer(sample, { type: 'addPlan', plan: { ...sample.planSet.plans[0], id: 'copay-epo', name: 'Sample Copay EPO (copy)' } });
+  checkTrue('a duplicate (no replaceSample) keeps the sample plans', dup.planSet.plans.length === sample.planSet.plans.length + 1);
 }
 
 // ---------------------------------------------------------------------------

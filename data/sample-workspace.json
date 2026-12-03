@@ -1,8 +1,8 @@
 {
-  "schemaVersion": 5,
+  "schemaVersion": 8,
   "estimateMode": "population",
   "planSet": {
-    "schemaVersion": 5,
+    "schemaVersion": 8,
     "name": "Sample Employer 2027",
     "planYear": 2027,
     "paychecksPerYear": 26,
@@ -24,6 +24,12 @@
           "employeeSpouse": 245,
           "employeeChildren": 190,
           "family": 345
+        },
+        "premiumEntered": {
+          "employee": true,
+          "employeeSpouse": true,
+          "employeeChildren": true,
+          "family": true
         },
         "employerHSA": {
           "employee": 0,
@@ -265,6 +271,12 @@
           "employeeSpouse": 430,
           "employeeChildren": 380,
           "family": 590
+        },
+        "premiumEntered": {
+          "employee": true,
+          "employeeSpouse": true,
+          "employeeChildren": true,
+          "family": true
         },
         "employerHSA": {
           "employee": 0,
@@ -532,6 +544,12 @@
           "employeeChildren": 260,
           "family": 450
         },
+        "premiumEntered": {
+          "employee": true,
+          "employeeSpouse": true,
+          "employeeChildren": true,
+          "family": true
+        },
         "employerHSA": {
           "employee": 0,
           "employeeSpouse": 0,
@@ -798,6 +816,12 @@
           "employeeChildren": 110,
           "family": 205
         },
+        "premiumEntered": {
+          "employee": true,
+          "employeeSpouse": true,
+          "employeeChildren": true,
+          "family": true
+        },
         "employerHSA": {
           "employee": 600,
           "employeeSpouse": 1200,
@@ -1030,7 +1054,7 @@
     ]
   },
   "household": {
-    "schemaVersion": 5,
+    "schemaVersion": 8,
     "tier": "family",
     "people": [
       {
@@ -1174,7 +1198,8 @@
     "payrollRate": 7.65,
     "localRate": 0,
     "useEnteredStateRate": false,
-    "hsaContribution": 7800,
+    "hsaChoice": "minimum",
+    "hsaContribution": 520,
     "fsaContribution": 0,
     "employerHsaMinPerPaycheck": {
       "employee": 10,

@@ -10,7 +10,9 @@
 //      and urgent care scale by anchor / typical primary-care figure; nothing else changes;
 //   4. the bundled survey table (AHRQ MEPS, privately insured people under 65; data/prices/), for
 //      the census region of the state chosen under Taxes, else national; a suppressed regional
-//      cell falls back to national;
+//      cell falls back to national; scaled from the survey year to the plan year by the CMS
+//      projected price growth for that type of service (`trendPriceBook`, lib/trend.ts, before
+//      the anchor and the overrides);
 //   5. a labelled unsourced default (`UNSOURCED_DEFAULT_PRICES`) where the survey cannot answer or
 //      both cells are suppressed.
 //
@@ -61,6 +63,7 @@ import type { PriceAssumptions, PriceBasis, PriceLevel, Workspace } from './sche
 import { lookupCell } from './surveyTables';
 import type { CellScope, CensusRegion, PriceCell, PriceMeasureKey, PriceTable } from './surveyTables';
 import { taxData } from './tax';
+import { priceTrendFactors } from './trend';
 
 type PriceKey = keyof PriceAssumptions;
 
@@ -219,6 +222,8 @@ export interface PricePoint {
   survey?: SurveyValue;
   /** Primary care with an anchor: the typical figure the anchor replaced (the scaling base). */
   anchorBase?: number;
+  /** Survey prices scaled to the plan year: the factor applied (absent when none was). */
+  trend?: number;
 }
 
 export type PriceBook = Record<PriceKey, PricePoint>;
@@ -243,6 +248,24 @@ export function surveyPriceBook(table: PriceTable, region: CensusRegion | null):
       const why = NO_SURVEY_REASON[k] ?? 'too few survey cases';
       out[k] = { typical: d, high: d, origin: 'default', label: `Unsourced default (${why})` };
     }
+  }
+  return out;
+}
+
+/**
+ * Survey prices scaled from the survey year to the plan year by the CMS price index for their type
+ * of service (lib/trend.ts, basis 'price'). Only survey-sourced points change; the labelled
+ * unsourced defaults do not. No plan year (or one at or before the survey year): unchanged.
+ */
+export function trendPriceBook(book: PriceBook, surveyYear: number, planYear: number | undefined): PriceBook {
+  if (planYear === undefined) return book;
+  const f = priceTrendFactors(surveyYear, planYear);
+  if (PRICE_KEYS.every((k) => f[k] === 1)) return book;
+  const out: PriceBook = { ...book };
+  for (const k of PRICE_KEYS) {
+    const p = book[k];
+    if (p.origin !== 'survey' || f[k] === 1) continue;
+    out[k] = { ...p, typical: Math.round(p.typical * f[k]), high: Math.round(p.high * f[k]), trend: f[k] };
   }
   return out;
 }
@@ -281,9 +304,12 @@ export function applyOverrides(book: PriceBook, overrides: Partial<PriceAssumpti
   return out;
 }
 
-/** The final price book: survey (or default) -> anchor -> overrides. */
-export function priceBook(basis: PriceBasis, region: CensusRegion | null, table: PriceTable): PriceBook {
-  return applyOverrides(applyAnchor(surveyPriceBook(table, region), basis.anchorVisit), basis.overrides);
+/**
+ * The final price book: survey (or default) -> trend to the plan year -> anchor -> overrides.
+ * Without a plan year the survey figures are not trended.
+ */
+export function priceBook(basis: PriceBasis, region: CensusRegion | null, table: PriceTable, planYear?: number): PriceBook {
+  return applyOverrides(applyAnchor(trendPriceBook(surveyPriceBook(table, region), table.dataYear, planYear), basis.anchorVisit), basis.overrides);
 }
 
 /** The prices the engine uses at one level. */
@@ -315,7 +341,7 @@ export function workspaceRegion(ws: Pick<Workspace, 'tax'>): CensusRegion | null
 
 /** The full price book for a workspace (survey table chosen for its plan year). */
 export function workspacePriceBook(ws: Pick<Workspace, 'tax' | 'priceBasis' | 'planSet'>): PriceBook {
-  return priceBook(ws.priceBasis, workspaceRegion(ws), priceTableFor(ws.planSet.planYear));
+  return priceBook(ws.priceBasis, workspaceRegion(ws), priceTableFor(ws.planSet.planYear), ws.planSet.planYear);
 }
 
 /** The prices the engine uses for a workspace at a level (default: the level the user picked). */

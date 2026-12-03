@@ -8,8 +8,10 @@ import { migratedEstimateMode } from './estimateMode';
 import { migratePrices, validAnchor } from './priceBasis';
 import { ageBandForAge, checkTierConsistency, DEFAULT_AGE } from './household';
 import { blockById } from './riskBlocks';
+import { defaultHsaChoice, hsaHolderAge, hsaLegalLimit } from './hsa';
 import {
   AGE_BANDS,
+  HSA_CHOICES,
   AGE_LIMITS,
   COVERAGE_TIERS,
   COVERED_AS,
@@ -31,6 +33,7 @@ import type {
   EstimateMode,
   CostShare,
   CoverageTier,
+  HsaChoice,
   Household,
   NetworkPriceDetail,
   NetworkPricePart,
@@ -145,8 +148,17 @@ function costShare(ctx: Ctx, v: unknown, path: string): CostShare {
   if (!o) return { kind: 'copay', amount: 0 };
   const rate = (key: string) => num(ctx, o[key], join(path, key), { max: 1 });
   const amount = (key: string) => num(ctx, o[key], join(path, key));
-  const share = (): { deductibleShare?: number } =>
-    o.deductibleShare === undefined ? {} : { deductibleShare: num(ctx, o.deductibleShare, join(path, 'deductibleShare'), { max: 1 }) };
+  // Version 8: doctorFees ({ rate }: doctor fees go to the deductible). Malformed: dropped with a warning.
+  const share = (): { deductibleShare?: number; doctorFees?: { rate: number } } => {
+    const out: { deductibleShare?: number; doctorFees?: { rate: number } } =
+      o.deductibleShare === undefined ? {} : { deductibleShare: num(ctx, o.deductibleShare, join(path, 'deductibleShare'), { max: 1 }) };
+    if (o.doctorFees !== undefined) {
+      const df = o.doctorFees as { rate?: unknown } | null;
+      if (isObj(df) && typeof df.rate === 'number' && Number.isFinite(df.rate) && df.rate >= 0 && df.rate <= 1) out.doctorFees = { rate: df.rate };
+      else ctx.warn(join(path, 'doctorFees'), `expected { rate: 0 to 1 }, got ${describe(o.doctorFees)}; ignored`);
+    }
+    return out;
+  };
   switch (o.kind) {
     case 'copay':
       return { kind: 'copay', amount: amount('amount'), ...share() };
@@ -199,6 +211,7 @@ function readPlan(ctx: Ctx, v: unknown, path: string): PlanDoc | null {
     else ctx.problem(join(path, 'notes'), 'expected a list of text notes');
   }
 
+  const premiumPerPaycheck = tierRecord(ctx, o.premiumPerPaycheck, join(path, 'premiumPerPaycheck'));
   const plan: PlanDoc = {
     id: str(ctx, o.id, join(path, 'id')),
     name: str(ctx, o.name, join(path, 'name')),
@@ -210,7 +223,8 @@ function readPlan(ctx: Ctx, v: unknown, path: string): PlanDoc | null {
     oopMaxIndividual: num(ctx, o.oopMaxIndividual, join(path, 'oopMaxIndividual')),
     oopMaxFamily: num(ctx, o.oopMaxFamily, join(path, 'oopMaxFamily')),
     familyAccumulation: oneOf(ctx, o.familyAccumulation, join(path, 'familyAccumulation'), ['embedded', 'aggregate'] as const, 'embedded'),
-    premiumPerPaycheck: tierRecord(ctx, o.premiumPerPaycheck, join(path, 'premiumPerPaycheck')),
+    premiumPerPaycheck,
+    premiumEntered: readPremiumEntered(ctx, o.premiumEntered, join(path, 'premiumEntered'), premiumPerPaycheck),
     employerHSA: tierRecord(ctx, o.employerHSA, join(path, 'employerHSA'), { employee: 0, employeeSpouse: 0, employeeChildren: 0, family: 0 }),
     services,
     mailOrder,
@@ -219,6 +233,7 @@ function readPlan(ctx: Ctx, v: unknown, path: string): PlanDoc | null {
   if (typeof o.insurer === 'string' && o.insurer.trim()) plan.insurer = o.insurer.trim();
   if (typeof o.network === 'string') plan.network = o.network;
   if (tier1) plan.tier1 = tier1;
+  if (o.preventiveRxBeforeDeductible !== undefined && bool(ctx, o.preventiveRxBeforeDeductible, join(path, 'preventiveRxBeforeDeductible'), false)) plan.preventiveRxBeforeDeductible = true;
   if (o.sbc !== undefined && o.sbc !== null) {
     const sbc = readSbc(ctx, o.sbc, join(path, 'sbc'));
     if (sbc) plan.sbc = sbc;
@@ -228,6 +243,26 @@ function readPlan(ctx: Ctx, v: unknown, path: string): PlanDoc | null {
     if (np) plan.networkPrices = np;
   }
   return plan;
+}
+
+/**
+ * Version 6: which tiers' premiums were entered. Missing (older documents) or malformed entries
+ * fall back to "entered when above 0"; $0 counts as entered only when the document says so.
+ */
+function readPremiumEntered(ctx: Ctx, v: unknown, path: string, premiums: Record<CoverageTier, number>): Record<CoverageTier, boolean> {
+  const out = {} as Record<CoverageTier, boolean>;
+  let o: Record<string, unknown> | null = null;
+  if (isObj(v)) o = v;
+  else if (v !== undefined && v !== null) ctx.warn(path, `expected an object of true/false by tier, got ${describe(v)}; ignored`);
+  for (const t of COVERAGE_TIERS) {
+    const val = o?.[t];
+    if (typeof val === 'boolean') out[t] = val;
+    else {
+      if (o && val !== undefined) ctx.warn(join(path, t), `expected true or false, got ${describe(val)}; ignored`);
+      out[t] = premiums[t] > 0;
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -580,6 +615,11 @@ function readHousehold(ctx: Ctx, v: unknown, path: string): Household | null {
       const baselineOdds = oddsMap(ctx, po.baselineOdds, join(pp, 'baselineOdds'));
       if (baselineOdds) person.baselineOdds = baselineOdds;
       if (!hasAge || (po.ageAssumed !== undefined && bool(ctx, po.ageAssumed, join(pp, 'ageAssumed')))) person.ageAssumed = true;
+      // Version 8: expecting a baby (adults only; on a covered child it is dropped with a warning).
+      if (po.expectingBaby !== undefined && bool(ctx, po.expectingBaby, join(pp, 'expectingBaby'), false)) {
+        if (coveredAs === 'adult') person.expectingBaby = true;
+        else ctx.warn(join(pp, 'expectingBaby'), 'only the employee or spouse can be marked as expecting a baby; ignored');
+      }
       people.push(person);
     });
     const seen = new Set<string>();
@@ -682,6 +722,9 @@ function readTax(ctx: Ctx, v: unknown, path: string, sourceVersion?: unknown): T
   const o = obj(ctx, v, path);
   if (!o) return { ...d };
   const out = readTaxFields(ctx, o, path);
+  // Version 6: documents without a choice keep their typed HSA amount ('custom').
+  if (o.hsaChoice === undefined || o.hsaChoice === null) out.hsaChoice = 'custom';
+  else out.hsaChoice = oneOf<HsaChoice>(ctx, o.hsaChoice, join(path, 'hsaChoice'), HSA_CHOICES, 'custom');
   const older = typeof sourceVersion === 'number' && sourceVersion < 5;
   if (older && o.useEnteredStateRate === undefined) {
     out.useEnteredStateRate = out.mode === 'estimate' && out.state !== null && FORMERLY_UNAVAILABLE_STATES.includes(out.state) && out.stateRate > 0;
@@ -695,6 +738,7 @@ function readTaxFields(ctx: Ctx, o: Record<string, unknown>, path: string): TaxO
     enabled: bool(ctx, o.enabled, join(path, 'enabled'), d.enabled),
     mode: taxMode(ctx, o, path),
     income: num(ctx, o.income, join(path, 'income'), { fallback: d.income }),
+    ...(o.ownWages === undefined || o.ownWages === null ? {} : { ownWages: num(ctx, o.ownWages, join(path, 'ownWages')) }),
     filingStatus: filingStatus(ctx, o.filingStatus, join(path, 'filingStatus'), d.filingStatus),
     state: stateCode(ctx, o.state, join(path, 'state')),
     federalRate: num(ctx, o.federalRate, join(path, 'federalRate'), { fallback: d.federalRate, max: 100 }),
@@ -780,6 +824,17 @@ export function validateWorkspace(
   const options = readOptions(ctx, o.options, 'options');
   const tax = readTax(ctx, o.tax, 'tax', o.schemaVersion);
   const risks = readRisks(ctx, o.risks, 'risks');
+  if (household && o.tax === undefined) tax.hsaChoice = defaultHsaChoice(tax, household.tier);
+  // Your own HSA contribution can't exceed the legal limit (plus the age-55 catch-up) minus the
+  // largest employer HSA contribution; a larger typed amount is lowered with a warning.
+  if (household && planSet) {
+    const employer = planSet.plans.filter((p) => p.hsaEligible).reduce((m, p) => Math.max(m, p.employerHSA[household.tier] || 0), 0);
+    const maxOwn = Math.max(0, hsaLegalLimit(household.tier, planSet.planYear, hsaHolderAge(household.people)).total - employer);
+    if (tax.hsaContribution > maxOwn) {
+      ctx.warn('tax.hsaContribution', `$${Math.round(tax.hsaContribution).toLocaleString('en-US')} is more than the most you can put in your HSA for this coverage ($${Math.round(maxOwn).toLocaleString('en-US')} after the employer's money); lowered to that`);
+      tax.hsaContribution = maxOwn;
+    }
+  }
   if (household) {
     const ids = new Set(household.people.map((p) => p.id));
     const orphans = risks.filter((r) => r.personId && !ids.has(r.personId)).length;

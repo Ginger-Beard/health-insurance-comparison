@@ -7,6 +7,7 @@
 // the blocks' planned care on top of each person's own planned-care inputs.
 
 import { utilizationTableFor } from '../data/utilization';
+import { combineStayLength } from './calculator';
 import type { AgeBand, Household, Person, PersonUsage, RiskEvent, RiskLevel, Workspace } from './schema';
 import { lookupCell } from './surveyTables';
 import type { RateCell, UtilizationMeasureKey, UtilizationTable } from './surveyTables';
@@ -392,8 +393,10 @@ export function mergeUsage(base: PersonUsage, extra: Partial<PersonUsage>): Pers
       (out[key] as number) += value;
     }
   }
+  // Stay lengths: the average over the stays on file before the merge and the added ones (exact
+  // total nights; see `combineStayLength`).
   if ((extra.hospitalStays ?? 0) > 0 && extra.hospitalDaysPerStay !== undefined) {
-    out.hospitalDaysPerStay = base.hospitalStays > 0 ? Math.max(base.hospitalDaysPerStay, extra.hospitalDaysPerStay) : extra.hospitalDaysPerStay;
+    out.hospitalDaysPerStay = combineStayLength(base.hospitalStays, base.hospitalDaysPerStay, extra.hospitalStays ?? 0, extra.hospitalDaysPerStay);
   }
   return out;
 }
@@ -402,10 +405,14 @@ export function mergeUsage(base: PersonUsage, extra: Partial<PersonUsage>): Pers
 export function plannedFromBlocks(person: Person): Partial<PersonUsage> {
   const total: Partial<PersonUsage> = {};
   for (const { block } of activeBlocks(person)) {
-    for (const [key, value] of Object.entries(block.planned ?? {}) as [keyof PersonUsage, number | boolean][]) {
-      if (typeof value !== 'number') continue;
-      if (key === 'hospitalDaysPerStay') total.hospitalDaysPerStay = Math.max(total.hospitalDaysPerStay ?? 0, value);
-      else (total[key] as number) = ((total[key] as number | undefined) ?? 0) + value;
+    const planned = block.planned ?? {};
+    const staysBefore = total.hospitalStays ?? 0;
+    for (const [key, value] of Object.entries(planned) as [keyof PersonUsage, number | boolean][]) {
+      if (typeof value !== 'number' || key === 'hospitalDaysPerStay') continue;
+      (total[key] as number) = ((total[key] as number | undefined) ?? 0) + value;
+    }
+    if ((planned.hospitalStays ?? 0) > 0 && planned.hospitalDaysPerStay !== undefined) {
+      total.hospitalDaysPerStay = combineStayLength(staysBefore, total.hospitalDaysPerStay ?? 0, planned.hospitalStays ?? 0, planned.hospitalDaysPerStay);
     }
   }
   return total;

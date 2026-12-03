@@ -22,11 +22,27 @@
  * Version 5 added `tax.localRate` (default 0) and `tax.useEnteredStateRate`. Every state now has
  * bundled tax figures; an older estimate-mode workspace that typed a state rate for a state that
  * had none keeps that rate (`useEnteredStateRate: true`) until the user switches.
+ *
+ * Version 6 added `tax.hsaChoice` (how much of your own money goes into the HSA: 'none',
+ * 'minimum', 'max' or 'custom') and `PlanDoc.premiumEntered` (which tiers' premiums the user has
+ * actually entered; $0 is a valid premium). Older documents keep their typed HSA amount as
+ * 'custom', and a tier's premium counts as entered when it is above 0.
+ *
+ * Version 7 added the optional `tax.ownWages` (the employee's own pay, asked only of married
+ * couples filing jointly above the Social Security wage base). Older documents have none and keep
+ * the earlier behaviour (household income treated as one earner's wages).
+ *
+ * Version 8 added three optional fields, all absent in older documents (which behave as before):
+ * `CostShare.doctorFees` on copay and per-day-copay shares (doctor fees go to the deductible, the
+ * doctor part of the bill taken from the survey at pricing time), `PlanDoc.preventiveRxBeforeDeductible`
+ * (the plan pays listed preventive medicines before the deductible) and `Person.expectingBaby`
+ * (an adult expecting a baby this plan year; the employee + children and family tiers may then
+ * list no child yet, the baby being the child).
  */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 8;
 
 /** Schema versions this app can read. */
-export const READABLE_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3, 4, 5];
+export const READABLE_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
 
 // ---------------------------------------------------------------------------
 // Coverage tiers
@@ -47,14 +63,26 @@ export const coverageTierLabels: Record<CoverageTier, string> = {
 // Plans
 // ---------------------------------------------------------------------------
 
+/**
+ * A copay plan whose SBC charges the facility a copay outside the deductible but sends the
+ * physician/surgeon fees to the deductible. The doctor part of the bill goes toward the deductible
+ * and, after it, `rate` of it is yours (0 = no charge, the usual case). Which part of the bill is
+ * doctor fees comes from the survey (`doctorFeeShare` in the price table) at pricing time, so a
+ * refreshed table updates saved plans; a typed `deductibleShare` on the cost share wins.
+ */
+export interface DoctorFees {
+  rate: number;
+}
+
 /** How a plan charges for one unit of a service. */
 export type CostShare =
   /**
    * Flat copay; the deductible does not apply to it. amount 0 = no charge.
-   * `deductibleShare` (copay and perDayCopay): fraction of the bill that is doctor/surgeon fees,
-   * covered at "no charge" but only after the deductible.
+   * `deductibleShare` (copay and perDayCopay): fraction of the bill that is doctor/surgeon fees, as
+   * the user typed it; the doctor part goes to the deductible (then `doctorFees.rate` of it, else no
+   * charge). `doctorFees` without `deductibleShare`: the survey's share is used (see `DoctorFees`).
    */
-  | { kind: 'copay'; amount: number; deductibleShare?: number }
+  | { kind: 'copay'; amount: number; deductibleShare?: number; doctorFees?: DoctorFees }
   /** You pay the full allowed price until the deductible is met, then `rate` of it. rate 0 = no charge after deductible. */
   | { kind: 'coinsurance'; rate: number }
   /** You pay the full allowed price until the deductible is met, then a flat copay (typical HDHP prescriptions). */
@@ -62,7 +90,7 @@ export type CostShare =
   /** Flat copay plus a percentage of the rest; the deductible does not apply (typical PPO emergency room). */
   | { kind: 'copayPlusCoinsurance'; copay: number; rate: number }
   /** Copay per day up to a number of days. `perYear`: the day limit is per person per year, not per stay. */
-  | { kind: 'perDayCopay'; amount: number; maxDays: number; perYear?: boolean; deductibleShare?: number }
+  | { kind: 'perDayCopay'; amount: number; maxDays: number; perYear?: boolean; deductibleShare?: number; doctorFees?: DoctorFees }
   /** Percentage of the drug price with a per-fill maximum (specialty drugs). */
   | { kind: 'specialty'; rate: number; maxPerFill: number; afterDeductible: boolean };
 
@@ -147,6 +175,12 @@ export interface PlanDoc {
   familyAccumulation: 'embedded' | 'aggregate';
   /** Employee payroll deduction per paycheck, by coverage tier. */
   premiumPerPaycheck: Record<CoverageTier, number>;
+  /**
+   * Which tiers' premiums the user has entered (version 6). $0 is a valid premium, so a 0 only
+   * counts once this says true. Absent (hand-built fixtures): a premium above 0 counts as entered.
+   * The SBC importer sets every tier to false (an SBC has no premiums). See `premiumEnteredFor`.
+   */
+  premiumEntered?: Partial<Record<CoverageTier, boolean>>;
   /** Annual employer HSA (or HRA) contribution, by coverage tier. */
   employerHSA: Record<CoverageTier, number>;
   services: Record<ServiceKey, CostShare>;
@@ -154,6 +188,14 @@ export interface PlanDoc {
   tier1?: { pcp: CostShare; specialist: CostShare };
   /** 90-day mail-order copays (one fill covers three months). */
   mailOrder: Record<RxMailKey, CostShare>;
+  /**
+   * The plan pays listed preventive medicines before the deductible (its own share for the drug
+   * tier, deductible waived), as HSA-qualified plans may under IRS Notice 2019-45. Set by the SBC
+   * importer when "services covered before you meet your deductible" names preventive drugs; one
+   * checkbox in the plan editor. The population estimate then prices the survey's preventive-list
+   * fills that way; the plan's own list may differ.
+   */
+  preventiveRxBeforeDeductible?: boolean;
   /** Free-text caveats shown on the plan's card (assumptions, document disagreements, items to verify). */
   notes: string[];
   /**
@@ -410,14 +452,19 @@ export interface Person {
   blocks: PersonBlock[];
   /** Per-person overrides of the everyday odds, keyed by baseline event key (replaces the level-scaled value). */
   baselineOdds?: Record<string, number>;
+  /**
+   * Adults only: expecting a baby this plan year (population estimate: drawn from the birth-year
+   * bins, and the baby is priced as a covered person when the tier covers children).
+   */
+  expectingBaby?: boolean;
 }
 
 /**
  * Who is covered. Consistency rules (enforced by `validateWorkspace` and kept by the store):
  * - employee: exactly 1 adult, no children
  * - employeeSpouse: exactly 2 adults, no children
- * - employeeChildren: 1 adult and 1-8 children
- * - family: 2 adults and 1-8 children
+ * - employeeChildren: 1 adult and 1-8 children (0 allowed while an adult is expecting a baby)
+ * - family: 2 adults and 1-8 children (0 allowed while an adult is expecting a baby)
  * "Adult" and "child" are tier slots (`coveredAs`), not ages: a covered child may be 18-25.
  */
 export interface Household {
@@ -503,6 +550,11 @@ export interface WorkspaceOptions {
   mailOrder: boolean;
 }
 
+/** See `TaxOptions.hsaChoice`. */
+export type HsaChoice = 'none' | 'minimum' | 'max' | 'custom';
+
+export const HSA_CHOICES: readonly HsaChoice[] = ['none', 'minimum', 'max', 'custom'];
+
 /**
  * Tax settings. Premiums, payroll HSA contributions and FSA elections all come out of pay
  * before federal income tax, state income tax and payroll (Social Security + Medicare) tax.
@@ -511,8 +563,18 @@ export interface TaxOptions {
   enabled: boolean;
   /** 'estimate' derives the rates from income, filing status and state; 'manual' uses the three rates below. */
   mode: 'estimate' | 'manual';
-  /** Household income in dollars (estimate mode). Treated as one earner's wages. */
+  /**
+   * Household income in dollars (estimate mode). Treated as one earner's wages for income tax and
+   * the additional Medicare tax; for Social Security too unless `ownWages` is given.
+   */
   income: number;
+  /**
+   * The employee's own pay (estimate mode, version 7), whose payroll the pre-tax deductions come
+   * out of: Social Security tax (and only it) is worked out on this amount against the wage base.
+   * Asked only when filing jointly with household income above the wage base; absent = household
+   * income (the earlier behaviour). Clamped to at most `income`.
+   */
+  ownWages?: number;
   filingStatus: 'single' | 'marriedJoint' | 'headOfHousehold';
   /** Two-letter state/DC code, or null when not selected (estimate mode). */
   state: string | null;
@@ -534,7 +596,16 @@ export interface TaxOptions {
    * figures; cleared when the user switches to the bundled figures or picks another state.
    */
   useEnteredStateRate?: boolean;
-  /** Your own annual HSA contribution on HSA-eligible plans (not counting the employer's). */
+  /**
+   * How much of your own money goes into the HSA on HSA-eligible plans (version 6):
+   * 'none' = nothing; 'minimum' = the employer's required minimum for the tier
+   * (`employerHsaMinPerPaycheck` x paychecks; 0 when none is set); 'max' = the legal maximum for
+   * the tier (plus the age-55 catch-up) minus the employer's credited money; 'custom' = the typed
+   * `hsaContribution`. Absent means 'custom' (documents before version 6). Resolved by
+   * `resolveHsa` in lib/hsa.ts, which every calculation uses.
+   */
+  hsaChoice?: HsaChoice;
+  /** Your own annual HSA contribution as typed (used when `hsaChoice` is 'custom'), not counting the employer's. */
   hsaContribution: number;
   /** Annual healthcare FSA election used on plans that are not HSA-eligible. */
   fsaContribution: number;

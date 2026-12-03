@@ -3,8 +3,22 @@
 // Leads with the simulation (average simulated year), because a "planned care only" total
 // leaves out everything that might happen. The simulation runs at two price levels (typical and
 // high bills); the verdict leads with the level shown and adds one robustness sentence about the
-// other level. Sentences are only produced when the numbers
-// support them; anything else is omitted rather than hedged.
+// other level. Sentences are only produced when the numbers support them; anything else is
+// omitted rather than hedged.
+//
+// Precision: the simulation's own noise is small, but the estimate's structural error (assumed
+// prices, survey years standing in for yours, plan rules simplified) is roughly ESTIMATE_MARGIN a
+// year. So: a gap under the tie threshold is a tie; a gap under the margin is "slightly ahead ...
+// treat these two as close"; dollar figures in sentences are rounded to the nearest $100 (exact
+// plan rules such as an employer's HSA minimum are quoted exactly) and shares are said as "about
+// N in 10" or rounded percentages.
+
+/**
+ * Structural modelling error of this estimate, in dollars a year: roughly ±$500 (prices assumed
+ * from a survey, other people's years standing in for yours, plan rules simplified). Two plans
+ * whose averages differ by less than this are reported as close, not as a clear winner.
+ */
+export const ESTIMATE_MARGIN = 500;
 
 export interface VerdictPlan {
   id: string;
@@ -17,9 +31,25 @@ export interface VerdictPlan {
   p90: number;
   /** Share of simulated years (0-1) in which this plan was cheapest. */
   winShare: number;
+  /** Whether the plan pays for non-emergency out-of-network care (for the network note); omit to leave the plan out of it. */
+  hasOutOfNetworkCoverage?: boolean;
+  /**
+   * HSA plans whose employer money depends on the employer's minimum own contribution: the
+   * employer's HSA money for the tier as offered (credited only at or above `hsa.minimum`).
+   */
+  employerHsa?: number;
 }
 
 export type VerdictLevel = 'typical' | 'high';
+
+export interface VerdictHsa {
+  /** Your own yearly HSA contribution as priced. */
+  contribution: number;
+  /** Effective rate (0-1) saved on each HSA dollar for the leading plan (saving / contribution). */
+  rate: number;
+  /** The employer's required own contribution, when it sets one. */
+  minimum?: { perPaycheck: number; annual: number };
+}
 
 export interface VerdictInput {
   /** Simulated figures at the level shown (default 'typical'). */
@@ -29,19 +59,25 @@ export interface VerdictInput {
   other?: { level: VerdictLevel; plans: { id: string; name: string; mean: number }[] };
   runs: number;
   /** Tax settings needed for the HSA sentence; omit to skip it. */
-  hsa?: {
-    /** Your own yearly HSA contribution as entered. */
-    contribution: number;
-    /** Effective rate (0-1) saved on each HSA dollar for the leading plan (saving / contribution). */
-    rate: number;
-  };
+  hsa?: VerdictHsa;
+  /** Names of plans whose premium for the tier has not been entered (see `plansMissingPremium`). Non-empty: no verdict. */
+  missingPremiums?: string[];
 }
 
+/** 'tie': gap under the tie threshold; 'close': under ESTIMATE_MARGIN; 'clear': otherwise. */
+export type Closeness = 'tie' | 'close' | 'clear';
+
 export interface Verdict {
-  /** Plan id of the leader (lowest average simulated year), or null with no plans. */
+  /** 'incomplete': inputs are missing (see `missingPremiums`); no plan is ranked. */
+  status: 'ok' | 'incomplete';
+  /** Plans named in an incomplete verdict (empty when ok). */
+  missingPremiums: string[];
+  /** Plan id of the leader (lowest average simulated year), or null with no plans or incomplete inputs. */
   leaderId: string | null;
   /** True when the top two are close enough to call a tie. */
   tie: boolean;
+  /** How far apart the top two are (with fewer than two plans: 'clear'). */
+  closeness: Closeness;
   headline: string;
   /** Supporting sentences, most important first. */
   details: string[];
@@ -49,60 +85,173 @@ export interface Verdict {
   flips: string[];
   /** One sentence on whether the answer holds at the other price level; null when not given or under two plans. */
   robustness: string | null;
+  /** One sentence naming the plans with no out-of-network coverage when the plans compared differ on it; null otherwise. */
+  networkNote: string | null;
 }
 
 const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
-/** Rounded to the nearest $10 below $1,000 and to the nearest $50 above, for prose. */
-const about = (n: number) => money(n < 1000 ? Math.round(n / 10) * 10 : Math.round(n / 50) * 50);
-const pct = (share: number) => {
-  const v = share * 100;
-  if (v > 0 && v < 1) return 'less than 1%';
-  if (v > 99 && v < 100) return 'more than 99%';
-  return `${Math.round(v)}%`;
-};
+/** Exact amount with cents only when there are any ($20, $20.50). */
+const exact = (n: number) =>
+  Number.isInteger(Math.round(n * 100) / 100) ? money(n) : `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Rounded to the nearest $100, for estimates in prose. */
+export const about = (n: number) => money(Math.round(n / 100) * 100);
+
+/** A share (0-1) in words: "virtually all", "more than 9 in 10", "about 6 in 10", "fewer than 1 in 20", "none". */
+export function shareWords(share: number): string {
+  if (!(share > 0)) return 'none';
+  if (share >= 0.995) return 'virtually all';
+  if (share > 0.95) return 'more than 9 in 10';
+  if (share < 0.05) return 'fewer than 1 in 20';
+  return `about ${Math.min(9, Math.max(1, Math.round(share * 10)))} in 10`;
+}
 
 /** Two plans whose averages differ by less than this are a tie: max($100, 1% of the lower one). */
 export function tieThreshold(lowerMean: number): number {
   return Math.max(100, Math.abs(lowerMean) * 0.01);
 }
 
+/** How close two averages are (see `Closeness`). */
+export function closenessOf(gap: number, lowerMean: number): Closeness {
+  if (gap < tieThreshold(lowerMean)) return 'tie';
+  if (gap < ESTIMATE_MARGIN) return 'close';
+  return 'clear';
+}
+
+const MARGIN_CLAUSE = `within this estimate’s margin of roughly ±${money(ESTIMATE_MARGIN)}, so treat these two as close`;
+
+function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** The verdict when inputs are missing: names the plans, ranks nothing. */
+export function incompleteVerdict(missingPremiums: readonly string[]): Verdict {
+  const names = [...missingPremiums];
+  return {
+    status: 'incomplete',
+    missingPremiums: names,
+    leaderId: null,
+    tie: false,
+    closeness: 'clear',
+    headline: `Enter the premium for ${joinNames(names)} to compare the plans.`,
+    details: [`The plans are not ranked yet: a premium that has not been entered would count as $0.`],
+    flips: [],
+    robustness: null,
+    networkNote: null,
+  };
+}
+
+function empty(): Verdict {
+  return { status: 'ok', missingPremiums: [], leaderId: null, tie: false, closeness: 'clear', headline: 'Add a plan to see an estimate.', details: [], flips: [], robustness: null, networkNote: null };
+}
+
+/**
+ * "{Plan} covers no out-of-network care except emergencies; check that your doctors are in its
+ * network." for the plans without out-of-network coverage, when the plans compared differ on it.
+ */
+export function networkNote(plans: readonly Pick<VerdictPlan, 'name' | 'hasOutOfNetworkCoverage'>[]): string | null {
+  const known = plans.filter((p) => typeof p.hasOutOfNetworkCoverage === 'boolean');
+  const without = known.filter((p) => !p.hasOutOfNetworkCoverage).map((p) => p.name);
+  if (without.length === 0 || without.length === known.length) return null;
+  return without.length === 1
+    ? `${without[0]} covers no out-of-network care except emergencies; check that your doctors are in its network.`
+    : `${joinNames(without)} cover no out-of-network care except emergencies; check that your doctors are in their networks.`;
+}
+
+/** Each plan's average if your own HSA contribution were `target` instead of `hsa.contribution` (same simulated years). */
+function meansAtContribution(plans: readonly VerdictPlan[], hsa: VerdictHsa, target: number): Map<string, number> {
+  const min = hsa.minimum?.annual ?? 0;
+  const credited = (own: number, e: number) => (min <= 0 || own + 0.005 >= min ? e : 0);
+  const out = new Map<string, number>();
+  for (const p of plans) {
+    if (!p.hsaEligible) {
+      out.set(p.id, p.mean);
+      continue;
+    }
+    const e = p.employerHsa ?? 0;
+    out.set(p.id, p.mean + (hsa.contribution - target) * hsa.rate + credited(hsa.contribution, e) - credited(target, e));
+  }
+  return out;
+}
+
+function cheapestOf(means: Map<string, number>, plans: readonly VerdictPlan[]): VerdictPlan {
+  return [...plans].sort((a, b) => (means.get(a.id) ?? a.mean) - (means.get(b.id) ?? b.mean))[0];
+}
+
+/**
+ * The HSA "what would change it" sentence (0 or 1): how far your own contribution can drop before
+ * the leader changes, aware of the employer's minimum (below it the employer's HSA money is lost).
+ *  - Lead is an HSA plan, runner-up is not: the linear threshold C - gap / rate. When an employer
+ *    minimum M is met now and the threshold is at or below M, the cliff decides instead: if
+ *    dropping just below M (losing the employer money) changes the leader, say so with M per
+ *    paycheck and per year.
+ *  - Your contribution is below the minimum now: if reaching it (gaining an HSA plan's employer
+ *    money) changes the leader, say so.
+ */
+function hsaFlip(plans: readonly VerdictPlan[], lead: VerdictPlan, next: VerdictPlan, gap: number, hsa: VerdictHsa | undefined): string | null {
+  if (!hsa) return null;
+  const C = Math.max(0, hsa.contribution);
+  const min = hsa.minimum && hsa.minimum.annual > 0 ? hsa.minimum : null;
+  const minText = min ? `${exact(min.annual)} a year (${exact(min.perPaycheck)} a paycheck)` : '';
+  if (min && C + 0.005 < min.annual) {
+    const at = meansAtContribution(plans, hsa, min.annual);
+    const winner = cheapestOf(at, plans);
+    if (winner.id !== lead.id && winner.hsaEligible && (winner.employerHsa ?? 0) > 0) {
+      return `If you put at least ${minText} into the HSA, you would get ${winner.name}’s ${exact(winner.employerHsa!)} employer HSA money and ${winner.name} would come out ahead.`;
+    }
+    return null;
+  }
+  if (!lead.hsaEligible || C <= 0) return null;
+  const linear = !next.hsaEligible && hsa.rate > 0 ? C - gap / hsa.rate : -Infinity;
+  if (min && (lead.employerHsa ?? 0) > 0 && linear <= min.annual) {
+    const below = meansAtContribution(plans, hsa, Math.max(0, min.annual - 0.01));
+    const winner = cheapestOf(below, plans);
+    if (winner.id !== lead.id) {
+      return `If you put less than ${minText} into the HSA, ${lead.name} loses its ${exact(lead.employerHsa!)} employer HSA money and ${winner.name} would come out ahead.`;
+    }
+    return null;
+  }
+  if (linear > 0) return `If you put less than ${about(linear)} a year into the HSA, ${next.name} would come out ahead.`;
+  return null;
+}
+
 export function buildVerdict(input: VerdictInput): Verdict {
+  if (input.missingPremiums && input.missingPremiums.length > 0) return incompleteVerdict(input.missingPremiums);
   const plans = [...input.plans].sort((a, b) => a.mean - b.mean);
-  if (plans.length === 0) return { leaderId: null, tie: false, headline: 'Add a plan to see an estimate.', details: [], flips: [], robustness: null };
+  if (plans.length === 0) return empty();
   const lead = plans[0];
+  const network = networkNote(plans);
   if (plans.length === 1) {
     return {
+      ...empty(),
       leaderId: lead.id,
-      tie: false,
       headline: `${lead.name} would cost about ${about(lead.mean)} in an average year.`,
       details: ['Only one plan is loaded; add another to compare.'],
-      flips: [],
-      robustness: null,
     };
   }
 
   const next = plans[1];
   const gap = next.mean - lead.mean;
-  const tie = gap < tieThreshold(lead.mean);
+  const closeness = closenessOf(gap, lead.mean);
+  const tie = closeness === 'tie';
   const details: string[] = [];
   const flips: string[] = [];
 
-  const headline = tie
-    ? `${lead.name} and ${next.name} are effectively tied: about ${about(lead.mean)} and ${about(next.mean)} in an average year.`
-    : `${lead.name} is likely to cost the least: about ${about(lead.mean)} in an average year, ${about(gap)} less than ${next.name}.`;
+  const headline =
+    closeness === 'tie'
+      ? `${lead.name} and ${next.name} are effectively tied: about ${about(lead.mean)} and ${about(next.mean)} in an average year.`
+      : closeness === 'close'
+        ? `${lead.name} is slightly ahead of ${next.name}: about ${about(lead.mean)} in an average year, ${about(gap)} less, ${MARGIN_CLAUSE}.`
+        : `${lead.name} is likely to cost the least: about ${about(lead.mean)} in an average year, ${about(gap)} less than ${next.name}.`;
 
   // How often it wins, and whether another plan wins more often.
   const mostOften = [...plans].sort((a, b) => b.winShare - a.winShare)[0];
-  const runs = input.runs.toLocaleString('en-US');
   if (mostOften.id === lead.id) {
-    details.push(
-      lead.winShare >= 0.995
-        ? `It was the cheapest plan in every one of ${runs} simulated years.`
-        : `It was the cheapest plan in ${pct(lead.winShare)} of ${runs} simulated years.`
-    );
+    details.push(`It was the cheapest plan in ${shareWords(lead.winShare)} simulated years.`);
   } else {
     details.push(
-      `${mostOften.name} was cheapest more often (${pct(mostOften.winShare)} of ${runs} simulated years against ${pct(lead.winShare)}), but its expensive years cost more, so it loses on average.`
+      `${mostOften.name} was cheapest more often (${shareWords(mostOften.winShare)} simulated years against ${shareWords(lead.winShare)}), but its expensive years cost more, so it loses on average.`
     );
   }
 
@@ -112,21 +261,31 @@ export function buildVerdict(input: VerdictInput): Verdict {
     flips.push(`In a bad year (1 in 10), ${safest.name} would cost less: about ${about(safest.p90)} against ${about(lead.p90)}.`);
   }
 
-  // HSA: the leader's lead depends on the tax saved on your own HSA money.
-  if (!tie && input.hsa && lead.hsaEligible && !next.hsaEligible && input.hsa.contribution > 0 && input.hsa.rate > 0) {
-    const threshold = input.hsa.contribution - gap / input.hsa.rate;
-    if (threshold > 0) {
-      flips.push(`If you put less than ${about(threshold)} a year into the HSA, ${next.name} would come out ahead.`);
-    }
+  // HSA: the leader's lead depends on the tax saved on your own HSA money and the employer's minimum.
+  if (!tie) {
+    const f = hsaFlip(plans, lead, next, gap, input.hsa);
+    if (f) flips.push(f);
   }
 
-  return { leaderId: lead.id, tie, headline, details, flips: flips.slice(0, 2), robustness: robustnessSentence(lead.id, input.other) };
+  return {
+    status: 'ok',
+    missingPremiums: [],
+    leaderId: lead.id,
+    tie,
+    closeness,
+    headline,
+    details,
+    flips: flips.slice(0, 2),
+    robustness: robustnessSentence(lead.id, input.other),
+    networkNote: network,
+  };
 }
 
 /**
  * "The answer is the same if your bills run high." or "If your bills run high, X comes out ahead
- * by about $Y." (worded for typical bills when the high level is shown). A different leader whose
- * lead is within the tie threshold counts as the same answer.
+ * by about $Y." (worded for typical bills when the high level is shown; "slightly ahead" when the
+ * gap is within ESTIMATE_MARGIN). A different leader whose lead is within the tie threshold counts
+ * as the same answer.
  */
 export function robustnessSentence(leaderId: string, other: VerdictInput['other']): string | null {
   if (!other || other.plans.length < 2) return null;
@@ -137,6 +296,7 @@ export function robustnessSentence(leaderId: string, other: VerdictInput['other'
   const mine = sorted.find((p) => p.id === leaderId);
   const gap = mine ? mine.mean - top.mean : 0;
   if (top.id === leaderId || !mine || gap < tieThreshold(top.mean)) return `The answer is the same ${cond}.`;
+  if (gap < ESTIMATE_MARGIN) return `${condCap}, ${top.name} comes out slightly ahead, by about ${about(gap)}, which is within this estimate’s margin.`;
   return `${condCap}, ${top.name} comes out ahead by about ${about(gap)}.`;
 }
 
@@ -150,16 +310,25 @@ export interface PopulationVerdictInput {
   runs: number;
   /** Cheapest plan id in each equal slice of simulated households, lightest to heaviest. */
   cheapestBySlice: string[];
-  hsa?: VerdictInput['hsa'];
+  hsa?: VerdictHsa;
+  /** Names of plans whose premium for the tier has not been entered. Non-empty: no verdict. */
+  missingPremiums?: string[];
 }
 
+/** Where along the households ordered by spending a plan is cheapest. */
+export type CrossoverPosition = 'lightest' | 'moderate' | 'heaviest' | 'lightestOrHeaviest' | 'lightToModerate' | 'moderateToHeavy' | 'spread';
+
 export interface Crossover {
-  /** The plan that comes out ahead in that part of the range. */
+  /** The other plan that is cheapest in part of the range. */
   planId: string;
-  /** 'top': households above the cut; 'bottom': below it. */
-  side: 'top' | 'bottom';
-  /** Share of households (0-100) on that side, as sliced. */
+  /** Share of slices (0-100) in which that plan is cheapest: exactly slices / all slices x 100. */
   share: number;
+  /** Number of slices in which it is cheapest. */
+  slices: number;
+  /** The runs of consecutive slices where it is cheapest: [from, to) slice indices, lightest first. */
+  runs: { from: number; to: number }[];
+  /** Where those slices mostly lie (thirds of the range holding at least 3/4 of them). */
+  position: CrossoverPosition;
 }
 
 /** "roughly the top X%": nearest 5 from 10 up, nearest 1 below (at least 1). */
@@ -167,60 +336,103 @@ export function roundShare(share: number): number {
   return share >= 10 ? Math.round(share / 5) * 5 : Math.max(1, Math.round(share));
 }
 
-function mode(ids: readonly string[]): string {
-  const counts = new Map<string, number>();
-  for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
-  let best = ids[0];
-  counts.forEach((n, id) => {
-    if (n > (counts.get(best) ?? 0)) best = id;
-  });
-  return best;
-}
+const POSITION_BY_THIRDS: Record<string, CrossoverPosition> = {
+  '0': 'lightest',
+  '1': 'moderate',
+  '2': 'heaviest',
+  '0,2': 'lightestOrHeaviest',
+  '0,1': 'lightToModerate',
+  '1,2': 'moderateToHeavy',
+  '0,1,2': 'spread',
+};
+
+export const CROSSOVER_WORDS: Record<CrossoverPosition, string> = {
+  lightest: 'mostly those with the lightest care',
+  moderate: 'mostly those with moderate care',
+  heaviest: 'mostly those with the heaviest care',
+  lightestOrHeaviest: 'mostly those with the lightest or the heaviest care',
+  lightToModerate: 'mostly those with light to moderate care',
+  moderateToHeavy: 'mostly those with moderate to heavy care',
+  spread: 'spread across the range of care',
+};
 
 /**
- * Where another plan takes over from `planId` along the households ordered by spending: the
- * largest run of slices at the heavy end (else the light end) in which `planId` is never the
- * cheapest. Null when `planId` is cheapest at both ends or never cheapest.
+ * Every other plan that is cheapest somewhere along the households ordered by spending, with the
+ * runs of slices where it is cheapest (ends and middle alike), its exact share and where those
+ * slices mostly lie. Largest share first; empty when `planId` is cheapest in every slice.
  */
-export function crossoverFor(planId: string, cheapest: readonly string[]): Crossover | null {
+export function crossoversFor(planId: string, cheapest: readonly string[]): Crossover[] {
   const n = cheapest.length;
-  if (n === 0 || !cheapest.includes(planId)) return null;
-  if (cheapest[n - 1] !== planId) {
-    let k = n;
-    while (k > 0 && cheapest[k - 1] !== planId) k--;
-    return { planId: mode(cheapest.slice(k)), side: 'top', share: ((n - k) * 100) / n };
-  }
-  if (cheapest[0] !== planId) {
-    let k = 0;
-    while (k < n && cheapest[k] !== planId) k++;
-    return { planId: mode(cheapest.slice(0, k)), side: 'bottom', share: (k * 100) / n };
-  }
-  return null;
+  if (n === 0) return [];
+  const byPlan = new Map<string, number[]>();
+  cheapest.forEach((id, i) => {
+    if (id === planId) return;
+    const list = byPlan.get(id) ?? [];
+    list.push(i);
+    byPlan.set(id, list);
+  });
+  const out: Crossover[] = [];
+  byPlan.forEach((idx, id) => {
+    const runs: { from: number; to: number }[] = [];
+    for (const i of idx) {
+      const last = runs[runs.length - 1];
+      if (last && last.to === i) last.to = i + 1;
+      else runs.push({ from: i, to: i + 1 });
+    }
+    const thirds = [0, 0, 0];
+    for (const i of idx) thirds[Math.min(2, Math.floor((i * 3) / n))]++;
+    const order = [0, 1, 2].filter((t) => thirds[t] > 0).sort((a, b) => thirds[b] - thirds[a] || a - b);
+    const chosen: number[] = [];
+    let sum = 0;
+    for (const t of order) {
+      if (sum >= 0.75 * idx.length) break;
+      chosen.push(t);
+      sum += thirds[t];
+    }
+    const position = POSITION_BY_THIRDS[chosen.sort((a, b) => a - b).join(',')];
+    out.push({ planId: id, share: (idx.length * 100) / n, slices: idx.length, runs, position });
+  });
+  return out.sort((a, b) => b.slices - a.slices || a.runs[0].from - b.runs[0].from);
+}
+
+/** The other plan cheapest in the largest part of the range, or null when `planId` is cheapest everywhere. */
+export function crossoverFor(planId: string, cheapest: readonly string[]): Crossover | null {
+  return crossoversFor(planId, cheapest)[0] ?? null;
+}
+
+/** "{Other} comes out ahead for about 40% of households like yours, mostly those with moderate care." */
+export function crossoverSentence(otherName: string, c: Pick<Crossover, 'share' | 'position'>): string {
+  const x = roundShare(c.share);
+  if (x >= 100) return `${otherName} comes out ahead for virtually every household like yours.`;
+  return c.position === 'spread'
+    ? `${otherName} comes out ahead for about ${x}% of households like yours, ${CROSSOVER_WORDS.spread}.`
+    : `${otherName} comes out ahead for about ${x}% of households like yours, ${CROSSOVER_WORDS[c.position]}.`;
 }
 
 /**
- * The population verdict: "{Plan} is cheapest for about N% of households like yours. {Other}
- * comes out ahead if your care lands in roughly the top X%." plus the bad-year and HSA lines when
- * the numbers support them. The plan named first is the one cheapest most often when it also has
- * the lowest average; otherwise the headline says both.
+ * The population verdict: "{Plan} is cheapest for about N in 10 households like yours. {Other}
+ * comes out ahead for about X% of households like yours, mostly those with ... care." plus the
+ * bad-year and HSA lines when the numbers support them. The plan named first is the one cheapest
+ * most often when it also has the lowest average; otherwise the headline says both.
  */
 export function buildPopulationVerdict(input: PopulationVerdictInput): Verdict {
+  if (input.missingPremiums && input.missingPremiums.length > 0) return incompleteVerdict(input.missingPremiums);
   const plans = [...input.plans].sort((a, b) => a.mean - b.mean);
-  if (plans.length === 0) return { leaderId: null, tie: false, headline: 'Add a plan to see an estimate.', details: [], flips: [], robustness: null };
+  if (plans.length === 0) return empty();
   const lead = plans[0];
+  const network = networkNote(plans);
   if (plans.length === 1) {
     return {
+      ...empty(),
       leaderId: lead.id,
-      tie: false,
       headline: `${lead.name} would cost about ${about(lead.mean)} in an average year for households like yours.`,
       details: ['Only one plan is loaded; add another to compare.'],
-      flips: [],
-      robustness: null,
     };
   }
   const next = plans[1];
   const gap = next.mean - lead.mean;
-  const tie = gap < tieThreshold(lead.mean);
+  const closeness = closenessOf(gap, lead.mean);
+  const tie = closeness === 'tie';
   const name = (id: string) => input.plans.find((p) => p.id === id)?.name ?? id;
   const mostOften = [...plans].sort((a, b) => b.winShare - a.winShare)[0];
   const details: string[] = [];
@@ -228,40 +440,38 @@ export function buildPopulationVerdict(input: PopulationVerdictInput): Verdict {
   let headline: string;
   let named: VerdictPlan;
 
-  if (tie) {
+  if (closeness === 'tie') {
     named = mostOften.id === next.id ? next : lead;
     const other = named.id === lead.id ? next : lead;
     headline = `${named.name} and ${other.name} are effectively tied for households like yours: about ${about(named.mean)} and ${about(other.mean)} in an average year.`;
-    details.push(`${named.name} is cheapest for about ${pct(named.winShare)} of households like yours, ${other.name} for about ${pct(other.winShare)}.`);
+    details.push(`${named.name} is cheapest for ${shareWords(named.winShare)} households like yours, ${other.name} for ${shareWords(other.winShare)}.`);
+  } else if (closeness === 'close') {
+    named = lead;
+    headline = `${lead.name} is slightly ahead of ${next.name} for households like yours: about ${about(gap)} a year less on average, ${MARGIN_CLAUSE}.`;
+    details.push(`${lead.name} is cheapest for ${shareWords(lead.winShare)} households like yours, ${next.name} for ${shareWords(next.winShare)}.`);
   } else if (mostOften.id === lead.id) {
     named = lead;
-    headline = lead.winShare >= 0.995 ? `${lead.name} is cheapest for virtually every household like yours.` : `${lead.name} is cheapest for about ${pct(lead.winShare)} of households like yours.`;
+    headline = lead.winShare >= 0.995 ? `${lead.name} is cheapest for virtually every household like yours.` : `${lead.name} is cheapest for ${shareWords(lead.winShare)} households like yours.`;
     details.push(`Its average year is about ${about(lead.mean)}, ${about(gap)} less than ${next.name}.`);
   } else {
     named = mostOften;
-    headline = `${mostOften.name} is cheapest for about ${pct(mostOften.winShare)} of households like yours, but ${lead.name} costs less on average.`;
+    headline = `${mostOften.name} is cheapest for ${shareWords(mostOften.winShare)} households like yours, but ${lead.name} costs less on average.`;
     details.push(`Average year: ${lead.name} about ${about(lead.mean)}, ${mostOften.name} about ${about(mostOften.mean)}, because ${mostOften.name}’s heavy years cost more.`);
   }
 
-  const cross = crossoverFor(named.id, input.cheapestBySlice);
-  if (cross && cross.planId !== named.id) {
-    const x = roundShare(cross.share);
-    details.unshift(
-      x >= 100
-        ? `${name(cross.planId)} comes out ahead in most of the range.`
-        : `${name(cross.planId)} comes out ahead if your care lands in roughly the ${cross.side} ${x}%.`
-    );
-  }
+  // Where along the range other plans come out ahead (ends and middle), largest share first.
+  const crossings = crossoversFor(named.id, input.cheapestBySlice).slice(0, 2);
+  details.unshift(...crossings.map((c) => crossoverSentence(name(c.planId), c)));
 
   // Bad year: a different plan is cheaper in the 1-in-10 year.
   const safest = [...plans].sort((a, b) => a.p90 - b.p90)[0];
   if (safest.id !== lead.id && lead.p90 - safest.p90 >= tieThreshold(safest.p90)) {
     flips.push(`In a bad year (1 in 10), ${safest.name} would cost less: about ${about(safest.p90)} against ${about(lead.p90)}.`);
   }
-  // HSA: the leader's lead depends on the tax saved on your own HSA money.
-  if (!tie && input.hsa && lead.hsaEligible && !next.hsaEligible && input.hsa.contribution > 0 && input.hsa.rate > 0) {
-    const threshold = input.hsa.contribution - gap / input.hsa.rate;
-    if (threshold > 0) flips.push(`If you put less than ${about(threshold)} a year into the HSA, ${next.name} would come out ahead.`);
+  // HSA: the leader's lead depends on the tax saved on your own HSA money and the employer's minimum.
+  if (!tie) {
+    const f = hsaFlip(plans, lead, next, gap, input.hsa);
+    if (f) flips.push(f);
   }
-  return { leaderId: lead.id, tie, headline, details, flips: flips.slice(0, 2), robustness: null };
+  return { status: 'ok', missingPremiums: [], leaderId: lead.id, tie, closeness, headline, details, flips: flips.slice(0, 2), robustness: null, networkNote: network };
 }

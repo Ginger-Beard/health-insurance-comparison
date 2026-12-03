@@ -47,6 +47,12 @@ export function childCount(household: Household): number {
   return household.people.filter(isChild).length;
 }
 
+/** Whether an adult of the household is marked as expecting a baby this plan year. */
+export const expecting = (people: readonly Person[]): boolean => people.some((p) => p.expectingBaby && !isChild(p));
+
+/** The tier that also covers children: the one a newborn usually moves you to (itself when it already does). */
+export const tierWithChildren = (tier: CoverageTier): CoverageTier => (tier === 'employee' ? 'employeeChildren' : tier === 'employeeSpouse' ? 'family' : tier);
+
 /** Describes what a tier requires, for validation messages. */
 export function tierRuleText(tier: CoverageTier): string {
   const adults = adultsForTier(tier);
@@ -60,7 +66,8 @@ export function checkTierConsistency(tier: CoverageTier, people: Person[]): stri
   const adults = people.filter((p) => !isChild(p)).length;
   const kids = people.length - adults;
   const wantAdults = adultsForTier(tier);
-  const kidsOk = tierHasChildren(tier) ? kids >= 1 && kids <= MAX_CHILDREN : kids === 0;
+  // While an adult is expecting, a children tier may list no child yet (the baby is the child).
+  const kidsOk = tierHasChildren(tier) ? kids >= (expecting(people) ? 0 : 1) && kids <= MAX_CHILDREN : kids === 0;
   if (adults === wantAdults && kidsOk) return null;
   return `tier "${tier}" covers ${tierRuleText(tier)}, but the household lists ${adults} adult${adults === 1 ? '' : 's'} and ${kids} child${kids === 1 ? '' : 'ren'}`;
 }
@@ -91,7 +98,10 @@ export function syncPeople(people: Person[], tier: CoverageTier, numChildren: nu
   const adults = people.filter((p) => !isChild(p));
   const kids = people.filter(isChild);
   const wantAdults = adultsForTier(tier);
-  const wantKids = tierHasChildren(tier) ? Math.min(MAX_CHILDREN, Math.max(1, Math.floor(numChildren) || 1)) : 0;
+  // While an adult (kept for this tier) is expecting, a children tier may have no child yet.
+  const minKids = expecting(adults.slice(0, wantAdults)) ? 0 : 1;
+  const wanted = Math.floor(numChildren);
+  const wantKids = tierHasChildren(tier) ? Math.min(MAX_CHILDREN, Math.max(minKids, Number.isFinite(wanted) ? wanted : minKids)) : 0;
 
   const outAdults = adults.slice(0, wantAdults);
   while (outAdults.length < wantAdults) {

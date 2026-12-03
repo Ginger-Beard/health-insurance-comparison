@@ -10,14 +10,90 @@ import type {
   WorkspaceOptions,
 } from './schema';
 import { HEALTHCARE_FSA_MAX, pregnancyBundle } from './defaults';
-import { estimateRates, preTaxSavings, taxLimitsFor } from './tax';
+import { priceTableFor } from '../data/prices';
+import { doctorFeeShares } from './surveyTables';
+import type { DoctorFeeMeasureKey } from './surveyTables';
+import { acaOopLimitsFor, estimateRates, preTaxSavings, taxLimitsFor } from './tax';
 import type { TaxPart, TaxProfile } from './tax';
+import { resolveHsa } from './hsa';
+import type { HsaResolution, HsaSettings } from './hsa';
 
 /** Everything besides the plan and the people that changes a plan's cost. */
 export interface CalcOptions extends WorkspaceOptions {
   tier: CoverageTier;
   /** From the plan set: 24 = semi-monthly, 26 = bi-weekly, 12 = monthly. */
   paychecksPerYear: number;
+  /**
+   * Your HSA settings, so the engine can tell whether the employer's HSA money is credited (it
+   * may require a minimum own contribution) and price your own contribution (clamped to the legal
+   * maximum). `calcOptionsFor` always fills it; `simulate` and `simulatePopulation` fill it from
+   * their tax options when absent. Without it (direct engine calls in tests) the employer money is
+   * always credited and `applyTaxes` reads `tax.hsaContribution` as a custom amount, still clamped.
+   */
+  hsa?: HsaSettings & { planYear?: number; holderAge?: number };
+  /**
+   * The most any one person pays on a multi-person tier, whatever the plan's family rules: the ACA
+   * self-only maximum annual limitation on cost sharing. undefined (the usual case): looked up for
+   * `hsa.planYear` (`acaOopLimitsFor`; no plan year = the newest bundled figure; no figure at or
+   * before the plan year = no cap). null: no such cap (tests). A number: that cap.
+   */
+  perPersonOopLimit?: number | null;
+  /**
+   * Doctor part of facility bills by kind of event (the survey's `doctorFeeShare`), used for cost
+   * shares that send doctor fees to the deductible (`doctorFees`) without a typed share.
+   * `calcOptionsFor` fills it for the workspace's region; when absent, the national figures of the
+   * price table for `hsa.planYear` are used.
+   */
+  doctorFeeShares?: Partial<Record<DoctorFeeMeasureKey, number>>;
+}
+
+/** The doctor-fee shares the options resolve to (national figures when the options carry none). */
+export function resolvedDoctorFeeShares(options: Pick<CalcOptions, 'doctorFeeShares' | 'hsa'>): Partial<Record<DoctorFeeMeasureKey, number>> {
+  return options.doctorFeeShares ?? doctorFeeShares(priceTableFor(options.hsa?.planYear), null);
+}
+
+/** Which doctor-fee measure a service's facility bill uses (null: none). */
+export function doctorFeeKeyFor(service: ServiceKey, category: Category): DoctorFeeMeasureKey | null {
+  if (service === 'emergencyRoom') return 'erVisitNotAdmitted';
+  if (service === 'inpatient') return category === 'maternity' || category === 'birth' ? 'deliveryStay' : 'inpatientStayNonChildbirth';
+  if (service === 'outpatientSurgery') return 'outpatientSurgery';
+  return null;
+}
+
+/**
+ * The doctor part of one item's bill on a copay or per-day-copay share: the typed
+ * `deductibleShare`, else the survey share when the share says doctor fees go to the deductible.
+ * `rate` = what you pay of the doctor part after the deductible. `fromSurvey` marks a survey share.
+ */
+export function doctorPart(share: CostShare, key: DoctorFeeMeasureKey | null, shares: Partial<Record<DoctorFeeMeasureKey, number>>): { share: number; rate: number; fromSurvey: boolean } | null {
+  if (share.kind !== 'copay' && share.kind !== 'perDayCopay') return null;
+  const rate = Math.max(0, Math.min(1, share.doctorFees?.rate ?? 0));
+  if (share.deductibleShare !== undefined && share.deductibleShare > 0) return { share: Math.min(1, share.deductibleShare), rate, fromSurvey: false };
+  if (!share.doctorFees || !key) return null;
+  const s = shares[key];
+  return s !== undefined && s > 0 ? { share: Math.min(1, s), rate, fromSurvey: true } : null;
+}
+
+/** The ACA per-person cap the options resolve to (Infinity for none). */
+export function perPersonOopCap(options: Pick<CalcOptions, 'perPersonOopLimit' | 'hsa'>): number {
+  const v = options.perPersonOopLimit === undefined ? (acaOopLimitsFor(options.hsa?.planYear)?.selfOnly ?? null) : options.perPersonOopLimit;
+  return v === null || !Number.isFinite(v) || v < 0 ? Infinity : v;
+}
+
+/**
+ * Combine hospital stay lengths when stays are added to a person's year: the stays already on
+ * file (`prevStays` of `prevDays` nights) plus `addedStays` of `addedDays` nights. The usage shape
+ * has one stay length per person, so the result is the average length, which keeps the total
+ * nights exact (7 + 2 nights = 2 stays of 4.5). Nights, the per-day prices and per-year day limits
+ * are therefore exact; only a per-stay day cap is approximate (it is applied to the average
+ * stay). Taking the longer stay instead would price a planned 7-night stay plus a random 2-night
+ * stay as two 7-night stays. With no stays on file the added length is used as is. Adding stays
+ * never lowers a cost (n x min(average, cap) >= (n-1) x min(previous, cap)).
+ */
+export function combineStayLength(prevStays: number, prevDays: number, addedStays: number, addedDays: number): number {
+  if (!(addedStays > 0)) return prevDays;
+  if (!(prevStays > 0)) return addedDays;
+  return (prevStays * prevDays + addedStays * addedDays) / (prevStays + addedStays);
 }
 
 /** One covered person as the engine sees them. `Person` from the schema satisfies this. */
@@ -26,7 +102,7 @@ export interface CalcPerson {
   usage: PersonUsage;
 }
 
-export type Category = 'visits' | 'hospital' | 'diagnostics' | 'prescriptions' | 'maternity';
+export type Category = 'visits' | 'hospital' | 'diagnostics' | 'prescriptions' | 'maternity' | 'birth';
 
 export const categoryLabels: Record<Category, string> = {
   visits: 'Office visits & therapy',
@@ -34,6 +110,7 @@ export const categoryLabels: Record<Category, string> = {
   diagnostics: 'Labs & imaging',
   prescriptions: 'Prescriptions',
   maternity: 'Maternity',
+  birth: 'Childbirth and newborn care',
 };
 
 export interface LineItem {
@@ -62,7 +139,10 @@ export interface PersonResult {
   deductiblePaid: number;
   /** Sum of line items before the out-of-pocket maximum. */
   uncappedTotal: number;
-  /** After this person's individual out-of-pocket maximum (when it applies). */
+  /**
+   * After this person's own cap: the plan's individual out-of-pocket maximum (employee-only, or an
+   * embedded family plan) and, on any multi-person tier, the ACA self-only limit (aggregate plans too).
+   */
   total: number;
   hitIndividualOopMax: boolean;
 }
@@ -83,8 +163,21 @@ export interface PlanResult {
   oopMaxSavings: number;
   totalOutOfPocket: number;
   hitFamilyOopMax: boolean;
+  /** Coverage tier the result was priced for. */
+  tier: CoverageTier;
+  /** The plan's employer HSA (or HRA) money for the tier, as offered. */
+  employerHSANominal: number;
+  /**
+   * Employer HSA money actually credited: the nominal amount, or 0 on an HSA plan whose employer
+   * requires a minimum own contribution that yours does not meet. This is the amount subtracted
+   * below ("employer HSA" in every formula means this credited amount).
+   */
   employerHSAContribution: number;
-  /** Premiums + out-of-pocket − employer HSA money. */
+  /** employerHSANominal - employerHSAContribution: employer money you would forfeit. */
+  employerHSAForfeited: number;
+  /** How your own HSA contribution was resolved (null when the options carried no HSA settings). */
+  hsa: HsaResolution | null;
+  /** Premiums + out-of-pocket − employer HSA money credited. */
   netCost: number;
   /** Net cost in a year with no care at all. */
   bestCase: number;
@@ -107,6 +200,51 @@ interface RawItem {
   priceKey: keyof PriceAssumptions;
   /** Whether the unit price is this plan's network price or an assumed one. */
   priceSource?: 'network' | 'assumed';
+  /** Doctor part of the bill that goes to the deductible on a copay share (see `doctorPart`). */
+  pro?: { share: number; rate: number; fromSurvey: boolean };
+  /** The doctor-fee measure of the bill (default from the service, `doctorFeeKeyFor`). */
+  doctorFeeKey?: DoctorFeeMeasureKey;
+}
+
+/** The plain-words note added to a line whose doctor fees go to the deductible. */
+export function doctorFeeNote(pro: { share: number; rate: number; fromSurvey: boolean }): string {
+  const pctText = `${Math.round(pro.share * 100)}% of the bill`;
+  const after = pro.rate > 0 ? `, then ${Math.round(pro.rate * 100)}%` : '';
+  return pro.fromSurvey ? `doctor fees, about ${pctText}, toward the deductible${after}` : `doctor fees (${pctText}, as entered) toward the deductible${after}`;
+}
+
+/** Attach each copay item's doctor part and say so in its rule. */
+function withDoctorParts(items: RawItem[], options: CalcOptions): RawItem[] {
+  const shares = resolvedDoctorFeeShares(options);
+  return items.map((item) => {
+    const pro = doctorPart(item.share, item.doctorFeeKey ?? doctorFeeKeyFor(item.service, item.category), shares);
+    if (!pro) return item;
+    return { ...item, pro, rule: `${item.rule ?? describeShare(item.share)}; ${doctorFeeNote(pro)}` };
+  });
+}
+
+/**
+ * A cost share with the deductible waived (listed preventive medicines on a plan that pays them
+ * before the deductible): coinsurance becomes the same percentage from the first dollar, a copay
+ * after the deductible a plain copay, a specialty share applies without the deductible.
+ */
+export function waiveDeductible(share: CostShare): CostShare {
+  switch (share.kind) {
+    case 'coinsurance':
+      return { kind: 'copayPlusCoinsurance', copay: 0, rate: share.rate };
+    case 'copayAfterDeductible':
+      return { kind: 'copay', amount: share.amount };
+    case 'specialty':
+      return { ...share, afterDeductible: false };
+    case 'copay':
+      return { kind: 'copay', amount: share.amount };
+    case 'perDayCopay': {
+      const { deductibleShare: _d, doctorFees: _f, ...rest } = share;
+      return rest;
+    }
+    default:
+      return share;
+  }
 }
 
 const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
@@ -138,13 +276,13 @@ function evaluate(
   const allowed = quantity * unitPrice;
   switch (share.kind) {
     case 'copay': {
-      // With a professional-fee share, the copay is charged against the facility part of the bill
-      // only, so copay + deductible portion can never exceed the bill itself.
-      const proShare = share.deductibleShare ?? 0;
+      // With a doctor-fee part, the copay is charged against the facility part of the bill only,
+      // so copay + deductible portion can never exceed the bill itself.
+      const proShare = item.pro?.share ?? 0;
       return {
         fixed: quantity * Math.min(share.amount, unitPrice * (1 - proShare)),
         deductibleSubject: allowed * proShare,
-        afterDeductible: 0,
+        afterDeductible: allowed * proShare * (item.pro?.rate ?? 0),
       };
     }
     case 'copayPlusCoinsurance': {
@@ -152,8 +290,9 @@ function evaluate(
       return { fixed: quantity * (copay + share.rate * (unitPrice - copay)), deductibleSubject: 0, afterDeductible: 0 };
     }
     case 'perDayCopay': {
-      const proShare = share.deductibleShare ?? 0;
+      const proShare = item.pro?.share ?? 0;
       const deductibleSubject = allowed * proShare;
+      const afterDeductible = deductibleSubject * (item.pro?.rate ?? 0);
       // Copays are charged against the facility part of the bill only.
       const facilityPerStay = unitPrice * (1 - proShare);
       if (share.perYear) {
@@ -161,10 +300,10 @@ function evaluate(
         const totalDays = quantity * (item.days ?? 1);
         const billableDays = Math.min(totalDays, Math.max(0, share.maxDays - ctx.inpatientDaysUsed));
         ctx.inpatientDaysUsed += totalDays;
-        return { fixed: Math.min(share.amount * billableDays, quantity * facilityPerStay), deductibleSubject, afterDeductible: 0 };
+        return { fixed: Math.min(share.amount * billableDays, quantity * facilityPerStay), deductibleSubject, afterDeductible };
       }
       const perStay = Math.min(share.amount * Math.min(item.days ?? 1, share.maxDays), facilityPerStay);
-      return { fixed: quantity * perStay, deductibleSubject, afterDeductible: 0 };
+      return { fixed: quantity * perStay, deductibleSubject, afterDeductible };
     }
     case 'coinsurance':
       return { fixed: 0, deductibleSubject: allowed, afterDeductible: allowed * share.rate };
@@ -279,7 +418,10 @@ function buildItems(plan: PlanDoc, person: PersonUsage, prices: PriceAssumptions
  * through the year, so the share of each bill that falls before/after the deductible is
  * the same for every service. Family coverage follows `plan.familyAccumulation`: "embedded"
  * (each person has their own individual deductible and out-of-pocket max inside the family
- * ones) or "aggregate" (the family amounts apply to everyone together, with no individual cap).
+ * ones) or "aggregate" (the family amounts apply to everyone together). On any multi-person tier
+ * no one person pays more than the ACA self-only maximum annual limitation on cost sharing
+ * (`perPersonOopCap`), even on an aggregate plan; what a person would owe above their cap does not
+ * count toward the family maximum.
  * Premium and employer HSA come from the plan for `options.tier`.
  */
 export function calculatePlanCost(
@@ -295,7 +437,7 @@ export function calculatePlanCost(
     plan,
     people.map((person) => ({
       name: person.name,
-      items: buildItems(plan, person.usage, planPrices, options).map((item) => ({
+      items: withDoctorParts(buildItems(plan, person.usage, planPrices, options), options).map((item) => ({
         ...item,
         priceSource: networkKeys.has(item.priceKey) ? ('network' as const) : ('assumed' as const),
       })),
@@ -326,6 +468,10 @@ export interface Bill {
   label?: string;
   /** Where the price came from (default 'assumed'). */
   priceSource?: 'network' | 'assumed';
+  /** Which doctor-fee share applies to this facility bill (default from the service). */
+  doctorFeeKey?: DoctorFeeMeasureKey;
+  /** A fill on the preventive-medicine list: before the deductible on plans that pay those first. */
+  preventiveList?: boolean;
 }
 
 export interface BillsPerson {
@@ -393,15 +539,22 @@ function billItems(plan: PlanDoc, bills: readonly Bill[], options: CalcOptions):
       share = plan.tier1![service];
       rule = `${describeShare(share)} (Tier 1 provider)`;
     }
+    // Listed preventive medicines on a plan that pays them before the deductible.
+    const waived = !!bill.preventiveList && !!plan.preventiveRxBeforeDeductible;
+    const waivedNote = ' (preventive-list medicine, before the deductible)';
     if (options.mailOrder && (service === 'rxGeneric' || service === 'rxPreferred' || service === 'rxNonPreferred')) {
-      const mail = plan.mailOrder[service];
+      const mail = waived ? waiveDeductible(plan.mailOrder[service]) : plan.mailOrder[service];
       const fills = quantity / 3;
-      items.push({ service, category, label: `${label} (90-day mail order)`, quantity: fills, unitPrice: allowed / fills, share: mail, priceKey: service, priceSource, rule: `${describeShare(mail)} per 90-day supply` });
+      items.push({ service, category, label: `${label} (90-day mail order)`, quantity: fills, unitPrice: allowed / fills, share: mail, priceKey: service, priceSource, rule: `${describeShare(mail)} per 90-day supply${waived ? waivedNote : ''}` });
       continue;
     }
+    if (waived) {
+      share = waiveDeductible(share);
+      rule = `${describeShare(share)}${waivedNote}`;
+    }
     const days = service === 'inpatient' ? Math.max(1, (bill.nights ?? 0) / quantity) : undefined;
-    const priceKey: keyof PriceAssumptions = service === 'inpatient' ? (category === 'maternity' ? 'delivery' : 'inpatientPerDay') : service;
-    items.push({ service, category, label, quantity, unitPrice: allowed / quantity, share, priceKey, priceSource, ...(days !== undefined ? { days } : {}), ...(rule ? { rule } : {}) });
+    const priceKey: keyof PriceAssumptions = service === 'inpatient' ? (category === 'maternity' || category === 'birth' ? 'delivery' : 'inpatientPerDay') : service;
+    items.push({ service, category, label, quantity, unitPrice: allowed / quantity, share, priceKey, priceSource, ...(days !== undefined ? { days } : {}), ...(rule ? { rule } : {}), ...(bill.doctorFeeKey ? { doctorFeeKey: bill.doctorFeeKey } : {}) });
   }
   return items;
 }
@@ -414,7 +567,7 @@ function billItems(plan: PlanDoc, bills: readonly Bill[], options: CalcOptions):
 export function calculatePlanCostFromBills(plan: PlanDoc, people: readonly BillsPerson[], options: CalcOptions): PlanResult {
   return priceItems(
     plan,
-    people.map((p) => ({ name: p.name, items: billItems(plan, p.bills, options) })),
+    people.map((p) => ({ name: p.name, items: withDoctorParts(billItems(plan, p.bills, options), options) })),
     options
   );
 }
@@ -422,7 +575,11 @@ export function calculatePlanCostFromBills(plan: PlanDoc, people: readonly Bills
 /** The shared engine: items per person -> a plan result. */
 function priceItems(plan: PlanDoc, people: readonly { name: string; items: RawItem[] }[], options: CalcOptions): PlanResult {
   const premiumPerPaycheck = plan.premiumPerPaycheck[options.tier];
-  const employerHSAContribution = plan.employerHSA[options.tier];
+  const hsa = options.hsa
+    ? resolveHsa(plan, options.hsa, { tier: options.tier, paychecksPerYear: options.paychecksPerYear, planYear: options.hsa.planYear, holderAge: options.hsa.holderAge })
+    : null;
+  const employerHSANominal = Math.max(0, plan.employerHSA[options.tier] || 0);
+  const employerHSAContribution = hsa ? hsa.employerCredited : employerHSANominal;
   const isFamily = options.tier !== 'employee';
   const aggregate = isFamily && plan.familyAccumulation === 'aggregate';
   const deductibleLimit = isFamily ? plan.deductibleFamily : plan.deductibleIndividual;
@@ -437,12 +594,24 @@ function priceItems(plan: PlanDoc, people: readonly { name: string; items: RawIt
     return { person, items, parts, subject, fixed };
   });
 
+  // Each person's own out-of-pocket cap. Employee-only: the plan's individual maximum. Any
+  // multi-person tier: the ACA self-only limit, and on an embedded plan also the plan's individual
+  // maximum (whichever is lower).
+  const acaCap = isFamily ? perPersonOopCap(options) : Infinity;
+  const personCap = aggregate ? acaCap : Math.min(plan.oopMaxIndividual, acaCap);
+
   // How much of the deductible each person pays.
-  const totalSubject = evaluated.reduce((sum, e) => sum + e.subject, 0);
   let deductiblePaid: number[];
   if (aggregate) {
-    const paid = Math.min(totalSubject, deductibleLimit);
-    deductiblePaid = evaluated.map((e) => (totalSubject > 0 ? (paid * e.subject) / totalSubject : 0));
+    // The family deductible is shared pro rata, by each person's deductible-eligible bills but no
+    // more than they can still pay below their own cap after their copays (the same bound as the
+    // embedded case below). Without it, care added for someone already at their cap would take
+    // a larger share of the family deductible, which costs them nothing, and lower everyone
+    // else's share. Without an ACA cap the bound never binds, as before.
+    const room = evaluated.map((e) => Math.min(e.subject, Math.max(0, personCap - e.fixed)));
+    const totalRoom = room.reduce((a, b) => a + b, 0);
+    const paid = Math.min(totalRoom, deductibleLimit);
+    deductiblePaid = room.map((r) => (totalRoom > 0 ? (paid * r) / totalRoom : 0));
   } else {
     // A person's deductible credit can't exceed what they can still pay before their own
     // out-of-pocket max once their copays are counted. Without this bound, someone already
@@ -450,7 +619,7 @@ function priceItems(plan: PlanDoc, people: readonly { name: string; items: RawIt
     // nothing and shrink everyone else's share of the family deductible, so adding care for
     // that person could lower the family's total cost.
     deductiblePaid = evaluated.map((e) =>
-      Math.min(e.subject, plan.deductibleIndividual, Math.max(0, plan.oopMaxIndividual - e.fixed))
+      Math.min(e.subject, plan.deductibleIndividual, Math.max(0, personCap - e.fixed))
     );
     const sum = deductiblePaid.reduce((a, b) => a + b, 0);
     if (isFamily && sum > deductibleLimit) {
@@ -458,7 +627,7 @@ function priceItems(plan: PlanDoc, people: readonly { name: string; items: RawIt
     }
   }
 
-  const categoryTotals: Record<Category, number> = { visits: 0, hospital: 0, diagnostics: 0, prescriptions: 0, maternity: 0 };
+  const categoryTotals: Record<Category, number> = { visits: 0, hospital: 0, diagnostics: 0, prescriptions: 0, maternity: 0, birth: 0 };
 
   const peopleResults: PersonResult[] = evaluated.map((e, i) => {
     const beforeFraction = e.subject > 0 ? deductiblePaid[i] / e.subject : 0;
@@ -482,7 +651,7 @@ function priceItems(plan: PlanDoc, people: readonly { name: string; items: RawIt
       };
     });
     const uncappedTotal = items.reduce((sum, it) => sum + it.cost, 0);
-    const individualCap = aggregate ? Infinity : plan.oopMaxIndividual;
+    const individualCap = personCap;
     const total = Math.min(uncappedTotal, individualCap);
     return {
       name: e.person.name,
@@ -512,7 +681,11 @@ function priceItems(plan: PlanDoc, people: readonly { name: string; items: RawIt
     oopMaxSavings: uncappedOutOfPocket - totalOutOfPocket,
     totalOutOfPocket,
     hitFamilyOopMax: afterIndividualCaps >= oopMaxLimit,
+    tier: options.tier,
+    employerHSANominal,
     employerHSAContribution,
+    employerHSAForfeited: employerHSANominal - employerHSAContribution,
+    hsa,
     netCost: annualPremiums + totalOutOfPocket - employerHSAContribution,
     bestCase: annualPremiums - employerHSAContribution,
     worstCase: annualPremiums + oopMaxLimit - employerHSAContribution,
@@ -558,7 +731,7 @@ export interface TaxResult {
 export function effectiveRatePercents(tax: TaxOptions, planYear?: number, people?: number): { federal: number; state: number; payroll: number; local: number } {
   const local = Math.max(0, Math.min(100, tax.localRate ?? 0));
   if (tax.mode === 'estimate') {
-    const e = estimateRates({ income: tax.income, filingStatus: tax.filingStatus, state: tax.state, planYear, people, stateRateOverride: stateOverride(tax) });
+    const e = estimateRates({ income: tax.income, filingStatus: tax.filingStatus, state: tax.state, planYear, people, stateRateOverride: stateOverride(tax), ownWages: tax.ownWages });
     return { federal: e.federal * 100, state: e.state * 100, payroll: (e.socialSecurity + e.medicare) * 100, local };
   }
   return { federal: tax.federalRate, state: tax.stateRate, payroll: tax.payrollRate, local };
@@ -579,6 +752,7 @@ export function taxProfile(tax: TaxOptions, planYear?: number, people?: number):
     people,
     localRate: Math.max(0, Math.min(100, tax.localRate ?? 0)) / 100,
     stateRateOverride: stateOverride(tax),
+    ownWages: tax.ownWages,
   };
 }
 
@@ -595,7 +769,17 @@ export function taxProfile(tax: TaxOptions, planYear?: number, people?: number):
  */
 export function applyTaxes(plan: PlanDoc, result: PlanResult, tax: TaxOptions, planYear?: number): TaxResult {
   const premiumAmount = result.annualPremiums;
-  const hsaAmount = plan.hsaEligible ? Math.max(0, tax.hsaContribution) : 0;
+  // Your own HSA money: as resolved by the engine (choice, employer minimum, legal cap), or, for a
+  // result priced without HSA settings, the typed amount clamped to [0, legal limit - employer money].
+  const hsaAmount = !plan.hsaEligible
+    ? 0
+    : result.hsa
+      ? result.hsa.ownAnnual
+      : resolveHsa(
+          { hsaEligible: true, employerHSA: { employee: 0, employeeSpouse: 0, employeeChildren: 0, family: 0, [result.tier]: result.employerHSAContribution } },
+          { hsaChoice: 'custom', hsaContribution: tax.hsaContribution, employerHsaMinPerPaycheck: { employee: 0, employeeSpouse: 0, employeeChildren: 0, family: 0 } },
+          { tier: result.tier, paychecksPerYear: 0, planYear }
+        ).ownAnnual;
   const fsaAmount = plan.hsaEligible || !tax.enabled ? 0 : Math.max(0, Math.min(tax.fsaContribution, planYear === undefined ? HEALTHCARE_FSA_MAX : taxLimitsFor(planYear).healthFsaLimit));
 
   let premiumRate = 0;

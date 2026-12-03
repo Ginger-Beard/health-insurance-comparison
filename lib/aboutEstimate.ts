@@ -9,12 +9,15 @@
 //  - the tax settings and the bundled tax data.
 // Nothing here names an employer or insurer: plan names come from the data.
 
+import { NEWBORN_DEFAULTS } from './defaults';
+import { trendPercent } from './trend';
+import type { TrendSummary } from './trend';
 import { effectiveRatePercents } from './calculator';
 import type { PriceBook } from './priceBasis';
 import type { PlanDoc, PriceAssumptions, PriceLevel, SbcExampleKey, SbcRow, ServiceKey, TaxOptions } from './schema';
 import type { CensusRegion } from './surveyTables';
 import { PRICE_KEYS, SERVICE_KEYS } from './schema';
-import { stateTreatment, taxData, taxDataFor } from './tax';
+import { asksOwnWages, socialSecurityWages, stateTreatment, taxData, taxDataFor } from './tax';
 
 // ---------------------------------------------------------------------------
 // Small text helpers
@@ -103,9 +106,21 @@ function whoLabel(names: readonly string[], allPlans: readonly PlanDoc[]): strin
 const EMBEDDED_WHY = 'each person has their own deductible and out-of-pocket limit inside the family ones';
 const AGGREGATE_WHY = 'the whole family deductible must be met before the plan pays for anyone';
 
-/** One sentence on embedded vs aggregate family deductibles. */
-export function familyStyleText(plans: readonly PlanDoc[]): string {
+/**
+ * One sentence on embedded vs aggregate family deductibles. With an aggregate plan and
+ * `perPersonCap` (the ACA self-only limit, `taxLimitsFor(planYear).acaMaxOopSelfOnly`) a second
+ * sentence says no one person pays more than it.
+ */
+export function familyStyleText(plans: readonly PlanDoc[], perPersonCap?: { amount: number; year: number } | null): string {
   if (!plans.length) return '';
+  const base = familyStyleBase(plans);
+  const anyAggregate = plans.some((p) => p.familyAccumulation === 'aggregate');
+  return anyAggregate && perPersonCap
+    ? `${base} Even then, no one person pays more than ${dollars(perPersonCap.amount)} a year, the federal limit for ${perPersonCap.year}.`
+    : base;
+}
+
+function familyStyleBase(plans: readonly PlanDoc[]): string {
   const embedded = plans.filter((p) => p.familyAccumulation === 'embedded').map((p) => p.name);
   const aggregate = plans.filter((p) => p.familyAccumulation === 'aggregate').map((p) => p.name);
   if (!aggregate.length) {
@@ -127,13 +142,18 @@ const FILING_LABELS: Record<TaxOptions['filingStatus'], string> = {
   headOfHousehold: 'head of household',
 };
 
-/** Sentences describing how taxes are counted, or null when tax savings are off. */
-export function taxText(tax: TaxOptions, plans: readonly PlanDoc[], planYear?: number, people?: number): string[] | null {
+/**
+ * Sentences describing how taxes are counted, or null when tax savings are off. `ownHsaAnnual`: your
+ * own HSA contribution as priced (`workspaceHsa(ws, plan).ownAnnual` in lib/comparison.ts, which
+ * resolves the HSA choice); without it, 0 for the 'none' choice and the typed amount otherwise.
+ */
+export function taxText(tax: TaxOptions, plans: readonly PlanDoc[], planYear?: number, people?: number, ownHsaAnnual?: number): string[] | null {
   if (!tax.enabled) return null;
   const out: string[] = [];
   const hsaPlans = plans.filter((p) => p.hsaEligible).map((p) => p.name);
   const fsaPlans = plans.filter((p) => !p.hsaEligible).map((p) => p.name);
-  const hsa = hsaPlans.length > 0 && tax.hsaContribution > 0;
+  const ownHsa = ownHsaAnnual ?? (tax.hsaChoice === 'none' ? 0 : Math.max(0, tax.hsaContribution));
+  const hsa = hsaPlans.length > 0 && ownHsa > 0;
   const fsa = fsaPlans.length > 0 && tax.fsaContribution > 0;
   const what = joinNames(['premiums', ...(hsa ? ['your HSA contribution'] : []), ...(fsa ? ['your FSA election'] : [])]);
   const r = effectiveRatePercents(tax, planYear, people);
@@ -148,8 +168,12 @@ export function taxText(tax: TaxOptions, plans: readonly PlanDoc[], planYear?: n
       }): the tax on that income minus the tax on it less the pre-tax amounts, using the full federal ${own ? 'schedule' : stateName ? `and ${stateName} schedules` : 'schedule'}, so an amount that crosses a bracket edge is taxed at both rates. At that income the top rates are federal ${pct(r.federal)}, state ${pct(r.state)}, Social Security and Medicare ${pct(r.payroll)}.`
     );
     const base = (planYear === undefined ? taxData.raw : taxDataFor(planYear).data).payroll.socialSecurityWageBase;
+    const ssWages = socialSecurityWages({ income: tax.income, filingStatus: tax.filingStatus, planYear, ownWages: tax.ownWages });
+    const ownPay = tax.ownWages !== undefined && asksOwnWages(tax.filingStatus, tax.income, planYear);
     out.push(
-      tax.income >= base
+      ownPay
+        ? `Social Security tax is worked out on your own pay of ${dollars(ssWages)}, ${ssWages >= base ? `at or above the ${dollars(base)} wage base, so the deductions from your paycheck save no Social Security tax` : `below the ${dollars(base)} wage base, so the deductions from your paycheck also save Social Security tax (only on the part below the wage base when they cross it)`}; income tax and Medicare use the household income.`
+        : tax.income >= base
         ? `Treated as one earner's wages, that income is at or above the ${dollars(base)} Social Security wage base, so only Medicare tax is saved on pre-tax deductions.`
         : `Treated as one earner's wages, that income is below the ${dollars(base)} Social Security wage base, so pre-tax deductions also save Social Security tax (only on the part below the wage base when they cross it).`
     );
@@ -178,7 +202,7 @@ export function taxText(tax: TaxOptions, plans: readonly PlanDoc[], planYear?: n
   if (r.local > 0) out.push('The local rate is applied to premiums, HSA contributions and FSA elections alike; some local taxes do not exempt these amounts.');
   if (hsa) {
     out.push(
-      `On ${joinNames(hsaPlans)}, your own ${dollars(tax.hsaContribution)} HSA contribution (assumed to go through payroll) is counted only for the tax it saves: the money stays yours, so it isn't a cost.`
+      `On ${joinNames(hsaPlans)}, your own ${dollars(ownHsa)} HSA contribution (assumed to go through payroll) is counted only for the tax it saves: the money stays yours, so it isn't a cost.`
     );
   }
   if (fsa) {
@@ -397,15 +421,47 @@ export function notIncludedGroups(plans: readonly PlanDoc[]): AboutGroup[] {
 // ---------------------------------------------------------------------------
 
 /** Extra "Notes for this plan" lines from the SBC: its coverage examples and visit caps. */
-export function planSbcNotes(plan: PlanDoc): string[] {
+export function planSbcNotes(plan: PlanDoc, opts: { limits?: boolean } = {}): string[] {
   const s = plan.sbc;
   if (!s) return [];
   const out: string[] = [];
   for (const e of s.examples ?? []) {
     out.push(`SBC coverage example, ${lowerFirst(SBC_EXAMPLE_LABELS[e.key])}: ${dollars(e.totalCost)} total cost, you pay ${dollars(e.youPay)}.`);
   }
-  for (const l of s.limits ?? []) out.push(`SBC limit, ${lowerFirst(SERVICE_SHORT_LABELS[l.service])}: ${capFirst(l.text)}`);
+  for (const l of s.limits ?? []) {
+    if (opts.limits === false && isVisitCap(l.text)) continue;
+    out.push(`SBC limit, ${lowerFirst(SERVICE_SHORT_LABELS[l.service])}: ${capFirst(l.text)}`);
+  }
   return out;
+}
+
+/** Whether an SBC limit text is a cap on how much care is covered ("30 visits per year", "60 days"), not another condition. */
+export function isVisitCap(text: string): boolean {
+  return /\b\d+\s*(?:visits?|days?|sessions?|treatments?|stays?|admissions?|appointments?)\b/i.test(text);
+}
+
+/** The sentence shown under a plan's visit limits on its card. */
+export const VISIT_LIMITS_SENTENCE = 'This estimate assumes you stay within these limits; visits beyond them are not covered and are not priced here.';
+
+/**
+ * A plan's visit and day caps from its SBC (`isVisitCap`), one line each ("Physical therapy and
+ * rehabilitation: 30 visits per year."), for the plan card. Other SBC conditions (prior
+ * authorization, penalties) stay in the plan's notes. Empty without SBC caps.
+ */
+export function planLimitLines(plan: PlanDoc): string[] {
+  return (plan.sbc?.limits ?? []).filter((l) => isVisitCap(l.text)).map((l) => `${SERVICE_SHORT_LABELS[l.service]}: ${capFirst(noEndStop(l.text))}.`);
+}
+
+/**
+ * The plan card's out-of-network line, or null when the plan covers out-of-network care: "No
+ * out-of-network coverage except emergencies: check that your doctors are in this plan's network."
+ */
+export function noOutOfNetworkLine(plan: PlanDoc): string | null {
+  const o = plan.sbc?.outOfNetwork;
+  const covered = o ? o.covered : plan.hasOutOfNetworkCoverage;
+  if (covered) return null;
+  const emergencies = o?.emergencyCovered === false ? '' : ' except emergencies';
+  return `No out-of-network coverage${emergencies}: check that your doctors are in this plan’s network.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -498,11 +554,30 @@ export interface SurveyTextInput {
   planYear: number;
   /** The AHRQ citation carried by the table. */
   citation: string;
+  /** Trend of survey prices to the plan year (`trendSummary(dataYear, planYear, 'price')`); absent: not trended. */
+  trend?: TrendSummary | null;
+}
+
+/** "from 2024 to 2027" or, past the last projected year, "from 2024 to 2034, the last year CMS projects, held after that". */
+function trendSpan(t: TrendSummary): string {
+  return t.heldAtLastYear ? `from ${t.surveyYear} to ${t.usedYear}, the last year CMS projects, held after that` : `from ${t.surveyYear} to ${t.planYear}`;
+}
+
+/**
+ * The one sentence on trend. Population: dollars per person grow like private-insurance spending
+ * per person (price and use together). Detailed: unit prices grow like the price index only, since
+ * the counts are the user's own.
+ */
+export function trendSentence(t: TrendSummary | null | undefined, kind: 'population' | 'detailed', dataYear: number): string {
+  if (!t || !(t.factor > 1)) return `${kind === 'population' ? 'Bills are' : 'Survey prices are'} in ${dataYear} dollars.`;
+  return kind === 'population'
+    ? `Survey amounts are scaled to ${t.planYear} by CMS projected growth in private-insurance spending per person, by type of service (about ${trendPercent(t.factor)} ${trendSpan(t)}).`
+    : `Survey prices are scaled to ${t.planYear} by CMS projected growth in health care prices, by type of service (about ${trendPercent(t.factor)} ${trendSpan(t)}); your own figures, network prices and unsourced defaults are not scaled.`;
 }
 
 /** Sentences for "About this estimate" on where prices and everyday odds come from. */
 export function surveyText(input: SurveyTextInput): string[] {
-  const { book, region, level, anchorVisit, dataYear, planYear } = input;
+  const { book, region, level, anchorVisit, dataYear } = input;
   const out: string[] = [];
   const regional = PRICE_KEYS.some((k) => book[k].survey?.scope === 'region');
   out.push(
@@ -526,7 +601,7 @@ export function surveyText(input: SurveyTextInput): string[] {
   out.push(
     `${defaults.length ? `Still unsourced defaults: prices for ${joinNames(defaults.map((k) => PRICE_WORDS[k]))}, and the odds of an urgent care visit` : 'Still an unsourced default: the odds of an urgent care visit'}. Care-pattern odds are also unsourced defaults.`
   );
-  out.push(`Prices are in ${dataYear} dollars, the survey year: no inflation adjustment to ${planYear} is applied, so real ${planYear} bills are probably somewhat higher.`);
+  out.push(trendSentence(input.trend, 'detailed', dataYear));
   out.push(input.citation);
   return out;
 }
@@ -554,6 +629,20 @@ export interface PopulationTextInput {
   /** Each covered person's age and the band label drawn from (`beyond`: 65+, oldest band used). */
   persons: { name: string; age: number; band: string; beyond: boolean }[];
   citation: string;
+  /** Trend of survey amounts to the plan year (`PopulationResult.trend`); absent: not trended. */
+  trend?: TrendSummary | null;
+  /** The family rank correlations used (Spearman); null or absent: drawn independently. */
+  familyCorrelation?: { adultAdult: number; adultChild: number; childChild: number } | null;
+  /** An adult marked as expecting a baby: their name, and whether the baby was priced (the tier covers children). */
+  expecting?: { name: string; newbornIncluded: boolean } | null;
+  /** Plans that pay listed preventive medicines before the deductible. */
+  preventiveRxPlans?: string[];
+  /** The preventive-medicine list's class labels (the profile table's `preventiveRx` groups). */
+  preventiveRxClasses?: string[];
+  /** Plans whose emergency, hospital or surgery doctor fees go to the deductible (survey share). */
+  doctorFeePlans?: string[];
+  /** The survey's doctor-fee share of an emergency visit (for the example in that sentence). */
+  erDoctorShare?: number;
 }
 
 /** A band with fewer respondents than this gets a "less certain" line when someone is drawn from it. */
@@ -563,7 +652,7 @@ const roundHundred = (n: number) => dollars(Math.round(n / 100) * 100);
 
 /** Plain-words explanation of the population estimate for "About this estimate". */
 export function populationText(input: PopulationTextInput): string[] {
-  const { dataYear, planYear } = input;
+  const { dataYear } = input;
   const out: string[] = [];
   out.push(
     `This estimate replays real people’s years. The ${dataYear} Medical Expenditure Panel Survey (MEPS, from the Agency for Healthcare Research and Quality) recorded the care that privately insured people under 65 used during the year and what was paid for it. Each simulated year draws one survey year for each person you cover, from people in the same age group (${joinOr(input.bands.map((b) => b.label))}), and prices that care on every plan with the plan’s own rules.`
@@ -583,15 +672,30 @@ export function populationText(input: PopulationTextInput): string[] {
     }`
   );
   if (input.people > 1) {
+    const c = input.familyCorrelation;
+    const r = (x: number) => x.toFixed(2);
     out.push(
-      'Family members are drawn independently of each other. In real families health costs are somewhat linked, so years in which several people need a lot of care are probably a little more common than shown.'
+      c
+        ? `Family members’ years are linked as in the survey: in the same family, how heavy one person’s year is goes with how heavy the others’ are (rank correlation about ${r(c.adultAdult)} between two adults, ${r(c.adultChild)} between an adult and a child, ${r(c.childChild)} between two children). Each person’s own chances are unchanged; years in which several people need a lot of care come up about as often as in real families.`
+        : 'Family members are drawn independently of each other. In real families health costs are somewhat linked, so years in which several people need a lot of care are probably a little more common than shown.'
     );
   }
   out.push(
-    `To keep every survey record out of the app, people with similar spending are grouped in bins of at least ${input.minBinSize} and each bin’s average year is used. Averaging smooths lumpy events: a bin can hold a fraction of a hospital stay, so per-stay and per-day copays are spread as fractions too. The heaviest bins keep people with and without a hospital stay apart where there are enough of them.`
+    `To keep every survey record out of the app, people with similar spending are grouped in bins of at least ${input.minBinSize}. For each kind of care a bin keeps how many of its people had any and, for them, what they had in a few price bands (hospital stays by length), so a simulated year includes a kind of care or not, as a real year does, instead of a fraction of everything. Where fewer than 3 of a bin’s people had a kind of care, its average is used, which can be a fraction of a visit or stay. The heaviest bins keep people with and without a hospital stay apart where there are enough of them.`
   );
+  if (input.expecting) {
+    const e = input.expecting;
+    const pct = (x: number) => `${Math.round(x * 100)}%`;
+    out.push(
+      `${e.name} is marked as expecting a baby. ${e.name}’s year is drawn from the survey years of women who gave birth in a hospital that year (only a few bins of them, so the expected-care setting does not apply to ${e.name}). ${
+        e.newbornIncluded
+          ? `The baby is priced as a covered person of their own (their own deductible on a plan with per-person deductibles), from the survey years of babies born during the year. Three figures the survey cannot give are this calculator’s own defaults, not survey figures: ${pct(NEWBORN_DEFAULTS.birthBillShare.value)} of the birth stay’s bill is billed for the baby, a ${pct(NEWBORN_DEFAULTS.separateStayChance.value)} chance the baby has a hospital stay of their own, and ${NEWBORN_DEFAULTS.sickVisits.value} sick visits in the first year.`
+          : 'The baby is not priced: the coverage level chosen does not cover children. Switch to a level with children to include the baby.'
+      }`
+    );
+  }
   out.push(
-    `Bills are what was paid in ${dataYear} by insurers and patients together, in ${dataYear} dollars: no inflation adjustment to ${planYear} is applied, so real ${planYear} bills are probably somewhat higher. ${
+    `Bills are what was paid in ${dataYear} by insurers and patients together. ${trendSentence(input.trend, 'population', dataYear)} ${
       input.region && input.regionalCategories > 0
         ? `Visit, emergency, surgery and hospital bills are scaled to ${input.region} price levels where the survey has enough ${input.region} cases; the rest are national.`
         : input.region
@@ -600,8 +704,18 @@ export function populationText(input: PopulationTextInput): string[] {
     }${input.networkPlans.length ? ` ${joinNames(input.networkPlans)} ${input.networkPlans.length === 1 ? 'uses' : 'use'} looked-up network prices: those bills are scaled by the network price ÷ the survey’s typical price.` : ''}`
   );
   out.push(
-    'Check-ups, well-child exams, shots and prenatal visits are counted at no charge. Prescriptions are grouped by cost: low, middle and high cost bands stand in for generic, preferred brand and specialty drugs, because the survey has no formulary tiers. Hospital outpatient visits other than surgery are charged like a specialist visit; many plans charge a facility coinsurance instead.'
+    'Check-ups, well-child exams, shots and prenatal visits are counted at no charge. Prescriptions are grouped by cost: low, middle and high cost bands stand in for generic, preferred brand and specialty drugs, because the survey has no formulary tiers. Hospital outpatient visits other than surgery (clinic visits, infusions) are charged by each plan’s outpatient facility rule, the one it uses for outpatient surgery, but never more than the visit’s bill; other office visits are charged like a specialist visit.'
   );
+  if (input.preventiveRxPlans?.length) {
+    out.push(
+      `${joinNames(input.preventiveRxPlans)} ${input.preventiveRxPlans.length === 1 ? 'pays' : 'pay'} listed preventive medicines before the deductible. The survey’s fills of the medicine classes on a standard federal list (IRS Notice 2019-45${input.preventiveRxClasses?.length ? `: ${input.preventiveRxClasses.join(', ').toLowerCase()}` : ''}) are priced at ${input.preventiveRxPlans.length === 1 ? 'that plan’s' : 'those plans’'} drug cost shares without the deductible; their share of all fills is measured from the survey. This is an assumption: plans’ own lists vary, and the GLP-1 class is left out.`
+    );
+  }
+  if (input.doctorFeePlans?.length) {
+    out.push(
+      `${joinNames(input.doctorFeePlans)} ${input.doctorFeePlans.length === 1 ? 'charges' : 'charge'} a copay for the hospital or emergency room but ${input.doctorFeePlans.length === 1 ? 'sends' : 'send'} the doctors’ fees to the deductible. The doctor part of each bill is the survey’s share of what separately billing doctors were paid${input.erDoctorShare ? ` (for example about ${Math.round(input.erDoctorShare * 100)}% of an emergency visit)` : ''}; doctors employed by the hospital bill through it, so the real part can be larger.`
+    );
+  }
   for (const b of input.bands) {
     if (b.people >= THIN_BAND_PEOPLE || !input.persons.some((p) => p.band === b.label)) continue;
     out.push(

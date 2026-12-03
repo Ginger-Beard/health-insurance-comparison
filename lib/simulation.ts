@@ -1,4 +1,4 @@
-import { applyTaxes, calculatePlanCost, CalcOptions, CalcPerson } from './calculator';
+import { applyTaxes, calculatePlanCost, CalcOptions, CalcPerson, combineStayLength } from './calculator';
 import type { PersonUsage, PlanDoc, PriceAssumptions, RiskEvent, TaxOptions } from './schema';
 
 export type { RiskEvent } from './schema';
@@ -67,14 +67,22 @@ function poisson(mean: number, rand: () => number): number {
   return k;
 }
 
-function addUsage(target: PersonUsage, usage: Partial<PersonUsage>, times: number): void {
+/**
+ * Add one risk event's care, `times` times, to a simulated year. Stay lengths are combined with
+ * the stays on file *before* this event (`combineStayLength`: average length, exact total nights),
+ * so a short random stay never inherits a longer stay length already on file, whatever the key
+ * order of the event's usage. Exported for tests.
+ */
+export function addUsage(target: PersonUsage, usage: Partial<PersonUsage>, times: number): void {
+  const staysBefore = target.hospitalStays;
+  const daysBefore = target.hospitalDaysPerStay;
   for (const [key, value] of Object.entries(usage) as [keyof PersonUsage, PersonUsage[keyof PersonUsage]][]) {
-    if (typeof value !== 'number' || key === 'pregnancy') continue;
-    if (key === 'hospitalDaysPerStay') {
-      target.hospitalDaysPerStay = Math.max(target.hospitalStays > 0 ? target.hospitalDaysPerStay : 0, value);
-    } else {
-      (target[key] as number) += value * times;
-    }
+    if (typeof value !== 'number' || key === 'pregnancy' || key === 'hospitalDaysPerStay') continue;
+    (target[key] as number) += value * times;
+  }
+  const added = (usage.hospitalStays ?? 0) * times;
+  if (added > 0 && typeof usage.hospitalDaysPerStay === 'number') {
+    target.hospitalDaysPerStay = combineStayLength(staysBefore, daysBefore, added, usage.hospitalDaysPerStay);
   }
 }
 
@@ -105,6 +113,9 @@ export function simulate(
   planYear?: number
 ): SimulationResult {
   const rand = mulberry32(seed);
+  // The employer HSA minimum and your contribution come from the tax options when the caller did
+  // not put them in the calculation options.
+  if (!options.hsa) options = { ...options, hsa: { hsaChoice: tax.hsaChoice, hsaContribution: tax.hsaContribution, employerHsaMinPerPaycheck: tax.employerHsaMinPerPaycheck, planYear } };
   const planIds = plans.map((p) => p.id);
   const indexOf = new Map(people.map((p, i) => [p.id, i]));
   const active = risks

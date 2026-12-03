@@ -34,12 +34,13 @@ export function shortShare(share: CostShare): string {
   return describeShare(share);
 }
 
-/** describeShare plus any professional-fee share that goes to the deductible. */
+/** describeShare plus any doctor-fee part that goes to the deductible (typed share, or the survey's). */
 export function describeShareLong(share: CostShare): string {
   const base = describeShare(share);
-  if ((share.kind === 'copay' || share.kind === 'perDayCopay') && share.deductibleShare) {
-    return `${base}, plus doctor fees (${Math.round(share.deductibleShare * 100)}% of the bill) toward the deductible`;
-  }
+  if (share.kind !== 'copay' && share.kind !== 'perDayCopay') return base;
+  const after = share.doctorFees && share.doctorFees.rate > 0 ? `, then ${Math.round(share.doctorFees.rate * 100)}%` : '';
+  if (share.deductibleShare) return `${base}, plus doctor fees (${Math.round(share.deductibleShare * 100)}% of the bill) toward the deductible${after}`;
+  if (share.doctorFees) return `${base} (facility), plus doctor fees toward the deductible${after}`;
   return base;
 }
 

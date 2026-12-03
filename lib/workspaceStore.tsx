@@ -12,11 +12,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { Dispatch, ReactNode } from 'react';
 import { comparePlans, maxOwnHSA, PlanComparison } from './comparison';
+import { allowedEstimateMode } from './estimateMode';
+import { defaultHsaChoice, hsaHolderAge } from './hsa';
 import { isChild, syncPeople, withAge } from './household';
+import { premiumEnteredFor, validPremium } from './premiums';
 import { pricesAt, workspacePriceBook } from './priceBasis';
 import type { PriceBook } from './priceBasis';
 import { blockById } from './riskBlocks';
-import { getSampleWorkspace } from './sampleData';
+import { getSampleWorkspace, holdsOnlySamplePlans, SAMPLE_PLAN_SET_NAME } from './sampleData';
 import type {
   CoverageTier,
   EstimateMode,
@@ -33,6 +36,7 @@ import type {
   Workspace,
   WorkspaceOptions,
 } from './schema';
+import { SCHEMA_VERSION } from './schema';
 import { MAX_PLANS, validateWorkspace } from './validate';
 
 export const STORAGE_KEY = 'health-plan-compare.workspace.v1';
@@ -51,7 +55,7 @@ export type WorkspaceAction =
   | { type: 'setTier'; tier: CoverageTier }
   | { type: 'setChildCount'; count: number }
   | { type: 'setHousehold'; household: Household }
-  | { type: 'updatePerson'; personId: string; patch: Partial<Pick<Person, 'name' | 'age' | 'riskLevel' | 'blocks' | 'baselineOdds'>> }
+  | { type: 'updatePerson'; personId: string; patch: Partial<Pick<Person, 'name' | 'age' | 'riskLevel' | 'blocks' | 'baselineOdds' | 'expectingBaby'>> }
   /** Keep the ages assumed for an older workspace (clears every `ageAssumed` flag). */
   | { type: 'confirmAges' }
   /** Drop every odds override (baseline and care-pattern odds) for everyone. */
@@ -59,10 +63,19 @@ export type WorkspaceAction =
   | { type: 'updateUsage'; personId: string; patch: Partial<PersonUsage> }
   // Plans
   | { type: 'setPlanSet'; planSet: PlanSet }
-  | { type: 'addPlan'; plan: PlanDoc }
+  /**
+   * Add a plan. `replaceSample`: when every plan is still a bundled sample plan, the new plan
+   * replaces them (the first import or hand-added plan; see `withoutSamplePlans`).
+   */
+  | { type: 'addPlan'; plan: PlanDoc; replaceSample?: boolean }
   | { type: 'updatePlan'; planId: string; patch: Partial<Omit<PlanDoc, 'id'>> }
   | { type: 'removePlan'; planId: string }
-  | { type: 'setPlanTierValue'; planId: string; field: 'premiumPerPaycheck' | 'employerHSA'; tier: CoverageTier; value: number }
+  /**
+   * Set a plan's premium or employer HSA money for a tier. A premium typed in (any number of at
+   * least 0, including 0) marks the tier's premium as entered; null clears it back to "not entered
+   * yet". Negative or non-numeric values are rejected (the workspace is left unchanged).
+   */
+  | { type: 'setPlanTierValue'; planId: string; field: 'premiumPerPaycheck' | 'employerHSA'; tier: CoverageTier; value: number | null }
   /** Store a plan's looked-up network prices, or remove them (null). */
   | { type: 'setNetworkPrices'; planId: string; networkPrices: NetworkPrices | null }
   // Everything else
@@ -80,10 +93,60 @@ export type WorkspaceAction =
   | { type: 'setRisks'; risks: RiskEvent[] }
   | { type: 'updateRisk'; id: string; patch: Partial<Omit<RiskEvent, 'id'>> };
 
-/** When the tier changes, today's behaviour: start your own HSA contribution at the most allowed. */
+/**
+ * A new household. Your HSA choice is kept as it is: 'none', 'minimum' and 'max' resolve per tier
+ * (lib/hsa.ts), and a custom amount is only pulled down if it is above the new tier's limit
+ * (`clampHsa`). Nothing is set to the legal maximum behind your back.
+ */
 function withTierChange(ws: Workspace, household: Household): Workspace {
-  if (household.tier === ws.household.tier) return { ...ws, household };
-  return { ...ws, household, tax: { ...ws.tax, hsaContribution: maxOwnHSA(ws.planSet.plans, household.tier, ws.planSet.planYear) } };
+  return { ...ws, household };
+}
+
+/** Which tiers' premiums are entered, as a full record (the plan's flags, else premium above 0). */
+function enteredRecord(plan: PlanDoc): Record<CoverageTier, boolean> {
+  return {
+    employee: premiumEnteredFor(plan, 'employee'),
+    employeeSpouse: premiumEnteredFor(plan, 'employeeSpouse'),
+    employeeChildren: premiumEnteredFor(plan, 'employeeChildren'),
+    family: premiumEnteredFor(plan, 'family'),
+  };
+}
+
+/** A plan patch from the editor: invalid premiums are dropped; tiers whose premium changed count as entered unless the patch says otherwise. */
+function patchPlan(p: PlanDoc, patch: Partial<Omit<PlanDoc, 'id'>>): PlanDoc {
+  const next: PlanDoc = { ...p, ...patch, id: p.id };
+  if (patch.premiumPerPaycheck) {
+    const premiums = { ...p.premiumPerPaycheck };
+    const entered = { ...enteredRecord(p), ...(patch.premiumEntered ?? {}) };
+    for (const t of Object.keys(patch.premiumPerPaycheck) as CoverageTier[]) {
+      const v = patch.premiumPerPaycheck[t];
+      if (!validPremium(v)) continue;
+      if (v !== p.premiumPerPaycheck[t] && patch.premiumEntered?.[t] === undefined) entered[t] = true;
+      premiums[t] = v;
+    }
+    next.premiumPerPaycheck = premiums;
+    next.premiumEntered = entered;
+  }
+  return next;
+}
+
+/**
+ * The workspace with the sample plans swapped for `plan`: the plan set gets a neutral name if it
+ * still has the sample's, and the sample's employer-HSA minimum (a sample figure, not the user's)
+ * is cleared when unchanged, with an HSA choice of 'minimum' going back to the default.
+ */
+function withoutSamplePlans(ws: Workspace, plan: PlanDoc): Workspace {
+  const sampleTax = getSampleWorkspace().tax;
+  const minUnchanged = JSON.stringify(ws.tax.employerHsaMinPerPaycheck) === JSON.stringify(sampleTax.employerHsaMinPerPaycheck);
+  const zero = { employee: 0, employeeSpouse: 0, employeeChildren: 0, family: 0 };
+  const tax = minUnchanged
+    ? { ...ws.tax, employerHsaMinPerPaycheck: zero, hsaChoice: ws.tax.hsaChoice === 'minimum' ? defaultHsaChoice({ employerHsaMinPerPaycheck: zero }, ws.household.tier) : ws.tax.hsaChoice }
+    : ws.tax;
+  return {
+    ...ws,
+    tax,
+    planSet: { ...ws.planSet, name: ws.planSet.name === SAMPLE_PLAN_SET_NAME ? 'My plans' : ws.planSet.name, plans: [{ ...plan, id: plan.id || 'plan' }] },
+  };
 }
 
 function uniquePlanId(id: string, plans: PlanDoc[]): string {
@@ -106,7 +169,7 @@ function mapPeople(ws: Workspace, personId: string, fn: (p: Person) => Person): 
  * so pull a now-too-high contribution back down rather than counting tax savings on it.
  */
 function clampHsa(ws: Workspace): Workspace {
-  const max = maxOwnHSA(ws.planSet.plans, ws.household.tier, ws.planSet.planYear);
+  const max = maxOwnHSA(ws.planSet.plans, ws.household.tier, ws.planSet.planYear, hsaHolderAge(ws.household.people));
   return ws.tax.hsaContribution > max ? { ...ws, tax: { ...ws.tax, hsaContribution: max } } : ws;
 }
 
@@ -117,7 +180,11 @@ export function workspaceReducer(ws: Workspace, action: WorkspaceAction): Worksp
 function reduce(ws: Workspace, action: WorkspaceAction): Workspace {
   switch (action.type) {
     case 'replace':
-      return action.workspace;
+      // While the detailed estimate is unavailable every document opens in the population estimate
+      // (its detailed inputs are kept untouched).
+      return action.workspace.estimateMode === allowedEstimateMode(action.workspace.estimateMode)
+        ? action.workspace
+        : { ...action.workspace, estimateMode: allowedEstimateMode(action.workspace.estimateMode) };
     case 'update':
       return action.recipe(ws);
 
@@ -132,7 +199,7 @@ function reduce(ws: Workspace, action: WorkspaceAction): Workspace {
       return withTierChange(ws, action.household);
     case 'updatePerson': {
       const { age, ...patch } = action.patch;
-      return mapPeople(ws, action.personId, (p) => {
+      const updated = mapPeople(ws, action.personId, (p) => {
         // A new age is kept to the person's slot (employee/spouse 18+, covered child 0-25); the
         // coarse band follows it and the "assumed" flag is cleared.
         const next = age !== undefined ? withAge({ ...p, ...patch }, age) : { ...p, ...patch };
@@ -140,8 +207,16 @@ function reduce(ws: Workspace, action: WorkspaceAction): Workspace {
         if (next.ageBand !== p.ageBand) {
           next.blocks = next.blocks.filter((b) => blockById(b.blockId)?.appliesTo.includes(next.ageBand));
         }
+        // "Expecting a baby" is kept only as true (absent otherwise), on adults only.
+        if (!next.expectingBaby || isChild(next)) delete next.expectingBaby;
         return next;
       });
+      // Unticking "expecting" on a children tier with no child listed adds one child back (the tier rule).
+      const people = updated.household.people;
+      if (people.length !== syncPeople(people, updated.household.tier, people.filter(isChild).length).length) {
+        return { ...updated, household: { ...updated.household, people: syncPeople(people, updated.household.tier, people.filter(isChild).length) } };
+      }
+      return updated;
     }
     case 'confirmAges':
       return {
@@ -171,12 +246,13 @@ function reduce(ws: Workspace, action: WorkspaceAction): Workspace {
     case 'setPlanSet':
       return { ...ws, planSet: action.planSet };
     case 'addPlan': {
+      if (action.replaceSample && holdsOnlySamplePlans(ws.planSet)) return withoutSamplePlans(ws, { ...action.plan, premiumEntered: enteredRecord(action.plan) });
       if (ws.planSet.plans.length >= MAX_PLANS) return ws;
-      const plan = { ...action.plan, id: uniquePlanId(action.plan.id, ws.planSet.plans) };
+      const plan = { ...action.plan, id: uniquePlanId(action.plan.id, ws.planSet.plans), premiumEntered: enteredRecord(action.plan) };
       return { ...ws, planSet: { ...ws.planSet, plans: [...ws.planSet.plans, plan] } };
     }
     case 'updatePlan':
-      return mapPlans(ws, action.planId, (p) => ({ ...p, ...action.patch, id: p.id }));
+      return mapPlans(ws, action.planId, (p) => patchPlan(p, action.patch));
     case 'removePlan':
       if (ws.planSet.plans.length <= 1) return ws;
       return { ...ws, planSet: { ...ws.planSet, plans: ws.planSet.plans.filter((p) => p.id !== action.planId) } };
@@ -185,8 +261,23 @@ function reduce(ws: Workspace, action: WorkspaceAction): Workspace {
         const { networkPrices: _old, ...rest } = p;
         return action.networkPrices ? { ...rest, networkPrices: action.networkPrices } : rest;
       });
-    case 'setPlanTierValue':
-      return mapPlans(ws, action.planId, (p) => ({ ...p, [action.field]: { ...p[action.field], [action.tier]: action.value } }));
+    case 'setPlanTierValue': {
+      const { field, tier, value } = action;
+      if (value === null) {
+        if (field !== 'premiumPerPaycheck') return ws;
+        return mapPlans(ws, action.planId, (p) => ({
+          ...p,
+          premiumPerPaycheck: { ...p.premiumPerPaycheck, [tier]: 0 },
+          premiumEntered: { ...enteredRecord(p), [tier]: false },
+        }));
+      }
+      if (!validPremium(value)) return ws;
+      return mapPlans(ws, action.planId, (p) =>
+        field === 'premiumPerPaycheck'
+          ? { ...p, premiumPerPaycheck: { ...p.premiumPerPaycheck, [tier]: value }, premiumEntered: { ...enteredRecord(p), [tier]: true } }
+          : { ...p, employerHSA: { ...p.employerHSA, [tier]: value } }
+      );
+    }
 
     case 'setPriceOverrides': {
       const overrides = { ...ws.priceBasis.overrides };
@@ -205,7 +296,7 @@ function reduce(ws: Workspace, action: WorkspaceAction): Workspace {
     case 'setPriceLevel':
       return { ...ws, priceLevel: action.level };
     case 'setEstimateMode':
-      return { ...ws, estimateMode: action.mode };
+      return { ...ws, estimateMode: allowedEstimateMode(action.mode) };
     case 'setOptions':
       return { ...ws, options: { ...ws.options, ...action.patch } };
     case 'setTax': {
@@ -225,9 +316,17 @@ function reduce(ws: Workspace, action: WorkspaceAction): Workspace {
 // ---------------------------------------------------------------------------
 
 /** Where the current workspace came from. */
-export type WorkspaceSource = 'sample' | 'browser' | 'local-file' | 'import';
+export type WorkspaceSource = 'sample' | 'browser' | 'local-file' | 'import' | 'yours';
 
-export type ImportResult = { ok: true; warnings: string[] } | { ok: false; problems: string[] };
+/** `upgraded`: the file was saved by an older version of the app (an older schema version). */
+export type ImportResult = { ok: true; warnings: string[]; upgraded: boolean } | { ok: false; problems: string[] };
+
+/** What the first import or hand-added plan took away when it replaced the sample plans (for Undo). */
+export interface SampleRemoval {
+  plans: PlanDoc[];
+  planSetName: string;
+  tax: Workspace['tax'];
+}
 
 export interface WorkspaceStore {
   workspace: Workspace;
@@ -242,6 +341,17 @@ export interface WorkspaceStore {
   loadSample: () => void;
   /** Forget the saved workspace and go back to `defaultWorkspace`. */
   reset: () => void;
+  /**
+   * Add a plan from the editor. `replaceSample` (an SBC import or "Add a plan", not a duplicate):
+   * when every plan is still a bundled sample plan, the new plan replaces them and
+   * `sampleRemoval` is set so the page can say so and offer Undo.
+   */
+  addPlan: (plan: PlanDoc, opts?: { replaceSample?: boolean }) => void;
+  /** Set right after the sample plans were replaced; null otherwise. */
+  sampleRemoval: SampleRemoval | null;
+  /** Put the sample plans back in front of your plans (as many as fit) and restore what was cleared with them. */
+  undoSampleRemoval: () => void;
+  dismissSampleRemoval: () => void;
 }
 
 const StoreContext = createContext<WorkspaceStore | null>(null);
@@ -279,6 +389,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [source, setSource] = useState<WorkspaceSource>('sample');
   const [defaultWorkspace, setDefaultWorkspace] = useState<Workspace>(getSampleWorkspace);
+  const [sampleRemoval, setSampleRemoval] = useState<SampleRemoval | null>(null);
+  const wsRef = useRef(workspace);
+  wsRef.current = workspace;
 
   // Startup load.
   useEffect(() => {
@@ -345,13 +458,44 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (!result.ok) return { ok: false, problems: result.problems };
     dispatch({ type: 'replace', workspace: result.workspace });
     setSource('import');
-    return { ok: true, warnings: result.warnings };
+    setSampleRemoval(null);
+    const doc = data as { schemaVersion?: unknown; planSet?: { schemaVersion?: unknown } } | null;
+    const version = doc?.schemaVersion ?? doc?.planSet?.schemaVersion;
+    return { ok: true, warnings: result.warnings, upgraded: typeof version === 'number' && version < SCHEMA_VERSION };
   }, []);
 
   const loadSample = useCallback(() => {
     dispatch({ type: 'replace', workspace: getSampleWorkspace() });
     setSource('sample');
+    setSampleRemoval(null);
   }, []);
+
+  const addPlan = useCallback((plan: PlanDoc, opts?: { replaceSample?: boolean }) => {
+    const ws = wsRef.current;
+    if (opts?.replaceSample && holdsOnlySamplePlans(ws.planSet)) {
+      setSampleRemoval({ plans: ws.planSet.plans, planSetName: ws.planSet.name, tax: ws.tax });
+      setSource('yours');
+    }
+    dispatch({ type: 'addPlan', plan, replaceSample: opts?.replaceSample });
+  }, []);
+
+  const removalRef = useRef(sampleRemoval);
+  removalRef.current = sampleRemoval;
+  const undoSampleRemoval = useCallback(() => {
+    const removal = removalRef.current;
+    setSampleRemoval(null);
+    if (!removal) return;
+    dispatch({
+      type: 'update',
+      recipe: (ws) => {
+        const mine = ws.planSet.plans;
+        const room = Math.max(0, MAX_PLANS - mine.length);
+        const back = removal.plans.filter((p) => !mine.some((m) => m.id === p.id)).slice(0, room);
+        return { ...ws, tax: removal.tax, planSet: { ...ws.planSet, name: removal.planSetName, plans: [...back, ...mine] } };
+      },
+    });
+  }, []);
+  const dismissSampleRemoval = useCallback(() => setSampleRemoval(null), []);
 
   const reset = useCallback(() => {
     try {
@@ -359,6 +503,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore
     }
+    setSampleRemoval(null);
     fetchLocalPreset().then((local) => {
       dispatch({ type: 'replace', workspace: local ?? getSampleWorkspace() });
       setSource(local ? 'local-file' : 'sample');
@@ -367,8 +512,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<WorkspaceStore>(
-    () => ({ workspace, dispatch, hydrated, source, defaultWorkspace, exportWorkspace, importWorkspace, loadSample, reset }),
-    [workspace, hydrated, source, defaultWorkspace, exportWorkspace, importWorkspace, loadSample, reset]
+    () => ({ workspace, dispatch, hydrated, source, defaultWorkspace, exportWorkspace, importWorkspace, loadSample, reset, addPlan, sampleRemoval, undoSampleRemoval, dismissSampleRemoval }),
+    [workspace, hydrated, source, defaultWorkspace, exportWorkspace, importWorkspace, loadSample, reset, addPlan, sampleRemoval, undoSampleRemoval, dismissSampleRemoval]
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

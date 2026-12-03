@@ -9,12 +9,14 @@
 // rate-based but handled the same with/without way, so the wage base and the additional-Medicare
 // threshold are crossed exactly. An optional local rate is a flat rate on all three amounts.
 //
-// SIMPLIFICATIONS. The income is treated as ONE earner's wages under the chosen filing status. Tax
+// SIMPLIFICATIONS. The income is treated as ONE earner's wages under the chosen filing status,
+// except for Social Security when a couple filing jointly above the wage base says how much of it
+// is the employee's own pay (`ownWages`, see `socialSecurityWages`). Tax
 // credits, itemized deductions, other income, surtaxes, recaptures and the phase-out of state
 // deductions and exemptions are ignored (each state's `note` says what it ignores). `estimateRates`
 // gives the marginal rates at that income for display.
 
-import { LATEST_TAX_DATA, taxDataFor } from '../data/tax';
+import { LATEST_TAX_DATA, TAX_DATA, TAX_YEARS, taxDataFor } from '../data/tax';
 
 export { taxDataFor };
 export type { TaxDataChoice } from '../data/tax';
@@ -75,8 +77,24 @@ export interface TaxData {
     additionalMedicareRate: number;
     additionalMedicareThreshold: { single: number; marriedJoint: number };
   };
-  hsa: SourceBlock & { limitSelfOnly: number; limitFamily: number; hdhpMinDeductibleSelfOnly: number; hdhpMinDeductibleFamily: number };
+  hsa: SourceBlock & {
+    limitSelfOnly: number;
+    limitFamily: number;
+    /** Extra contribution allowed for an account holder aged 55 or older (statutory, not indexed). */
+    catchUp55: number;
+    hdhpMinDeductibleSelfOnly: number;
+    hdhpMinDeductibleFamily: number;
+    /** Most an HSA-qualified plan's in-network out-of-pocket maximum may be. */
+    hdhpMaxOopSelfOnly: number;
+    hdhpMaxOopFamily: number;
+  };
   fsa: SourceBlock & { healthFsaLimit: number; dependentCareLimit: number };
+  /**
+   * ACA maximum annual limitation on cost sharing (CMS). Optional: older files lack it (see
+   * `acaOopLimitsFor` for the fallback). The self-only figure also caps each person on a
+   * multi-person tier.
+   */
+  costSharing?: SourceBlock & { maxOopSelfOnly: number; maxOopOtherThanSelfOnly: number };
   states: Record<string, StateEntry>;
 }
 
@@ -128,16 +146,65 @@ function dataFor(planYear?: number): TaxData {
   return planYear === undefined ? data : taxDataFor(planYear).data;
 }
 
-/** HSA and FSA limits for a plan year's data. */
-export function taxLimitsFor(planYear?: number) {
-  const d = dataFor(planYear);
-  return { hsaLimitSelfOnly: d.hsa.limitSelfOnly, hsaLimitFamily: d.hsa.limitFamily, healthFsaLimit: d.fsa.healthFsaLimit };
+export interface AcaOopLimits {
+  /** Most any one person pays in a year (self-only coverage, and each person on other coverage). */
+  selfOnly: number;
+  /** Most a household pays on other than self-only coverage. */
+  otherThanSelfOnly: number;
+  /** Tax-data year the figures came from. */
+  year: number;
 }
 
-/** The IRS minimum deductibles for an HSA-qualified high-deductible plan, from a plan year's data. */
-export function hdhpMinimumsFor(planYear?: number): { selfOnly: number; family: number } {
+/**
+ * The ACA maximum annual limitation on cost sharing for a plan year: the figure in that year's
+ * file, else the latest earlier file that has one. No plan year: the newest file that has one.
+ * null when no file at or before the plan year has it; the engine then applies no ACA cap (an
+ * earlier year's figure is lower and a later year's does not apply yet, so neither is used).
+ */
+export function acaOopLimitsFor(planYear?: number): AcaOopLimits | null {
+  const target = planYear === undefined || !Number.isFinite(planYear) ? Infinity : Math.round(planYear);
+  for (let i = TAX_YEARS.length - 1; i >= 0; i--) {
+    const y = TAX_YEARS[i];
+    const c = TAX_DATA[y].costSharing;
+    if (y > target || !c) continue;
+    if (Number.isFinite(c.maxOopSelfOnly) && c.maxOopSelfOnly > 0) {
+      return { selfOnly: c.maxOopSelfOnly, otherThanSelfOnly: c.maxOopOtherThanSelfOnly, year: y };
+    }
+  }
+  return null;
+}
+
+/**
+ * HSA and FSA limits for a plan year's data. `hsaCatchUp55`: 0 when a file lacks it.
+ * `acaMaxOopSelfOnly`: the ACA per-person cost-sharing limit (`acaOopLimitsFor`), null when none applies.
+ */
+export function taxLimitsFor(planYear?: number) {
   const d = dataFor(planYear);
-  return { selfOnly: d.hsa.hdhpMinDeductibleSelfOnly, family: d.hsa.hdhpMinDeductibleFamily };
+  return {
+    hsaLimitSelfOnly: d.hsa.limitSelfOnly,
+    hsaLimitFamily: d.hsa.limitFamily,
+    hsaCatchUp55: Number.isFinite(d.hsa.catchUp55) ? d.hsa.catchUp55 : 0,
+    healthFsaLimit: d.fsa.healthFsaLimit,
+    acaMaxOopSelfOnly: acaOopLimitsFor(planYear)?.selfOnly ?? null,
+  };
+}
+
+export interface HdhpLimits {
+  /** IRS minimum deductibles. */
+  selfOnly: number;
+  family: number;
+  /** IRS maximum out-of-pocket limits (undefined when a data file lacks them: the check is skipped). */
+  maxOopSelfOnly?: number;
+  maxOopFamily?: number;
+}
+
+/** The IRS limits for an HSA-qualified high-deductible plan (minimum deductibles, maximum out-of-pocket), from a plan year's data. */
+export function hdhpMinimumsFor(planYear?: number): HdhpLimits {
+  const d = dataFor(planYear);
+  const out: HdhpLimits = { selfOnly: d.hsa.hdhpMinDeductibleSelfOnly, family: d.hsa.hdhpMinDeductibleFamily };
+  if (Number.isFinite(d.hsa.hdhpMaxOopSelfOnly)) out.maxOopSelfOnly = d.hsa.hdhpMaxOopSelfOnly;
+  if (Number.isFinite(d.hsa.hdhpMaxOopFamily)) out.maxOopFamily = d.hsa.hdhpMaxOopFamily;
+  return out;
 }
 
 export interface StateSummary {
@@ -239,6 +306,34 @@ export interface EstimateInput {
    * (kept for workspaces saved while their state had no bundled figures). null/undefined: use the data.
    */
   stateRateOverride?: number | null;
+  /**
+   * The employee's own pay, for Social Security only (see `socialSecurityWages`). Used only when
+   * filing jointly with income above the wage base; otherwise ignored.
+   */
+  ownWages?: number | null;
+}
+
+/**
+ * Whether the own-pay question can matter: married filing jointly with household income above the
+ * plan year's Social Security wage base. Below it no earner can be over the base, so the household
+ * income gives the same Social Security saving; other filing statuses have one earner.
+ */
+export function asksOwnWages(filingStatus: FilingStatus, income: number, planYear?: number): boolean {
+  return filingStatus === 'marriedJoint' && cleanIncome(income) > dataFor(planYear).payroll.socialSecurityWageBase;
+}
+
+/**
+ * The wages Social Security is worked out on: the employee's own pay (clamped to the household
+ * income) when `asksOwnWages` and an own-pay figure is given, else the household income. The
+ * pre-tax deductions come out of the employee's own paycheck, and the wage base applies per earner,
+ * so a two-earner couple above the base can still save Social Security tax. Income tax and the
+ * additional Medicare tax (a household threshold for joint filers) keep the household income.
+ */
+export function socialSecurityWages(input: Pick<EstimateInput, 'income' | 'filingStatus' | 'planYear' | 'ownWages'>): number {
+  const inc = cleanIncome(input.income);
+  const own = input.ownWages;
+  if (own === null || own === undefined || !Number.isFinite(own) || !asksOwnWages(input.filingStatus, inc, input.planYear)) return inc;
+  return Math.max(0, Math.min(own, inc));
 }
 
 export interface RateEstimate {
@@ -261,7 +356,7 @@ const cleanIncome = (income: number) => Math.max(0, Number.isFinite(income) ? in
 const cleanOverride = (o: number | null | undefined): number | null => (o === null || o === undefined || !Number.isFinite(o) ? null : Math.max(0, Math.min(1, o)));
 
 /** Marginal rates at an income (what the next pre-tax dollar would save), for display. */
-export function estimateRates({ income, filingStatus, state, planYear, people, stateRateOverride }: EstimateInput): RateEstimate {
+export function estimateRates({ income, filingStatus, state, planYear, people, stateRateOverride, ownWages }: EstimateInput): RateEstimate {
   const data = dataFor(planYear);
   const inc = cleanIncome(income);
 
@@ -289,7 +384,7 @@ export function estimateRates({ income, filingStatus, state, planYear, people, s
   }
 
   const p = data.payroll;
-  const overBase = inc >= p.socialSecurityWageBase;
+  const overBase = socialSecurityWages({ income, filingStatus, planYear, ownWages }) >= p.socialSecurityWageBase;
   const threshold = filingStatus === 'marriedJoint' ? p.additionalMedicareThreshold.marriedJoint : p.additionalMedicareThreshold.single;
   const addMedicare = inc > threshold;
 
@@ -397,8 +492,10 @@ function savingsOnly(profile: TaxProfile, amounts: PreTaxAmounts): Omit<PreTaxSa
   // Payroll taxes (all three run through payroll): Social Security up to the wage base, Medicare,
   // and the additional Medicare tax above the threshold, each as a with/without difference.
   const p = d.payroll;
+  // Social Security: on the employee's own pay when known (two earners filing jointly), else income.
+  const ssWages = socialSecurityWages(profile);
   const ss = (w: number) => p.socialSecurityRate * Math.min(w, p.socialSecurityWageBase);
-  add('socialSecurity', PRE_TAX_ITEMS, (e) => ss(inc) - ss(after(e)));
+  add('socialSecurity', PRE_TAX_ITEMS, (e) => ss(ssWages) - ss(Math.max(0, ssWages - e)));
   const threshold = status === 'marriedJoint' ? p.additionalMedicareThreshold.marriedJoint : p.additionalMedicareThreshold.single;
   const med = (w: number) => p.medicareRate * w + p.additionalMedicareRate * Math.max(0, w - threshold);
   add('medicare', PRE_TAX_ITEMS, (e) => med(inc) - med(after(e)));

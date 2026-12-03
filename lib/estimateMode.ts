@@ -7,6 +7,11 @@
 // pregnancy, any care pattern, any custom risk event, any per-person odds override (everyday or
 // care-pattern odds), any price override and the anchor visit cost. The expected-care level is
 // shared by both estimates and does not count.
+//
+// Availability (owner decision 2026-12-03): the detailed estimate is hidden from users for now;
+// its code and tests stay. `detailedEstimateAvailable()` is false unless enabled at runtime with
+// the URL query `?detailed=1` or the localStorage key DETAILED_FLAG_KEY set to "1". While it is
+// unavailable every document opens in 'population'; its detailed inputs are kept untouched.
 
 import { hasUsage } from './household';
 import type { EstimateMode, Workspace } from './schema';
@@ -31,8 +36,60 @@ export function hasDetailedInputs(ws: DetailedParts): boolean {
   return detailedInputs(ws).length > 0;
 }
 
-/** The mode a loaded document gets: its own when stated, else by the migration rule. */
-export function migratedEstimateMode(stated: EstimateMode | undefined, ws: DetailedParts): EstimateMode {
+/** localStorage key that enables the detailed estimate when set to "1". */
+export const DETAILED_FLAG_KEY = 'health-plan-compare.detailed';
+
+/** Pure: whether a URL query string and a stored flag value enable the detailed estimate. */
+export function detailedFlagFrom(search: string | null | undefined, stored: string | null | undefined): boolean {
+  try {
+    const q = new URLSearchParams(search ?? '').get('detailed');
+    if (q === '1' || q === 'true') return true;
+    if (q === '0' || q === 'false') return false;
+  } catch {
+    // Malformed query: fall through to the stored flag.
+  }
+  return stored === '1' || stored === 'true';
+}
+
+let availabilityOverride: boolean | null = null;
+
+/** Tests (and nothing else): force availability on or off; null goes back to the runtime check. */
+export function setDetailedEstimateAvailable(value: boolean | null): void {
+  availabilityOverride = value;
+}
+
+/** The browser check: the current URL and localStorage. False outside a browser or on any error. */
+function detailedFlagFromBrowser(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    let stored: string | null = null;
+    try {
+      stored = window.localStorage.getItem(DETAILED_FLAG_KEY);
+    } catch {
+      stored = null;
+    }
+    return detailedFlagFrom(window.location.search, stored);
+  } catch {
+    return false;
+  }
+}
+
+/** The single switch: is the detailed estimate offered? False by default. */
+export function detailedEstimateAvailable(): boolean {
+  return availabilityOverride ?? detailedFlagFromBrowser();
+}
+
+/**
+ * The mode a loaded document gets. With the detailed estimate unavailable: always 'population'.
+ * Otherwise its own when stated, else by the migration rule.
+ */
+export function migratedEstimateMode(stated: EstimateMode | undefined, ws: DetailedParts, available: boolean = detailedEstimateAvailable()): EstimateMode {
+  if (!available) return 'population';
   if (stated) return stated;
   return hasDetailedInputs(ws) ? 'detailed' : 'population';
+}
+
+/** The mode to use for a mode someone asks for: 'population' while the detailed estimate is unavailable. */
+export function allowedEstimateMode(mode: EstimateMode, available: boolean = detailedEstimateAvailable()): EstimateMode {
+  return available ? mode : 'population';
 }
