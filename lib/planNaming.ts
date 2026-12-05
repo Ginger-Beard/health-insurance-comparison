@@ -77,6 +77,9 @@ export function paidBeforeDeductible(share: CostShare): boolean {
     case 'perDayCopay':
       // A copay (even "no charge") or a per-day copay is paid without meeting the deductible first.
       return true;
+    case 'notCovered':
+      // Not covered at all: the plan pays nothing before (or after) the deductible.
+      return false;
   }
 }
 

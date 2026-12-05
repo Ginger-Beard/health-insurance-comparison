@@ -88,30 +88,95 @@ export function makePerson(id: string, name: string, coveredAs: CoveredAs, usage
   return { id, name, age: a, coveredAs, ageBand: ageBandForAge(a), usage: { ...emptyUsage(), ...usage }, riskLevel: 'typical', blocks: [] };
 }
 
+/** At most this many people are kept in a household stash (2 adults + the most children, with room to spare). */
+export const MAX_STASHED = 2 + MAX_CHILDREN;
+
+/** People after a household change, plus the people set aside for this session (`stash`). */
+export interface PeopleSync {
+  people: Person[];
+  stash: Person[];
+}
+
 /**
  * Adjust the people to a tier and number of children, keeping existing people (and their
  * ids, names and care) where they still fit. Adults are kept in order, then children.
- * New people get generic names ("Adult 2", "Child 3") and slot ids ("adult-2", "child-3").
+ *
+ * `stash` holds people removed earlier in the session (never saved: the store keeps it outside
+ * the workspace document). An empty slot is filled from the stash first (most recently removed
+ * first, same slot kind, id not already in use), so switching tier away and back, or removing a
+ * child and adding one back, brings back the same person with their age, care and usage. People
+ * removed now go to the front of the returned stash. Only then are new people made, with generic
+ * names ("Adult 2", "Child 3") and slot ids ("adult-2", "child-3") that never reuse a stashed id.
+ * At most one adult stays marked as expecting (a kept adult wins over a restored one).
  */
-export function syncPeople(people: Person[], tier: CoverageTier, numChildren: number): Person[] {
-  const used = new Set(people.map((p) => p.id));
+export function syncPeopleWithStash(people: Person[], tier: CoverageTier, numChildren: number, stash: readonly Person[] = []): PeopleSync {
+  const present = new Set(people.map((p) => p.id));
+  const pool = stash.filter((p) => !present.has(p.id));
+  const used = new Set([...people, ...pool].map((p) => p.id));
+  const restored = new Set<string>();
+  const take = (child: boolean): Person | undefined => {
+    const p = pool.find((q) => isChild(q) === child && !restored.has(q.id));
+    if (p) restored.add(p.id);
+    return p;
+  };
   const adults = people.filter((p) => !isChild(p));
   const kids = people.filter(isChild);
   const wantAdults = adultsForTier(tier);
-  // While an adult (kept for this tier) is expecting, a children tier may have no child yet.
-  const minKids = expecting(adults.slice(0, wantAdults)) ? 0 : 1;
-  const wanted = Math.floor(numChildren);
-  const wantKids = tierHasChildren(tier) ? Math.min(MAX_CHILDREN, Math.max(minKids, Number.isFinite(wanted) ? wanted : minKids)) : 0;
 
   const outAdults = adults.slice(0, wantAdults);
+  const removed = adults.slice(wantAdults);
   while (outAdults.length < wantAdults) {
-    outAdults.push(makePerson(nextId('adult', used), `Adult ${outAdults.length + 1}`, 'adult'));
+    outAdults.push(take(false) ?? makePerson(nextId('adult', used), `Adult ${outAdults.length + 1}`, 'adult'));
   }
+  let expectingSeen = false;
+  const adultsOut = outAdults.map((p) => {
+    if (!p.expectingBaby) return p;
+    if (!expectingSeen) {
+      expectingSeen = true;
+      return p;
+    }
+    const { expectingBaby: _dropped, ...rest } = p;
+    return rest;
+  });
+
+  // While an adult (kept for this tier) is expecting, a children tier may have no child yet.
+  const minKids = expecting(adultsOut) ? 0 : 1;
+  const wanted = Math.floor(numChildren);
+  const wantKids = tierHasChildren(tier) ? Math.min(MAX_CHILDREN, Math.max(minKids, Number.isFinite(wanted) ? wanted : minKids)) : 0;
   const outKids = kids.slice(0, wantKids);
+  removed.push(...kids.slice(wantKids));
   while (outKids.length < wantKids) {
-    outKids.push(makePerson(nextId('child', used), `Child ${outKids.length + 1}`, 'child'));
+    outKids.push(take(true) ?? makePerson(nextId('child', used), `Child ${outKids.length + 1}`, 'child'));
   }
-  return [...outAdults, ...outKids];
+  return { people: [...adultsOut, ...outKids], stash: [...removed, ...pool.filter((p) => !restored.has(p.id))].slice(0, MAX_STASHED) };
+}
+
+/** `syncPeopleWithStash` without a stash: the people only. */
+export function syncPeople(people: Person[], tier: CoverageTier, numChildren: number): Person[] {
+  return syncPeopleWithStash(people, tier, numChildren).people;
+}
+
+/** Children a tier switch should list: the current ones, or (none listed) every stashed child. */
+export function childrenForTierSwitch(people: readonly Person[], stash: readonly Person[]): number {
+  const kids = people.filter(isChild).length;
+  return kids > 0 ? kids : stash.filter(isChild).length;
+}
+
+/**
+ * Mark one adult as expecting a baby (`personId`), or nobody (null). At most one adult is
+ * expecting: everyone else's flag is cleared. Moving the flag between adults never adds or
+ * removes anyone; clearing it on a children tier with no child listed brings one child back
+ * (from the stash first). A child or unknown id leaves everything unchanged (returns null).
+ */
+export function setExpectingIn(people: Person[], tier: CoverageTier, personId: string | null, stash: readonly Person[] = []): PeopleSync | null {
+  if (personId !== null && !people.some((p) => p.id === personId && !isChild(p))) return null;
+  const flagged = people.map((p) => {
+    if (p.id === personId) return p.expectingBaby ? p : { ...p, expectingBaby: true };
+    if (!p.expectingBaby) return p;
+    const { expectingBaby: _dropped, ...rest } = p;
+    return rest;
+  });
+  return syncPeopleWithStash(flagged, tier, flagged.filter(isChild).length, stash);
 }
 
 /** A fresh household for a tier with generic people and no planned care. */

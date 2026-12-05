@@ -7,6 +7,7 @@ import { resolvePrices, workspaceRegion } from './priceBasis';
 import { priceTableFor } from '../data/prices';
 import { doctorFeeShares } from './surveyTables';
 import { effectivePeople } from './riskBlocks';
+import { coveredAsOf, tierHasChildren } from './household';
 import type { CoverageTier, HsaChoice, PlanDoc, PriceLevel, TaxOptions, Workspace } from './schema';
 
 export function calcOptionsFor(ws: Workspace): CalcOptions {
@@ -18,6 +19,7 @@ export function calcOptionsFor(ws: Workspace): CalcOptions {
       hsaChoice: ws.tax.hsaChoice,
       hsaContribution: ws.tax.hsaContribution,
       employerHsaMinPerPaycheck: ws.tax.employerHsaMinPerPaycheck,
+      onMedicare: ws.tax.onMedicare,
       planYear: ws.planSet.planYear,
       holderAge: hsaHolderAge(ws.household.people),
     },
@@ -27,7 +29,7 @@ export function calcOptionsFor(ws: Workspace): CalcOptions {
 }
 
 /** How your HSA contribution resolves for one plan of the workspace (its tier, year and account holder). */
-export function workspaceHsa(ws: Workspace, plan: Pick<PlanDoc, 'hsaEligible' | 'employerHSA'>, tax: TaxOptions = ws.tax): HsaResolution {
+export function workspaceHsa(ws: Workspace, plan: Pick<PlanDoc, 'hsaEligible' | 'employerHSA' | 'employerHsaMinPerPaycheck'>, tax: TaxOptions = ws.tax): HsaResolution {
   return resolveHsa(plan, tax, {
     tier: ws.household.tier,
     paychecksPerYear: ws.planSet.paychecksPerYear,
@@ -59,17 +61,42 @@ export function comparePlans(ws: Workspace, level: PriceLevel = ws.priceLevel): 
   });
 }
 
-/** Largest employer HSA contribution among HSA-eligible plans for a tier (0 when none). */
-export function maxEmployerHSA(plans: readonly PlanDoc[], tier: CoverageTier): number {
-  return plans.filter((p) => p.hsaEligible).reduce((m, p) => Math.max(m, p.employerHSA[tier] || 0), 0);
+/**
+ * Most you can put in your own HSA this tier: the IRS limit plus the age-55 catch-up (when
+ * `holderAge` is 55 or more). This is the bound a typed amount is clamped to; each plan then
+ * lowers it by its own employer money (`resolveHsa`), so it is the same for every plan.
+ */
+export function maxOwnHSA(_plans: readonly PlanDoc[], tier: CoverageTier, planYear?: number, holderAge?: number): number {
+  return hsaLegalLimit(tier, planYear, holderAge).total;
 }
 
 /**
- * Most you can put in your own HSA this tier on every HSA plan: the IRS limit plus the age-55
- * catch-up (when `holderAge` is 55 or more) minus the largest employer contribution.
+ * The range of "the most allowed" across the HSA plans: the legal limit minus each plan's credited
+ * employer money (at the 'max' choice). `low === high` when every HSA plan allows the same.
  */
-export function maxOwnHSA(plans: readonly PlanDoc[], tier: CoverageTier, planYear?: number, holderAge?: number): number {
-  return Math.max(0, hsaLegalLimit(tier, planYear, holderAge).total - maxEmployerHSA(plans, tier));
+export function maxOwnRange(ws: Workspace): { low: number; high: number } | null {
+  const plans = ws.planSet.plans.filter((p) => p.hsaEligible);
+  if (!plans.length) return null;
+  const maxes = plans.map((p) => workspaceHsa(ws, p, { ...ws.tax, hsaChoice: 'max' }).ownAnnual);
+  return { low: Math.min(...maxes), high: Math.max(...maxes) };
+}
+
+/**
+ * The people the tax figures count (state per-dependent exemptions): every covered person, plus
+ * the expected baby where the population estimate prices one (someone expecting on a tier that
+ * covers children).
+ */
+export function taxPeopleCount(ws: Workspace): number {
+  const people = ws.household.people;
+  const baby = ws.estimateMode === 'population' && tierHasChildren(ws.household.tier) && people.some((p) => p.expectingBaby && coveredAsOf(p) === 'adult');
+  return people.length + (baby ? 1 : 0);
+}
+
+/** A no-care year's people: the covered people (and the expected baby, see `taxPeopleCount`) with no bills. */
+export function noCarePeople(ws: Workspace): { name: string; bills: [] }[] {
+  const out = ws.household.people.map((p) => ({ name: p.name, bills: [] as [] }));
+  if (taxPeopleCount(ws) > out.length) out.push({ name: 'Baby (born this plan year)', bills: [] });
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -121,8 +148,9 @@ export function hsaChoiceEffects(ws: Workspace, means: Readonly<Record<string, n
   const leader = [...hsaPlans].sort((a, b) => means[a.id] - means[b.id])[0];
   const base = calcOptionsFor(ws);
   const noCareYear = (plan: PlanDoc, tax: TaxOptions): number => {
-    const options: CalcOptions = { ...base, hsa: { ...base.hsa!, hsaChoice: tax.hsaChoice, hsaContribution: tax.hsaContribution } };
-    const result = calculatePlanCostFromBills(plan, [], options);
+    const options: CalcOptions = { ...base, hsa: { ...base.hsa!, hsaChoice: tax.hsaChoice, hsaContribution: tax.hsaContribution, onMedicare: tax.onMedicare } };
+    // Priced on the real household with no care, so the tax figures count the same people.
+    const result = calculatePlanCostFromBills(plan, noCarePeople(ws), options);
     const t = applyTaxes(plan, result, tax, ws.planSet.planYear);
     return ws.tax.enabled ? t.afterTaxNetCost : result.netCost;
   };

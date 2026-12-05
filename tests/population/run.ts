@@ -9,13 +9,13 @@
  * bills; the arithmetic is in the comments.
  */
 
-import { calculatePlanCost, calculatePlanCostFromBills } from '../../lib/calculator';
+import { applyTaxes, calculatePlanCost, calculatePlanCostFromBills } from '../../lib/calculator';
 import type { Bill, BillsPerson, CalcOptions } from '../../lib/calculator';
 import { NEWBORN_DEFAULTS, emptyUsage } from '../../lib/defaults';
 import { DEFAULT_AGE, ageBandForAge } from '../../lib/household';
 import { detailedFlagFrom, detailedEstimateAvailable, detailedInputs, hasDetailedInputs, migratedEstimateMode, setDetailedEstimateAvailable } from '../../lib/estimateMode';
 import { workspaceReducer } from '../../lib/workspaceStore';
-import { hsaChoiceEffects } from '../../lib/comparison';
+import { calcOptionsFor, hsaChoiceEffects, noCarePeople, taxPeopleCount } from '../../lib/comparison';
 import { CARE_RANGE, CATEGORY_RULES, PROFILE_CATEGORIES, bandDraw, beyondSurveyAge, binBills, binMeanBills, cholesky, newbornPrices, copulaFactor, copulaMatrix, copulaRho, familyPositions, normalCdf, optionalCategories, pickBin, planScales, profileBandForAge, regionalScales, simulatePopulation, simulateWorkspacePopulation, spendingOrder, tableCorrelation, trendScales } from '../../lib/populationSim';
 import { TREND_CATEGORY_OF_PRICE, TREND_CATEGORY_OF_PROFILE, profileTrendFactors, trendFactor, trendFactorFrom, trendSummary } from '../../lib/trend';
 import { TREND_TABLES, trendTableFor } from '../../data/trend';
@@ -28,8 +28,8 @@ import { SCHEMA_VERSION } from '../../lib/schema';
 import type { ProfileBand, ProfileBaseCategory, ProfileCategory } from '../../lib/surveyTables';
 const BASE_CATEGORIES = PROFILE_CATEGORIES.filter((c) => !c.endsWith('Listed')) as ProfileBaseCategory[];
 import { validateWorkspace } from '../../lib/validate';
-import { buildPopulationVerdict, crossoverFor, crossoversFor, roundShare } from '../../lib/verdict';
-import { populationText } from '../../lib/aboutEstimate';
+import { buildPopulationVerdict, crossoverFor, crossoversFor, crossoverSentence, roundShare } from '../../lib/verdict';
+import { networkPricesText, networkUsage, populationText } from '../../lib/aboutEstimate';
 import { priceTableFor } from '../../data/prices';
 import { PROFILE_TABLES, profileTableFor } from '../../data/profiles';
 import { FIXTURE_PAYCHECKS, fixtureOrder, fixturePlans } from '../fixtures/plans';
@@ -249,7 +249,8 @@ section('Bills path: invariants (random sweep)');
       const dedLimit = tier === 'employee' ? plan.deductibleIndividual : plan.deductibleFamily;
       inv('OOP never exceeds the applicable OOP max', r.totalOutOfPocket <= oopLimit + EPS, ctx);
       inv('No person exceeds the individual OOP max (embedded)', aggregate || r.people.every((p) => p.total <= plan.oopMaxIndividual + EPS), ctx);
-      inv('No person exceeds the ACA self-only limit (12000) on a multi-person tier', tier === 'employee' || r.people.every((p) => p.total <= 12000 + EPS), ctx);
+      inv('No person exceeds the ACA self-only limit (12000) on any tier', r.people.every((p) => p.total <= 12000 + EPS), ctx);
+      inv('The household never exceeds the federal other-than-self-only limit (24000) on a multi-person tier', tier === 'employee' || r.totalOutOfPocket <= 24000 + EPS, ctx);
       inv('OOP is never negative', r.totalOutOfPocket >= -EPS, ctx);
       inv('netCost = premiums + OOP - HSA', Math.abs(r.netCost - (plan.premiumPerPaycheck[tier] * FIXTURE_PAYCHECKS + r.totalOutOfPocket - plan.employerHSA[tier])) <= EPS, ctx);
       inv('bestCase <= netCost <= worstCase', r.bestCase - EPS <= r.netCost && r.netCost <= r.worstCase + EPS, ctx);
@@ -616,6 +617,25 @@ section('Expecting a baby');
   checkTrue('"expecting" on a covered child is dropped with a warning', childIdx < 0 || (vc.ok && vc.workspace.household.people[childIdx].expectingBaby === undefined && vc.warnings.some((w) => /expecting/.test(w))));
   // The expected-care level does not apply to the expecting adult (5 bins).
   checkTrue('expected care is ignored for the expecting adult', JSON.stringify(run(couple.map((p, i) => (i === 0 ? { ...p, care: 'veryHeavy' as const } : p)), 'family').stats) === JSON.stringify(fam.stats));
+
+  // The plan's own pregnancy rows (schema 9). Same draw (prices never consume random numbers).
+  // EPO with rows: prenatal visits 10% after the deductible; childbirth facility $500 per admission;
+  // doctors 20% after the deductible. Without rows the EPO prices prenatal visits free.
+  const epoM: PlanDoc = { ...fixturePlans.epo, id: 'epo-m', maternity: { officeVisits: { kind: 'coinsurance', rate: 0.1 }, deliveryFacility: { kind: 'copay', amount: 500 }, deliveryProfessional: { kind: 'coinsurance', rate: 0.2 } } };
+  const famM = simulatePopulation({ ...base, plans: [fixturePlans.epo, epoM], people: couple, options: opts('family'), runs: 300, seed: 17 });
+  const exM = famM.exampleYears.middle;
+  const momM = exM.plans['epo-m'].result.people[0];
+  const momPlain = exM.plans.epo.result.people[0];
+  const prenatalM = momM.items.filter((it) => it.label === 'Prenatal visits');
+  const prenatalPlain = momPlain.items.filter((it) => it.label === 'Prenatal visits');
+  checkTrue('pregnancy rows: prenatal visits follow the office-visit row (not free), without rows they stay free', prenatalPlain.every((it) => it.cost === 0) && prenatalM.length > 0 && prenatalM.every((it) => /pregnancy office-visit row/.test(it.rule)) && prenatalM.reduce((a, it) => a + it.cost, 0) > 0, JSON.stringify(prenatalM.map((i) => [i.rule, i.cost])));
+  // The mother's and the newborn's birth-stay bills are each split into a facility and a doctors' part.
+  const babyM = exM.plans['epo-m'].result.people[2];
+  checkTrue('pregnancy rows: the mother’s childbirth stay is split (facility + doctors), its total unchanged', momM.items.some((it) => /^Childbirth stays: facility$/.test(it.label)) && momM.items.some((it) => /^Childbirth stays: doctors/.test(it.label)) && Math.abs(momM.items.filter((it) => it.label.startsWith('Childbirth stays')).reduce((a, it) => a + it.allowedTotal, 0) - momPlain.items.filter((it) => it.label === 'Childbirth stays').reduce((a, it) => a + it.allowedTotal, 0)) < 0.01);
+  checkTrue('pregnancy rows: the newborn’s share of the birth stay is split the same way; the baby’s own stay is not', babyM.items.some((it) => it.label === 'Newborn care during the birth stay: facility') && !babyM.items.some((it) => it.label.startsWith("Baby's own hospital stay:")));
+  checkTrue('pregnancy rows: neither delivery part sends doctor fees to the deductible again', [...momM.items, ...babyM.items].filter((it) => / stay(?:s)?: (?:facility|doctors)| the birth stay: /.test(it.label)).every((it) => !/toward the deductible/.test(it.rule)));
+  const noWin = (st: { mean: number; p10: number; p50: number; p90: number; p99: number }) => JSON.stringify([st.mean, st.p10, st.p50, st.p90, st.p99]);
+  checkTrue('a plan without rows is priced exactly as before (same figures with and without the other plan)', noWin(famM.stats.epo) === noWin(simulatePopulation({ ...base, plans: [fixturePlans.epo], people: couple, options: opts('family'), runs: 300, seed: 17 }).stats.epo));
 }
 
 // ---------------------------------------------------------------------------
@@ -687,70 +707,77 @@ section('Population verdict');
 // ---------------------------------------------------------------------------
 {
   const vp = (id: string, mean: number, winShare: number, p90 = mean * 1.5, hsaEligible = false) => ({ id, name: id.toUpperCase(), hsaEligible, mean, p50: mean, p90, winShare });
-  const fill = (...runs: [string, number][]) => runs.flatMap(([id, n]) => Array(n).fill(id) as string[]);
+  // Wins by thirds of the households ordered by spending (lightest, middle, heaviest), 5000 households.
+  const w = (o: Record<string, [number, number, number]>) => o;
   // One plan cheapest for everyone.
-  let v = buildPopulationVerdict({ runs: 5000, plans: [vp('hdhp', 5000, 1, 7000), vp('ppo', 9000, 0, 11000)], cheapestBySlice: Array(50).fill('hdhp') });
+  let v = buildPopulationVerdict({ runs: 5000, plans: [vp('hdhp', 5000, 1, 7000), vp('ppo', 9000, 0, 11000)], winsByThird: w({ hdhp: [1667, 1667, 1666], ppo: [0, 0, 0] }) });
   checkTrue('cheapest for everyone: headline', v.headline === 'HDHP is cheapest for virtually every household like yours.', v.headline);
   checkTrue('cheapest for everyone: no crossover line', v.details.length === 1 && v.details[0] === 'Its average year is about $5,000, $4,000 less than PPO.', v.details.join(' | '));
-  // Crossover at the 80th percentile: the last 10 of 50 slices go to the PPO (10 / 50 = 20%, all in the top third).
-  const slices = fill(['hdhp', 40], ['ppo', 10]);
-  v = buildPopulationVerdict({ runs: 5000, plans: [vp('hdhp', 6000, 0.78, 12000), vp('ppo', 7500, 0.22, 9000)], cheapestBySlice: slices });
+  // PPO cheapest for 1,100 of 5,000 households (22%), all in the heaviest third: the stated share is
+  // its win share, so it adds up with the headline's 78% (about 8 in 10).
+  const heavyEnd = w({ hdhp: [1667, 1667, 566], ppo: [0, 0, 1100] });
+  v = buildPopulationVerdict({ runs: 5000, plans: [vp('hdhp', 6000, 0.78, 12000), vp('ppo', 7500, 0.22, 9000)], winsByThird: heavyEnd });
   checkTrue('crossover: headline names the share in words (0.78 -> about 8 in 10)', v.headline === 'HDHP is cheapest for about 8 in 10 households like yours.', v.headline);
-  checkTrue('crossover: the heavy-end sentence comes first, with the real share', v.details[0] === 'PPO comes out ahead for about 20% of households like yours, mostly those with the heaviest care.', v.details.join(' | '));
+  checkTrue('crossover: the other plan with its true share (22% -> about 20%)', v.details[0] === 'PPO comes out ahead for about 20% of households like yours, mostly those with the heaviest care.', v.details.join(' | '));
   checkTrue('crossover: bad-year line when the other plan wins at the 90th percentile', v.flips.some((f) => f.startsWith('In a bad year (1 in 10), PPO would cost less')));
-  // Light end seen from the PPO: the HDHP holds slices 0-39 (80%), thirds 0 (17) and 1 (17) and 2 (6):
-  // 17 + 17 = 34 >= 0.75 x 40 = 30, so "light to moderate".
-  const fromPpo = crossoverFor('ppo', slices);
-  checkTrue('crossoverFor finds the light end too', !!fromPpo && fromPpo.planId === 'hdhp' && fromPpo.share === 80 && fromPpo.slices === 40 && JSON.stringify(fromPpo.runs) === '[{"from":0,"to":40}]' && fromPpo.position === 'lightToModerate', JSON.stringify(fromPpo));
-
-  // The four shapes (50 slices; thirds are slices 0-16, 17-33, 34-49).
-  // Ends only: PPO holds 0-9 and 40-49 = 20 slices = 40%; thirds 10 / 0 / 10 -> "lightest or heaviest".
-  const ends = fill(['ppo', 10], ['hdhp', 30], ['ppo', 10]);
+  // Seen from the PPO: the HDHP's 3,900 wins are 1667 / 1667 / 566: 1667 + 1667 = 3334 >= 0.75 x 3900 = 2925 -> "light to moderate".
+  const fromPpo = crossoverFor('ppo', heavyEnd);
+  checkTrue('crossoverFor from the other side: 78%, light to moderate', !!fromPpo && fromPpo.planId === 'hdhp' && fromPpo.share === 78 && fromPpo.wins === 3900 && fromPpo.position === 'lightToModerate', JSON.stringify(fromPpo));
+  // Ends only: PPO's 2,000 wins are 1000 / 0 / 1000 -> "lightest or heaviest", 40%.
+  const ends = w({ hdhp: [667, 1667, 666], ppo: [1000, 0, 1000] });
   const cEnds = crossoversFor('hdhp', ends);
-  checkTrue('ends only: one crossover, both runs, 40%, lightest or heaviest', cEnds.length === 1 && cEnds[0].share === 40 && JSON.stringify(cEnds[0].runs) === '[{"from":0,"to":10},{"from":40,"to":50}]' && cEnds[0].position === 'lightestOrHeaviest', JSON.stringify(cEnds));
-  v = buildPopulationVerdict({ runs: 5000, plans: [vp('hdhp', 6000, 0.6, 9000), vp('ppo', 7000, 0.4, 9000)], cheapestBySlice: ends });
+  checkTrue('ends only: one crossover, 40%, lightest or heaviest', cEnds.length === 1 && cEnds[0].share === 40 && cEnds[0].position === 'lightestOrHeaviest', JSON.stringify(cEnds));
+  v = buildPopulationVerdict({ runs: 5000, plans: [vp('hdhp', 6000, 0.6, 9000), vp('ppo', 7000, 0.4, 9000)], winsByThird: ends });
   checkTrue('ends only: sentence', v.details[0] === 'PPO comes out ahead for about 40% of households like yours, mostly those with the lightest or the heaviest care.', v.details.join(' | '));
-  // Middle only: HDHP wins at both ends, the copay plan holds 15-34 = 20 slices = 40%; thirds 2 / 17 / 1:
-  // 17 >= 0.75 x 20 = 15, so the middle third alone: "moderate". The old ends-only rule missed this entirely.
-  const middle = fill(['hdhp', 15], ['ppo', 20], ['hdhp', 15]);
+  // Middle only: 200 / 1700 / 100: 1700 >= 0.75 x 2000 = 1500 -> "moderate".
+  const middle = w({ hdhp: [1467, 0, 1533], ppo: [200, 1700, 100] });
   const cMid = crossoversFor('hdhp', middle);
-  checkTrue('middle only: found, 40%, moderate', cMid.length === 1 && cMid[0].share === 40 && JSON.stringify(cMid[0].runs) === '[{"from":15,"to":35}]' && cMid[0].position === 'moderate', JSON.stringify(cMid));
-  v = buildPopulationVerdict({ runs: 5000, plans: [vp('hdhp', 6000, 0.6, 9000), vp('ppo', 7000, 0.4, 9000)], cheapestBySlice: middle });
+  checkTrue('middle only: found, 40%, moderate', cMid.length === 1 && cMid[0].share === 40 && cMid[0].position === 'moderate', JSON.stringify(cMid));
+  v = buildPopulationVerdict({ runs: 5000, plans: [vp('hdhp', 6000, 0.6, 9000), vp('ppo', 7000, 0.4, 9000)], winsByThird: middle });
   checkTrue('middle only: sentence', v.details[0] === 'PPO comes out ahead for about 40% of households like yours, mostly those with moderate care.', v.details.join(' | '));
-  // Middle and heavy end: PPO holds 20-29 and 35-49 = 25 slices = 50%; thirds 0 / 10 / 15 -> 15 < 18.75, + 10 -> "moderate to heavy".
-  const midEnd = fill(['hdhp', 20], ['ppo', 10], ['hdhp', 5], ['ppo', 15]);
+  // Middle and heavy: 0 / 1000 / 1500 of 2,500: 1500 < 1875, + 1000 -> "moderate to heavy", 50%.
+  const midEnd = w({ hdhp: [1667, 667, 166], ppo: [0, 1000, 1500] });
   const cME = crossoversFor('hdhp', midEnd);
-  checkTrue('middle + end: both runs, 50%, moderate to heavy', cME.length === 1 && cME[0].share === 50 && cME[0].slices === 25 && JSON.stringify(cME[0].runs) === '[{"from":20,"to":30},{"from":35,"to":50}]' && cME[0].position === 'moderateToHeavy', JSON.stringify(cME));
-  // Never: no crossover at all.
-  checkTrue('never: no crossover', crossoversFor('hdhp', Array(50).fill('hdhp')).length === 0 && crossoverFor('hdhp', Array(50).fill('hdhp')) === null);
-  // Three plans: each other plan's share is the share of slices in which it is cheapest (10% and 30%).
-  const three = fill(['b', 5], ['a', 30], ['c', 15]);
+  checkTrue('middle + heavy: 50%, moderate to heavy', cME.length === 1 && cME[0].share === 50 && cME[0].wins === 2500 && cME[0].position === 'moderateToHeavy', JSON.stringify(cME));
+  // Never: no crossover at all; a plan under half a percent (20 of 5000 = 0.4%) gets no sentence.
+  checkTrue('never: no crossover', crossoversFor('hdhp', w({ hdhp: [1667, 1667, 1666], ppo: [0, 0, 0] })).length === 0 && crossoverFor('hdhp', w({ hdhp: [1667, 1667, 1666] })) === null);
+  checkTrue('under half a percent: no sentence', crossoversFor('hdhp', w({ hdhp: [1667, 1667, 1646], ppo: [0, 0, 20] })).length === 0);
+  // Three plans: each other plan's share is its own win share (10% and 30%).
+  const three = w({ a: [1167, 1667, 166], b: [500, 0, 0], c: [0, 0, 1500] });
   const c3 = crossoversFor('a', three);
-  checkTrue('three plans: each share = its own cheapest slices, largest first', c3.length === 2 && c3[0].planId === 'c' && c3[0].share === 30 && c3[1].planId === 'b' && c3[1].share === 10 && c3[1].position === 'lightest' && c3[0].position === 'heaviest', JSON.stringify(c3));
+  checkTrue('three plans: each share = its own win share, largest first', c3.length === 2 && c3[0].planId === 'c' && c3[0].share === 30 && c3[1].planId === 'b' && c3[1].share === 10 && c3[1].position === 'lightest' && c3[0].position === 'heaviest', JSON.stringify(c3));
+  // The reviewer's counterexample, in dollars large enough to be a clear gap: A costs $0 for 98
+  // households in 100 and $100,000 for 2 (average $2,000); B costs $1,000 for everyone. A is cheapest
+  // for 98%, though its slice average loses to B's: the old slice-average rule recorded the whole
+  // slice for B. Now B is stated at its true 2%.
+  const rev = w({ a: [33, 33, 32], b: [0, 0, 2] });
+  v = buildPopulationVerdict({ runs: 100, plans: [vp('a', 2000, 0.98, 0), vp('b', 1000, 0.02, 1000)], winsByThird: rev });
+  checkTrue('98/2: A named as cheapest for most households', v.headline === 'A is cheapest for more than 9 in 10 households like yours, but B costs less on average.', v.headline);
+  checkTrue('98/2: B comes out ahead for about 2%, not for the whole slice', v.details[0] === 'B comes out ahead for about 2% of households like yours, mostly those with the heaviest care.', v.details.join(' | '));
   checkTrue('roundShare: nearest 5 from 10 up, nearest 1 below', roundShare(22) === 20 && roundShare(23) === 25 && roundShare(6) === 6 && roundShare(0.4) === 1);
   // Near tie: 8,050 - 8,000 = 50 < max(100, 80); dollar figures round to $100.
-  v = buildPopulationVerdict({ runs: 5000, plans: [vp('a', 8000, 0.52), vp('b', 8050, 0.48)], cheapestBySlice: fill(['a', 25], ['b', 25]) });
+  v = buildPopulationVerdict({ runs: 5000, plans: [vp('a', 8000, 0.52), vp('b', 8050, 0.48)], winsByThird: w({ a: [900, 900, 800], b: [767, 767, 866] }) });
   checkTrue('near tie: called a tie', v.tie && v.closeness === 'tie' && v.headline === 'A and B are effectively tied for households like yours: about $8,000 and $8,100 in an average year.', v.headline);
   checkTrue('near tie: says how often each wins, in words', v.details.some((d) => d === 'A is cheapest for about 5 in 10 households like yours, B for about 5 in 10.'), v.details.join(' | '));
   // Close: gap 300 is above the tie threshold max(100, 80) but under the $500 margin.
-  v = buildPopulationVerdict({ runs: 5000, plans: [vp('a', 8000, 0.6), vp('b', 8300, 0.4)], cheapestBySlice: fill(['a', 30], ['b', 20]) });
+  v = buildPopulationVerdict({ runs: 5000, plans: [vp('a', 8000, 0.6), vp('b', 8300, 0.4)], winsByThird: w({ a: [1000, 1000, 1000], b: [667, 667, 666] }) });
   checkTrue('close: slightly ahead within the margin', v.closeness === 'close' && !v.tie && v.headline === 'A is slightly ahead of B for households like yours: about $300 a year less on average, within this estimate’s margin of roughly ±$500, so treat these two as close.', v.headline);
   // The plan cheapest most often is not the cheapest on average.
-  v = buildPopulationVerdict({ runs: 5000, plans: [vp('hdhp', 7000, 0.7, 15000), vp('ppo', 6500, 0.3, 8000)], cheapestBySlice: fill(['hdhp', 35], ['ppo', 15]) });
+  v = buildPopulationVerdict({ runs: 5000, plans: [vp('hdhp', 7000, 0.7, 15000), vp('ppo', 6500, 0.3, 8000)], winsByThird: w({ hdhp: [1667, 1667, 166], ppo: [0, 0, 1500] }) });
   checkTrue('most often vs on average: both said', v.headline === 'HDHP is cheapest for about 7 in 10 households like yours, but PPO costs less on average.', v.headline);
   // HSA flip: 4,000 - 500 / 0.3 = 2,333.33 -> "$2,300" (nearest $100).
-  v = buildPopulationVerdict({ runs: 5000, plans: [vp('hdhp', 6000, 0.9, 8000, true), vp('ppo', 6500, 0.1, 8500)], cheapestBySlice: Array(50).fill('hdhp'), hsa: { contribution: 4000, rate: 0.3 } });
+  v = buildPopulationVerdict({ runs: 5000, plans: [vp('hdhp', 6000, 0.9, 8000, true), vp('ppo', 6500, 0.1, 8500)], winsByThird: w({ hdhp: [1667, 1667, 1666] }), hsa: { contribution: 4000, rate: 0.3 } });
   checkTrue('HSA line kept when the numbers support it', v.flips.some((f) => f === 'If you put less than $2,300 a year into the HSA, PPO would come out ahead.'), v.flips.join(' | '));
   // HSA cliff: own 520 = the minimum ($20 x 26); employer money 1,200. Gap 800 at rate 0.3: the linear
   // threshold 520 - 800 / 0.3 < 0 never flips, but just below 520 the HDHP loses 1,200 (and ~156 of
   // tax saving): 6,000 + 1,200 + 0.3 x 0.01 > 6,800 -> PPO leads.
-  v = buildPopulationVerdict({ runs: 5000, plans: [{ ...vp('hdhp', 6000, 0.9, 8000, true), employerHsa: 1200 }, vp('ppo', 6800, 0.1, 8500)], cheapestBySlice: Array(50).fill('hdhp'), hsa: { contribution: 520, rate: 0.3, minimum: { perPaycheck: 20, annual: 520 } } });
+  v = buildPopulationVerdict({ runs: 5000, plans: [{ ...vp('hdhp', 6000, 0.9, 8000, true), employerHsa: 1200 }, vp('ppo', 6800, 0.1, 8500)], winsByThird: w({ hdhp: [1667, 1667, 1666] }), hsa: { contribution: 520, rate: 0.3, minimum: { perPaycheck: 20, annual: 520 } } });
   checkTrue('HSA cliff (population): names the minimum per paycheck and per year', v.flips.some((f) => f === 'If you put less than $520 a year ($20 a paycheck) into the HSA, HDHP loses its $1,200 employer HSA money and PPO would come out ahead.'), v.flips.join(' | '));
   // Incomplete inputs: no ranking.
-  v = buildPopulationVerdict({ runs: 5000, plans: [vp('hdhp', 6000, 0.9), vp('ppo', 6800, 0.1)], cheapestBySlice: Array(50).fill('hdhp'), missingPremiums: ['HDHP'] });
+  v = buildPopulationVerdict({ runs: 5000, plans: [vp('hdhp', 6000, 0.9), vp('ppo', 6800, 0.1)], winsByThird: w({ hdhp: [1667, 1667, 1666] }), missingPremiums: ['HDHP'] });
   checkTrue('incomplete: names the plan, ranks nothing', v.status === 'incomplete' && v.leaderId === null && v.headline === 'Enter the premium for HDHP to compare the plans.' && JSON.stringify(v.missingPremiums) === '["HDHP"]', v.headline);
   // Network note.
-  v = buildPopulationVerdict({ runs: 5000, plans: [{ ...vp('epo', 6000, 0.9), hasOutOfNetworkCoverage: false }, { ...vp('ppo', 6800, 0.1), hasOutOfNetworkCoverage: true }], cheapestBySlice: Array(50).fill('epo') });
+  v = buildPopulationVerdict({ runs: 5000, plans: [{ ...vp('epo', 6000, 0.9), hasOutOfNetworkCoverage: false }, { ...vp('ppo', 6800, 0.1), hasOutOfNetworkCoverage: true }], winsByThird: w({ epo: [1667, 1667, 1666] }) });
   checkTrue('network note names the plan without out-of-network coverage', v.networkNote === 'EPO covers no out-of-network care except emergencies; check that your doctors are in its network.', String(v.networkNote));
 }
 
@@ -919,6 +946,84 @@ section('About this estimate: population lines');
   checkTrue('65 and over: says the survey covers under-65s and the oldest group is used', lines.some((l) => /under 65 with employer coverage, so Adult 1 is drawn from the 55 to 64 group/.test(l)));
   checkTrue('thin bands are flagged only when someone is drawn from them', !single.some((l) => /Only \d+/.test(l)) && populationText({ ...base0(), persons: [{ name: 'K', age: 3, band: '2 to 5', beyond: false }], bands: [{ label: '2 to 5', group: 'child', people: 394, meanTotal: 2257 }] }).some((l) => /Only 394 people aged 2 to 5/.test(l)));
   checkTrue('one person: no independence line; national prices; network plans named', !single.some((l) => /independently/.test(l)) && single.some((l) => /National prices/.test(l) && /Plan A uses looked-up network prices/.test(l)));
+}
+
+// ---------------------------------------------------------------------------
+section('Second review: household shares, no-care helpers, network prices');
+// ---------------------------------------------------------------------------
+{
+  // FUNC-4 through the real simulation (not injected slice winners): two sample plans.
+  const ws = getSampleWorkspace();
+  ws.planSet.plans = ws.planSet.plans.filter((p) => /EPO|HSA/.test(p.name));
+  const r = simulateWorkspacePopulation(ws, 2000);
+  const ids = ws.planSet.plans.map((p) => p.id);
+  const sumThirds = (id: string) => r.winsByThird[id][0] + r.winsByThird[id][1] + r.winsByThird[id][2];
+  checkTrue('wins by third add up to each plan\'s win share x runs', ids.every((id) => Math.abs(sumThirds(id) - r.stats[id].winShare * r.runs) < 1e-9), JSON.stringify(r.winsByThird));
+  const lead = [...ids].sort((a, b) => r.stats[a].mean - r.stats[b].mean)[0];
+  const other = ids.find((id) => id !== lead)!;
+  const c = crossoversFor(lead, r.winsByThird);
+  checkTrue('two plans: the stated crossover share equals the other plan\'s win share', r.stats[other].winShare >= 0.005 ? c.length === 1 && c[0].planId === other && Math.abs(c[0].share - r.stats[other].winShare * 100) < 1e-9 : c.length === 0, `${JSON.stringify(c)} vs ${r.stats[other].winShare}`);
+  checkTrue('lead share + crossover share = 100%', c.length === 0 || Math.abs(r.stats[lead].winShare * 100 + c[0].share - 100) < 1e-9);
+  checkTrue('each slice counts its own households', r.winsBySlice.every((sw, i) => Object.values(sw).reduce((a, b) => a + b, 0) === Math.floor(((i + 1) * r.runs) / 50) - Math.floor((i * r.runs) / 50)));
+  checkTrue('a slice is coloured by its majority winner', r.cheapestBySlice.every((id, i) => ids.every((k) => r.winsBySlice[i][id] >= r.winsBySlice[i][k])));
+  const vplans = ws.planSet.plans.map((p) => ({ id: p.id, name: p.name, hsaEligible: p.hsaEligible, mean: r.stats[p.id].mean, p50: r.stats[p.id].p50, p90: r.stats[p.id].p90, winShare: r.stats[p.id].winShare }));
+  const pv = buildPopulationVerdict({ runs: r.runs, plans: vplans, winsByThird: r.winsByThird });
+  const named = pv.headline.startsWith(ws.planSet.plans.find((p) => p.id === lead)!.name) ? lead : other;
+  const cx = crossoversFor(named, r.winsByThird)[0];
+  checkTrue('the verdict states the other plan at its true share', !cx || pv.details.includes(crossoverSentence(ws.planSet.plans.find((p) => p.id === cx.planId)!.name, cx)), pv.details.join(' | '));
+
+  // DRY-1 / FUNC-13: the population worst case is priced on the real household (4 people), so the
+  // state's per-dependent exemptions count them. Kansas (a per-dependent exemption) at 28,000, where two more exemptions take the whole saving below the taxable line.
+  const ks = getSampleWorkspace();
+  ks.tax = { ...ks.tax, enabled: true, mode: 'estimate', state: 'KS', income: 28000, filingStatus: 'marriedJoint' };
+  const rk = simulateWorkspacePopulation(ks, 50);
+  const opts = calcOptionsFor(ks);
+  for (const plan of ks.planSet.plans) {
+    const real = applyTaxes(plan, calculatePlanCostFromBills(plan, ks.household.people.map((p) => ({ name: p.name, bills: [] })), opts), ks.tax, 2027).afterTaxWorstCase;
+    check(`KS worst case after tax uses the 4 covered people: ${plan.name}`, rk.worstCase[plan.id].afterTaxWorstCase, real, 1e-6);
+  }
+  // With an empty household (the old helper) the state tax saving differs at this income: 2 filers, no dependents.
+  const hsaPlan = ks.planSet.plans.find((p) => p.hsaEligible)!;
+  const emptyHh = applyTaxes(hsaPlan, calculatePlanCostFromBills(hsaPlan, [], opts), ks.tax, 2027);
+  const realHh = applyTaxes(hsaPlan, calculatePlanCostFromBills(hsaPlan, noCarePeople(ks), opts), ks.tax, 2027);
+  checkTrue('KS: the household size changes the state saving (so the real count matters)', Math.abs(emptyHh.totalTaxSavings - realHh.totalTaxSavings) > 0.5, `${emptyHh.totalTaxSavings} vs ${realHh.totalTaxSavings}`);
+  check('taxPeopleCount: the 4 covered people', taxPeopleCount(ks), 4);
+  const expecting = { ...ks, household: { ...ks.household, people: ks.household.people.map((p, i) => (i === 0 ? { ...p, expectingBaby: true } : p)) } };
+  check('taxPeopleCount: plus the expected baby the population estimate prices', taxPeopleCount(expecting), 5);
+
+  // PRIN-1: an MRI/CT network price is divided by the hospital-outpatient median when the lookup
+  // assumed a hospital, by the office median when it assumed an independent centre.
+  const table = priceTableFor(2027);
+  const hospMed = (table.measures.hospitalOutpatientMriCt!.national as { median: number }).median;
+  const officeMed = (table.measures.officeMriCt!.national as { median: number }).median;
+  const src = (setting: 'hospital' | 'independent') => ({ provider: 'ratecommons' as const, baseUrl: 'x', payer: 'p', product: 'Invented Network', state: 'OH', setting, fetchedAt: '2026-01-01' });
+  const withNp = (setting: 'hospital' | 'independent', values: Partial<PriceAssumptions>): PlanDoc => ({ ...fixturePlans.epo, networkPrices: { values, source: src(setting), details: {} } });
+  const reg = regionalScales(table, null);
+  check('hospital setting: imaging factor = network / hospital-outpatient median', planScales(withNp('hospital', { imaging: 1000 }), table, reg).imaging.factor, 1000 / hospMed);
+  check('independent setting: imaging factor = network / office median', planScales(withNp('independent', { imaging: 1000 }), table, reg).imaging.factor, 1000 / officeMed);
+  check('hospital setting: a network price equal to the hospital median leaves imaging unscaled', planScales(withNp('hospital', { imaging: hospMed }), table, reg).imaging.factor, 1);
+
+  // DRY-2: in the population estimate only categories with a survey denominator use a network price.
+  const np = withNp('hospital', { pcp: 100, imaging: 900, labXray: 50, urgentCare: 150, echo: 900 });
+  const u = networkUsage(np, 'population', 2027);
+  checkTrue('population: pcp and imaging used; lab/X-ray, urgent care and echo looked up only', JSON.stringify(u.used) === '["pcp","imaging"]' && JSON.stringify(u.lookedUpOnly) === '["urgentCare","labXray","echo"]', JSON.stringify(u));
+  checkTrue('detailed: every network price used', networkUsage(np, 'detailed', 2027).used.length === 5 && networkUsage(np, 'detailed', 2027).lookedUpOnly.length === 0);
+  const npWs = getSampleWorkspace();
+  npWs.planSet.plans = npWs.planSet.plans.map((p) => (p.hsaEligible ? { ...p, networkPrices: np.networkPrices } : p));
+  const rn = simulateWorkspacePopulation(npWs, 200);
+  const npId = npWs.planSet.plans.find((p) => p.hsaEligible)!.id;
+  const usedKeys = rn.scaling.networkCategories[npId].map((cat) => CATEGORY_RULES[cat].priceKey);
+  checkTrue('networkUsage agrees with the simulation\'s network categories', u.used.every((k) => usedKeys.includes(k)) && usedKeys.every((k) => k !== undefined && u.used.includes(k)), JSON.stringify(usedKeys));
+  const text = networkPricesText(npWs.planSet.plans, 'population', 2027) ?? [];
+  checkTrue('About text labels the rest "looked up; not used by this estimate"', text.some((l) => l.includes('looked up; not used by this estimate')), text.join(' | '));
+
+  // FUNC-21: an example household's bills on a network-priced plan differ from the regional total
+  // that orders the households; the plan card shows each plan's own sum of line items.
+  const own = (y: { result: { people: { items: { allowedTotal: number }[] }[] } }) => y.result.people.reduce((a, p) => a + p.items.reduce((b, it) => b + it.allowedTotal, 0), 0);
+  const ex = rn.exampleYears.heavy;
+  const plain = npWs.planSet.plans.find((p) => !p.hsaEligible)!.id;
+  check('plan without network prices: its line items add up to the regional total', own(ex.plans[plain]), ex.billed, 0.01);
+  checkTrue('network-priced plan: its own line items differ from the regional total', Math.abs(own(ex.plans[npId]) - ex.billed) > 1, `${own(ex.plans[npId])} vs ${ex.billed}`);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

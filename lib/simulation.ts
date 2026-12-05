@@ -1,4 +1,4 @@
-import { applyTaxes, calculatePlanCost, CalcOptions, CalcPerson, combineStayLength } from './calculator';
+import { addStays, applyTaxes, calculatePlanCost, CalcOptions, CalcPerson, CalcUsage } from './calculator';
 import type { PersonUsage, PlanDoc, PriceAssumptions, RiskEvent, TaxOptions } from './schema';
 
 export type { RiskEvent } from './schema';
@@ -55,34 +55,67 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function poisson(mean: number, rand: () => number): number {
-  if (mean <= 0) return 0;
-  const limit = Math.exp(-Math.min(mean, 30));
+/** Largest mean drawn in one go (Knuth's method multiplies uniforms down to e^-mean). */
+const POISSON_CHUNK = 30;
+
+/**
+ * Poisson draw. Means up to 30 use one Knuth draw (the random-number sequence of earlier versions);
+ * larger means are the sum of equal chunks of at most 30 each, which is exact because a sum of
+ * independent Poisson counts is Poisson with the summed mean. Exported for tests.
+ */
+export function poisson(mean: number, rand: () => number): number {
+  if (!(mean > 0)) return 0;
+  // Saved rates are at most 365 a year (`validate.ts`); this only guards against a runaway loop.
+  const m = Math.min(mean, 10_000);
+  const chunks = Math.ceil(m / POISSON_CHUNK);
+  const part = m / chunks;
+  const limit = Math.exp(-part);
   let k = 0;
-  let p = rand();
-  while (p > limit) {
-    k += 1;
-    p *= rand();
+  for (let c = 0; c < chunks; c++) {
+    let p = rand();
+    while (p > limit) {
+      k += 1;
+      p *= rand();
+    }
   }
   return k;
 }
 
 /**
- * Add one risk event's care, `times` times, to a simulated year. Stay lengths are combined with
- * the stays on file *before* this event (`combineStayLength`: average length, exact total nights),
- * so a short random stay never inherits a longer stay length already on file, whatever the key
- * order of the event's usage. Exported for tests.
+ * A risk event as the simulation takes it: the saved `RiskEvent`, plus a flag only generated
+ * care-pattern events carry (never saved). `startsDuringYear` (chance events): the care starts in
+ * a month spread evenly over the year, so its monthly fills (`*PerMonth` fields) count only for
+ * the months left: 12 down to 1 fills of a monthly drug, 6.5 on average. Other care in the event
+ * counts in full.
  */
-export function addUsage(target: PersonUsage, usage: Partial<PersonUsage>, times: number): void {
-  const staysBefore = target.hospitalStays;
-  const daysBefore = target.hospitalDaysPerStay;
-  for (const [key, value] of Object.entries(usage) as [keyof PersonUsage, PersonUsage[keyof PersonUsage]][]) {
-    if (typeof value !== 'number' || key === 'pregnancy' || key === 'hospitalDaysPerStay') continue;
-    (target[key] as number) += value * times;
+export interface SimRiskEvent extends RiskEvent {
+  startsDuringYear?: boolean;
+}
+
+/** Usage fields counted per month (a year is 12 of them). */
+const PER_MONTH_KEYS: readonly (keyof PersonUsage)[] = ['genericRxPerMonth', 'preferredRxPerMonth', 'nonPreferredRxPerMonth', 'specialtyRxPerMonth'];
+
+/** An event's usage with its monthly fills cut to the `months` left in the year (`startsDuringYear`). */
+export function partYearUsage(usage: Partial<PersonUsage>, months: number): Partial<PersonUsage> {
+  const out: Partial<PersonUsage> = { ...usage };
+  for (const key of PER_MONTH_KEYS) {
+    const v = out[key];
+    if (typeof v === 'number') (out[key] as number) = (v * months) / 12;
   }
-  const added = (usage.hospitalStays ?? 0) * times;
-  if (added > 0 && typeof usage.hospitalDaysPerStay === 'number') {
-    target.hospitalDaysPerStay = combineStayLength(staysBefore, daysBefore, added, usage.hospitalDaysPerStay);
+  return out;
+}
+
+/**
+ * Add one risk event's care, `times` times, to a simulated year. Hospital stays keep their own
+ * length (`addStays`: the in-memory per-stay list, the average in `hospitalDaysPerStay`), so a
+ * short random stay is priced as short next to a long planned one, whatever the key order of the
+ * event's usage. Exported for tests.
+ */
+export function addUsage(target: CalcUsage, usage: Partial<PersonUsage>, times: number): void {
+  addStays(target, usage, times);
+  for (const [key, value] of Object.entries(usage) as [keyof PersonUsage, PersonUsage[keyof PersonUsage]][]) {
+    if (typeof value !== 'number' || key === 'pregnancy' || key === 'hospitalDaysPerStay' || key === 'hospitalStays') continue;
+    (target[key] as number) += value * times;
   }
 }
 
@@ -103,7 +136,7 @@ function percentile(sorted: number[], p: number): number {
 export function simulate(
   plans: readonly PlanDoc[],
   people: readonly SimPerson[],
-  risks: readonly RiskEvent[],
+  risks: readonly SimRiskEvent[],
   prices: PriceAssumptions,
   options: CalcOptions,
   tax: TaxOptions,
@@ -115,7 +148,7 @@ export function simulate(
   const rand = mulberry32(seed);
   // The employer HSA minimum and your contribution come from the tax options when the caller did
   // not put them in the calculation options.
-  if (!options.hsa) options = { ...options, hsa: { hsaChoice: tax.hsaChoice, hsaContribution: tax.hsaContribution, employerHsaMinPerPaycheck: tax.employerHsaMinPerPaycheck, planYear } };
+  if (!options.hsa) options = { ...options, hsa: { hsaChoice: tax.hsaChoice, hsaContribution: tax.hsaContribution, employerHsaMinPerPaycheck: tax.employerHsaMinPerPaycheck, onMedicare: tax.onMedicare, planYear } };
   const planIds = plans.map((p) => p.id);
   const indexOf = new Map(people.map((p, i) => [p.id, i]));
   const active = risks
@@ -129,8 +162,22 @@ export function simulate(
   for (let run = 0; run < runs; run++) {
     const year = people.map((p) => ({ name: p.name, usage: { ...p.usage } }));
     for (const { risk, index } of active) {
-      const times = risk.kind === 'chance' ? (rand() < risk.value / 100 ? 1 : 0) : poisson(risk.value, rand);
-      if (times > 0) addUsage(year[index].usage, risk.usage, times);
+      if (risk.kind === 'chance') {
+        const u = rand();
+        const p = risk.value / 100;
+        if (u >= p) continue;
+        if (risk.startsDuringYear) {
+          // Given that it happened, u / p is uniform on [0, 1): the start month (1-12) comes from
+          // it without another random number, so every other draw of the year is unchanged.
+          const startMonth = Math.min(12, Math.floor((u / p) * 12) + 1);
+          addUsage(year[index].usage, partYearUsage(risk.usage, 13 - startMonth), 1);
+        } else {
+          addUsage(year[index].usage, risk.usage, 1);
+        }
+      } else {
+        const times = poisson(risk.value, rand);
+        if (times > 0) addUsage(year[index].usage, risk.usage, times);
+      }
     }
 
     let best = 0;

@@ -1,8 +1,8 @@
 {
-  "schemaVersion": 8,
+  "schemaVersion": 10,
   "estimateMode": "population",
   "planSet": {
-    "schemaVersion": 8,
+    "schemaVersion": 10,
     "name": "Sample Employer 2027",
     "planYear": 2027,
     "paychecksPerYear": 26,
@@ -30,6 +30,12 @@
           "employeeSpouse": true,
           "employeeChildren": true,
           "family": true
+        },
+        "limitsEntered": {
+          "deductibleIndividual": true,
+          "deductibleFamily": true,
+          "oopMaxIndividual": true,
+          "oopMaxFamily": true
         },
         "employerHSA": {
           "employee": 0,
@@ -277,6 +283,12 @@
           "employeeSpouse": true,
           "employeeChildren": true,
           "family": true
+        },
+        "limitsEntered": {
+          "deductibleIndividual": true,
+          "deductibleFamily": true,
+          "oopMaxIndividual": true,
+          "oopMaxFamily": true
         },
         "employerHSA": {
           "employee": 0,
@@ -550,6 +562,12 @@
           "employeeChildren": true,
           "family": true
         },
+        "limitsEntered": {
+          "deductibleIndividual": true,
+          "deductibleFamily": true,
+          "oopMaxIndividual": true,
+          "oopMaxFamily": true
+        },
         "employerHSA": {
           "employee": 0,
           "employeeSpouse": 0,
@@ -805,10 +823,10 @@
         "hsaEligible": true,
         "network": "Sample Network",
         "hasOutOfNetworkCoverage": true,
-        "deductibleIndividual": 3000,
-        "deductibleFamily": 6000,
-        "oopMaxIndividual": 6400,
-        "oopMaxFamily": 12800,
+        "deductibleIndividual": 3500,
+        "deductibleFamily": 7000,
+        "oopMaxIndividual": 7000,
+        "oopMaxFamily": 14000,
         "familyAccumulation": "embedded",
         "premiumPerPaycheck": {
           "employee": 40,
@@ -821,6 +839,12 @@
           "employeeSpouse": true,
           "employeeChildren": true,
           "family": true
+        },
+        "limitsEntered": {
+          "deductibleIndividual": true,
+          "deductibleFamily": true,
+          "oopMaxIndividual": true,
+          "oopMaxFamily": true
         },
         "employerHSA": {
           "employee": 600,
@@ -1054,7 +1078,7 @@
     ]
   },
   "household": {
-    "schemaVersion": 8,
+    "schemaVersion": 10,
     "tier": "family",
     "people": [
       {

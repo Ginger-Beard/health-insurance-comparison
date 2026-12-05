@@ -28,9 +28,10 @@ export function shortPlanNames(plans: readonly PlanDoc[]): Record<string, string
 
 const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 
-/** Compact form for a tier-1 or mail-order copay: "$10", "no charge", or the full description. */
+/** Compact form for a tier-1 or mail-order copay: "$10", "no charge", "not covered", or the full description. */
 export function shortShare(share: CostShare): string {
   if (share.kind === 'copay') return share.amount === 0 ? 'no charge' : money(share.amount);
+  if (share.kind === 'notCovered') return 'not covered';
   return describeShare(share);
 }
 

@@ -16,7 +16,8 @@
 // deductions and exemptions are ignored (each state's `note` says what it ignores). `estimateRates`
 // gives the marginal rates at that income for display.
 
-import { LATEST_TAX_DATA, TAX_DATA, TAX_YEARS, taxDataFor } from '../data/tax';
+import { LATEST_TAX_DATA, taxDataFor } from '../data/tax';
+import { COST_SHARING_LIMITS, COST_SHARING_YEARS } from '../data/costSharing';
 
 export { taxDataFor };
 export type { TaxDataChoice } from '../data/tax';
@@ -89,12 +90,8 @@ export interface TaxData {
     hdhpMaxOopFamily: number;
   };
   fsa: SourceBlock & { healthFsaLimit: number; dependentCareLimit: number };
-  /**
-   * ACA maximum annual limitation on cost sharing (CMS). Optional: older files lack it (see
-   * `acaOopLimitsFor` for the fallback). The self-only figure also caps each person on a
-   * multi-person tier.
-   */
-  costSharing?: SourceBlock & { maxOopSelfOnly: number; maxOopOtherThanSelfOnly: number };
+  /** 401(k)/403(b) elective deferral limits (optional: used only to decide whether to ask for deferrals). */
+  retirement?: SourceBlock & { electiveDeferralLimit: number; catchUp50: number; catchUp60to63: number };
   states: Record<string, StateEntry>;
 }
 
@@ -122,6 +119,15 @@ export interface StateEntry extends SourceBlock {
   confidence: Record<ConfidenceGroup, Confidence>;
   /** Narrower wording for an unconfirmed group ("head-of-household standard deduction"). */
   confidenceDetail?: Partial<Record<ConfidenceGroup, string>>;
+  /**
+   * Head-of-household confidence, present exactly when head of household falls back to the
+   * `headOfHouseholdUses` figures in some group (`headOfHouseholdFallbacks`; checked by
+   * tests/data/run.ts). Per group: 'unconfirmed' (the fallback is not confirmed for head of
+   * household), 'state' only when `sameForAllStatuses` names a source URL in `sources` saying every
+   * filing status shares the figure, 'n/a' where the group does not fall back (its `confidence`
+   * applies). `note` is shown to head-of-household filers.
+   */
+  headOfHouseholdConfidence?: HeadOfHouseholdConfidence;
   userNote: string;
   /** Some local governments in the state tax wages (opens the local-rate field). */
   localIncomeTax: boolean;
@@ -134,9 +140,45 @@ export interface StateEntry extends SourceBlock {
   unmodeled: Record<string, unknown> | null;
 }
 
+/** The groups whose head-of-household figure can fall back to another status's figure. */
+export type HeadOfHouseholdGroup = 'rates' | 'standardDeduction';
+
+export interface HeadOfHouseholdConfidence {
+  rates: Confidence;
+  standardDeduction: Confidence;
+  /** URL (one of the entry's `sources`) saying all filing statuses share the figure; null when none was read. */
+  sameForAllStatuses: string | null;
+  note: string;
+}
+
 /** True when the state taxes wages (so its flags matter and are shown). */
 function taxesWages(s: StateEntry): boolean {
   return s.type === 'flat' || s.type === 'graduated';
+}
+
+/**
+ * Groups where head of household uses another status's figure because the block has no
+ * headOfHousehold entry: a graduated schedule, or a by-status standard deduction or personal
+ * exemption (a flat rate is the same for every status and never counts).
+ */
+export function headOfHouseholdFallbacks(s: StateEntry): HeadOfHouseholdGroup[] {
+  const out: HeadOfHouseholdGroup[] = [];
+  if (s.type === 'graduated' && s.brackets && !s.brackets.headOfHousehold) out.push('rates');
+  const std = s.deductionKind === 'standard' && !!s.standardDeduction && s.standardDeduction.headOfHousehold === undefined;
+  const pe = s.deductionKind !== 'none' && !!s.personalExemption && s.personalExemption.headOfHousehold === undefined;
+  if (s.type !== 'none' && (std || pe)) out.push('standardDeduction');
+  return out;
+}
+
+/**
+ * Groups not confirmed for a head-of-household filer beyond the entry's own `confidence`: the
+ * fallbacks, unless `headOfHouseholdConfidence` records them as confirmed for every status. Empty for
+ * other filing statuses, and for a group already unconfirmed for everyone.
+ */
+export function headOfHouseholdUnconfirmed(s: StateEntry, status: FilingStatus | undefined): HeadOfHouseholdGroup[] {
+  if (status !== 'headOfHousehold') return [];
+  const hoh = s.headOfHouseholdConfidence;
+  return headOfHouseholdFallbacks(s).filter((g) => s.confidence[g] !== 'unconfirmed' && !(hoh?.[g] === 'state' && !!hoh.sameForAllStatuses));
 }
 
 const data = LATEST_TAX_DATA;
@@ -151,32 +193,34 @@ export interface AcaOopLimits {
   selfOnly: number;
   /** Most a household pays on other than self-only coverage. */
   otherThanSelfOnly: number;
-  /** Tax-data year the figures came from. */
+  /** Plan year the figures are for (the bundled year used). */
   year: number;
+  /** True when the plan year itself has a bundled figure (false: a neighbouring year's is used). */
+  exact: boolean;
 }
 
 /**
- * The ACA maximum annual limitation on cost sharing for a plan year: the figure in that year's
- * file, else the latest earlier file that has one. No plan year: the newest file that has one.
- * null when no file at or before the plan year has it; the engine then applies no ACA cap (an
- * earlier year's figure is lower and a later year's does not apply yet, so neither is used).
+ * The ACA maximum annual limitation on cost sharing for a plan year, from the one bundled table
+ * (data/costSharing/limits.json). A plan year after the last bundled year uses the last year's
+ * figures (the limit for a later year is not published yet, and it has only risen since 2025);
+ * a plan year before the first bundled year uses the first year's (an approximation: the earlier
+ * limits were lower, so such plans may be capped slightly too high). No plan year: the newest.
  */
-export function acaOopLimitsFor(planYear?: number): AcaOopLimits | null {
-  const target = planYear === undefined || !Number.isFinite(planYear) ? Infinity : Math.round(planYear);
-  for (let i = TAX_YEARS.length - 1; i >= 0; i--) {
-    const y = TAX_YEARS[i];
-    const c = TAX_DATA[y].costSharing;
-    if (y > target || !c) continue;
-    if (Number.isFinite(c.maxOopSelfOnly) && c.maxOopSelfOnly > 0) {
-      return { selfOnly: c.maxOopSelfOnly, otherThanSelfOnly: c.maxOopOtherThanSelfOnly, year: y };
-    }
+export function acaOopLimitsFor(planYear?: number): AcaOopLimits {
+  const years = COST_SHARING_YEARS;
+  const target = planYear === undefined || !Number.isFinite(planYear) ? years[years.length - 1] : Math.round(planYear);
+  let year = years.find((y) => y === target);
+  if (year === undefined) {
+    const earlier = years.filter((y) => y < target);
+    year = earlier.length ? earlier[earlier.length - 1] : years[0];
   }
-  return null;
+  const c = COST_SHARING_LIMITS[year];
+  return { selfOnly: c.selfOnly, otherThanSelfOnly: c.otherThanSelfOnly, year, exact: year === target };
 }
 
 /**
  * HSA and FSA limits for a plan year's data. `hsaCatchUp55`: 0 when a file lacks it.
- * `acaMaxOopSelfOnly`: the ACA per-person cost-sharing limit (`acaOopLimitsFor`), null when none applies.
+ * `acaMaxOopSelfOnly`: the ACA per-person cost-sharing limit (`acaOopLimitsFor`).
  */
 export function taxLimitsFor(planYear?: number) {
   const d = dataFor(planYear);
@@ -185,7 +229,7 @@ export function taxLimitsFor(planYear?: number) {
     hsaLimitFamily: d.hsa.limitFamily,
     hsaCatchUp55: Number.isFinite(d.hsa.catchUp55) ? d.hsa.catchUp55 : 0,
     healthFsaLimit: d.fsa.healthFsaLimit,
-    acaMaxOopSelfOnly: acaOopLimitsFor(planYear)?.selfOnly ?? null,
+    acaMaxOopSelfOnly: acaOopLimitsFor(planYear).selfOnly,
   };
 }
 
@@ -236,7 +280,11 @@ export const taxData = {
  */
 export const FORMERLY_UNAVAILABLE_STATES: readonly string[] = ['AK', 'AR', 'CO', 'CT', 'DE', 'FL', 'GA', 'KS', 'MA', 'MD', 'ME', 'MI', 'NE', 'NM', 'NV', 'OK'];
 
-/** Rate (fraction) of the bracket the next dollar of `taxable` income falls in. */
+/**
+ * Rate (fraction) of the bracket that holds `taxable` (a bracket includes its top, `upTo`). For a
+ * pre-tax saving this is the right display rate even exactly at a bracket's top: the dollar being
+ * excluded is the last dollar earned, which that bracket taxed.
+ */
 export function bracketRate(brackets: Bracket[], taxable: number): number {
   const t = Math.max(0, taxable);
   for (const b of brackets) {
@@ -311,15 +359,24 @@ export interface EstimateInput {
    * filing jointly with income above the wage base; otherwise ignored.
    */
   ownWages?: number | null;
+  /**
+   * Yearly 401(k)/403(b) elective deferrals (`income` and `ownWages` are pay after them). Social
+   * Security and Medicare tax still apply to them, so they are added back to the wages those two
+   * taxes are worked out on; income tax is unchanged. Absent or invalid: 0.
+   */
+  retirementDeferrals?: number | null;
 }
+
+/** Retirement deferrals as a clean non-negative amount. */
+export const cleanDeferrals = (d: number | null | undefined): number => (d === null || d === undefined || !Number.isFinite(d) ? 0 : Math.max(0, d));
 
 /**
  * Whether the own-pay question can matter: married filing jointly with household income above the
  * plan year's Social Security wage base. Below it no earner can be over the base, so the household
  * income gives the same Social Security saving; other filing statuses have one earner.
  */
-export function asksOwnWages(filingStatus: FilingStatus, income: number, planYear?: number): boolean {
-  return filingStatus === 'marriedJoint' && cleanIncome(income) > dataFor(planYear).payroll.socialSecurityWageBase;
+export function asksOwnWages(filingStatus: FilingStatus, income: number, planYear?: number, retirementDeferrals?: number | null): boolean {
+  return filingStatus === 'marriedJoint' && cleanIncome(income) + cleanDeferrals(retirementDeferrals) > dataFor(planYear).payroll.socialSecurityWageBase;
 }
 
 /**
@@ -329,11 +386,48 @@ export function asksOwnWages(filingStatus: FilingStatus, income: number, planYea
  * so a two-earner couple above the base can still save Social Security tax. Income tax and the
  * additional Medicare tax (a household threshold for joint filers) keep the household income.
  */
-export function socialSecurityWages(input: Pick<EstimateInput, 'income' | 'filingStatus' | 'planYear' | 'ownWages'>): number {
+export function socialSecurityWages(input: Pick<EstimateInput, 'income' | 'filingStatus' | 'planYear' | 'ownWages' | 'retirementDeferrals'>): number {
   const inc = cleanIncome(input.income);
+  const defer = cleanDeferrals(input.retirementDeferrals);
   const own = input.ownWages;
-  if (own === null || own === undefined || !Number.isFinite(own) || !asksOwnWages(input.filingStatus, inc, input.planYear)) return inc;
-  return Math.max(0, Math.min(own, inc));
+  if (own === null || own === undefined || !Number.isFinite(own) || !asksOwnWages(input.filingStatus, inc, input.planYear, defer)) return inc + defer;
+  return Math.max(0, Math.min(own, inc)) + defer;
+}
+
+/** The wages Medicare tax (and the additional Medicare tax) is worked out on: income plus retirement deferrals. */
+export function medicareWages(input: Pick<EstimateInput, 'income' | 'retirementDeferrals'>): number {
+  return cleanIncome(input.income) + cleanDeferrals(input.retirementDeferrals);
+}
+
+/** The largest 401(k)/403(b) deferral the law allows for the plan year at an age (with the catch-ups; age unknown: the largest). */
+export function maxRetirementDeferral(planYear?: number, age?: number): number {
+  const r = dataFor(planYear).retirement;
+  if (!r) return 0;
+  const catchUp = age === undefined ? Math.max(r.catchUp50, r.catchUp60to63) : age >= 60 && age <= 63 ? r.catchUp60to63 : age >= 50 ? r.catchUp50 : 0;
+  return r.electiveDeferralLimit + catchUp;
+}
+
+/**
+ * Whether the retirement-deferral question can change a result: for some deferral between 0 and the
+ * legal maximum (`maxRetirementDeferral`), the Social Security wages could straddle the wage base or
+ * the Medicare wages the additional-Medicare threshold, given the largest pre-tax amount among the
+ * plans (`maxPreTax`). Below both lines (or with nothing pre-tax) every deferral gives the same
+ * saving, so nothing is asked. Strictly: the line lies inside (wages - maxPreTax, wages + max deferral).
+ */
+export function asksRetirementDeferrals(
+  input: Pick<EstimateInput, 'income' | 'filingStatus' | 'planYear' | 'ownWages'>,
+  maxPreTax: number,
+  holderAge?: number
+): boolean {
+  if (!(maxPreTax > 0)) return false;
+  const d = dataFor(input.planYear);
+  const dmax = maxRetirementDeferral(input.planYear, holderAge);
+  if (!(dmax > 0)) return false;
+  const straddles = (wages: number, line: number) => line > wages - maxPreTax && line < wages + dmax;
+  // Social Security wages without deferrals; the own-pay figure counts when the deferral could make it apply.
+  const ss = socialSecurityWages({ ...input, retirementDeferrals: dmax }) - dmax;
+  const threshold = input.filingStatus === 'marriedJoint' ? d.payroll.additionalMedicareThreshold.marriedJoint : d.payroll.additionalMedicareThreshold.single;
+  return straddles(ss, d.payroll.socialSecurityWageBase) || straddles(cleanIncome(input.income), threshold);
 }
 
 export interface RateEstimate {
@@ -356,7 +450,7 @@ const cleanIncome = (income: number) => Math.max(0, Number.isFinite(income) ? in
 const cleanOverride = (o: number | null | undefined): number | null => (o === null || o === undefined || !Number.isFinite(o) ? null : Math.max(0, Math.min(1, o)));
 
 /** Marginal rates at an income (what the next pre-tax dollar would save), for display. */
-export function estimateRates({ income, filingStatus, state, planYear, people, stateRateOverride, ownWages }: EstimateInput): RateEstimate {
+export function estimateRates({ income, filingStatus, state, planYear, people, stateRateOverride, ownWages, retirementDeferrals }: EstimateInput): RateEstimate {
   const data = dataFor(planYear);
   const inc = cleanIncome(income);
 
@@ -384,9 +478,11 @@ export function estimateRates({ income, filingStatus, state, planYear, people, s
   }
 
   const p = data.payroll;
-  const overBase = socialSecurityWages({ income, filingStatus, planYear, ownWages }) >= p.socialSecurityWageBase;
+  // At exactly the wage base a pre-tax dollar still lowers Social Security wages (to just under the
+  // base), so it saves the full rate: over the base only strictly above it.
+  const overBase = socialSecurityWages({ income, filingStatus, planYear, ownWages, retirementDeferrals }) > p.socialSecurityWageBase;
   const threshold = filingStatus === 'marriedJoint' ? p.additionalMedicareThreshold.marriedJoint : p.additionalMedicareThreshold.single;
-  const addMedicare = inc > threshold;
+  const addMedicare = medicareWages({ income, retirementDeferrals }) > threshold;
 
   return {
     federal,
@@ -492,13 +588,16 @@ function savingsOnly(profile: TaxProfile, amounts: PreTaxAmounts): Omit<PreTaxSa
   // Payroll taxes (all three run through payroll): Social Security up to the wage base, Medicare,
   // and the additional Medicare tax above the threshold, each as a with/without difference.
   const p = d.payroll;
-  // Social Security: on the employee's own pay when known (two earners filing jointly), else income.
+  // Social Security: on the employee's own pay when known (two earners filing jointly), else income;
+  // either way plus retirement deferrals (they remain Social Security wages).
   const ssWages = socialSecurityWages(profile);
   const ss = (w: number) => p.socialSecurityRate * Math.min(w, p.socialSecurityWageBase);
   add('socialSecurity', PRE_TAX_ITEMS, (e) => ss(ssWages) - ss(Math.max(0, ssWages - e)));
   const threshold = status === 'marriedJoint' ? p.additionalMedicareThreshold.marriedJoint : p.additionalMedicareThreshold.single;
   const med = (w: number) => p.medicareRate * w + p.additionalMedicareRate * Math.max(0, w - threshold);
-  add('medicare', PRE_TAX_ITEMS, (e) => med(inc) - med(after(e)));
+  // Medicare: on income plus retirement deferrals (they remain Medicare wages).
+  const medWages = medicareWages(profile);
+  add('medicare', PRE_TAX_ITEMS, (e) => med(medWages) - med(Math.max(0, medWages - e)));
 
   const total = TAX_PARTS.reduce((sum, k) => sum + byPart[k], 0);
   return { total, byItem, byPart };
@@ -535,6 +634,8 @@ export interface StateTreatment {
   verified: boolean;
   /** Field groups not confirmed from the state's own publication. */
   unconfirmed: ConfidenceGroup[];
+  /** Head-of-household filers only: fallback groups not confirmed (not already in `unconfirmed`). */
+  headOfHouseholdUnconfirmed: HeadOfHouseholdGroup[];
   note: string | null;
   userNote: string | null;
   localNote: string | null;
@@ -547,16 +648,23 @@ export function stateEntry(state: string | null, planYear?: number): StateEntry 
   return state ? dataFor(planYear).states[state] : undefined;
 }
 
-export function stateTreatment(state: string | null, planYear?: number): StateTreatment {
+/**
+ * The state's treatment and confidence. `filingStatus` (optional): for a head-of-household filer the
+ * head-of-household fallbacks not confirmed (`headOfHouseholdUnconfirmed`) are listed and the entry's
+ * head-of-household note is added to `userNote`.
+ */
+export function stateTreatment(state: string | null, planYear?: number, filingStatus?: FilingStatus): StateTreatment {
   const s = stateEntry(state, planYear);
   if (!s) {
     return {
       hsaDeductible: true, premiumsPreTax: true, fsaPreTax: true, hsaAssumed: false, premiumsAssumed: false, fsaAssumed: false,
-      verified: true, unconfirmed: [], note: null, userNote: null, localNote: null, localIncomeTax: false, agencyUrl: null,
+      verified: true, unconfirmed: [], headOfHouseholdUnconfirmed: [], note: null, userNote: null, localNote: null, localIncomeTax: false, agencyUrl: null,
     };
   }
   const wages = taxesWages(s);
   const assumed = (flag: boolean | null, g: ConfidenceGroup) => wages && (flag === null || s.confidence[g] === 'unconfirmed');
+  const hoh = headOfHouseholdUnconfirmed(s, filingStatus);
+  const hohNote = hoh.length ? s.headOfHouseholdConfidence?.note ?? "Head-of-household filers: the single-filer figures are used; not confirmed from the state's own publication." : null;
   return {
     hsaDeductible: s.hsaContributionsDeductible !== false,
     premiumsPreTax: s.payrollDeductionsPreTax !== false,
@@ -566,8 +674,9 @@ export function stateTreatment(state: string | null, planYear?: number): StateTr
     fsaAssumed: assumed(s.fsaPreTax, 'fsa'),
     verified: s.verified,
     unconfirmed: CONFIDENCE_GROUPS.filter((g) => s.confidence[g] === 'unconfirmed'),
+    headOfHouseholdUnconfirmed: hoh,
     note: s.note,
-    userNote: s.userNote,
+    userNote: hohNote ? `${s.userNote.replace(/\s+$/, '')} ${hohNote}` : s.userNote,
     localNote: s.localIncomeTaxNote,
     localIncomeTax: s.localIncomeTax,
     agencyUrl: s.agencyUrl,
@@ -579,14 +688,20 @@ const joinAnd = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0,
 /**
  * What is not confirmed for a state, as a phrase ("tax rates", "HSA, premium and FSA treatment",
  * "head-of-household standard deduction and FSA treatment"), or null when everything is confirmed.
+ * With `filingStatus` 'headOfHousehold' it also names the head-of-household fallbacks not confirmed
+ * ("head-of-household tax rates"); without it (or for other statuses) they are not mentioned.
  */
-export function unconfirmedWhat(state: string | null, planYear?: number): string | null {
+export function unconfirmedWhat(state: string | null, planYear?: number, filingStatus?: FilingStatus): string | null {
   const s = stateEntry(state, planYear);
   if (!s) return null;
   const un = (g: ConfidenceGroup) => s.confidence[g] === 'unconfirmed';
+  const dedName = s.deductionKind === 'personalExemption' ? 'personal exemption' : 'standard deduction';
+  const hoh = headOfHouseholdUnconfirmed(s, filingStatus);
   const parts: string[] = [];
   if (un('rates')) parts.push(s.confidenceDetail?.rates ?? 'tax rates');
-  if (un('standardDeduction')) parts.push(s.confidenceDetail?.standardDeduction ?? (s.deductionKind === 'personalExemption' ? 'personal exemption' : 'standard deduction'));
+  else if (hoh.includes('rates')) parts.push('head-of-household tax rates');
+  if (un('standardDeduction')) parts.push(s.confidenceDetail?.standardDeduction ?? dedName);
+  else if (hoh.includes('standardDeduction')) parts.push(`head-of-household ${dedName}`);
   const flags = [...(un('hsa') ? ['HSA'] : []), ...(un('premiums') ? ['premium'] : []), ...(un('fsa') ? ['FSA'] : [])];
   if (flags.length) parts.push(`${joinAnd(flags)} treatment`);
   return parts.length ? joinAnd(parts) : null;

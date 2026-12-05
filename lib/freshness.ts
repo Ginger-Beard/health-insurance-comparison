@@ -3,6 +3,7 @@
 
 import { taxDataFor } from '../data/tax';
 import { trendTableFor } from '../data/trend';
+import { headOfHouseholdUnconfirmed } from './tax';
 
 /** Whole months from `from` to `to` (calendar months, day of month considered). */
 function monthsBetween(from: Date, to: Date): number {
@@ -24,7 +25,8 @@ export function dataFreshness(planYear: number, today: Date | string = new Date(
 
   const states = Object.values(data.states);
   const older = states.filter((s) => s.year < data.federal.year).length;
-  const unconfirmed = states.filter((s) => Object.values(s.confidence).includes('unconfirmed')).length;
+  // A head-of-household fallback not confirmed (lib/tax.ts) counts too: those figures are unconfirmed for some filers.
+  const unconfirmed = states.filter((s) => Object.values(s.confidence).includes('unconfirmed') || headOfHouseholdUnconfirmed(s, 'headOfHousehold').length > 0).length;
   if (unconfirmed > 0) {
     out.push(
       `${unconfirmed} of ${states.length} state entries include figures not confirmed from the state's own publication (the tax step labels them when you pick that state).`

@@ -5,6 +5,8 @@
 import { workspaceHsa } from './comparison';
 import type { HsaChoiceEffects } from './comparison';
 import { plansMissingPremium } from './premiums';
+import { missingInputsFor } from './planInputs';
+import type { MissingInput } from './planInputs';
 import type { PlanDoc, Workspace } from './schema';
 import { about, closenessOf } from './verdict';
 import type { VerdictHsa, VerdictPlan } from './verdict';
@@ -14,7 +16,7 @@ export function verdictPlanExtras(ws: Workspace, plan: PlanDoc): Pick<VerdictPla
   const r = workspaceHsa(ws, plan);
   return {
     hasOutOfNetworkCoverage: plan.hasOutOfNetworkCoverage,
-    ...(plan.hsaEligible && r.minimumAnnual > 0 && r.employerNominal > 0 ? { employerHsa: r.employerNominal } : {}),
+    ...(plan.hsaEligible && r.minimumAnnual > 0 && r.employerNominal > 0 ? { employerHsa: Math.min(r.employerNominal, r.legalLimit) } : {}),
   };
 }
 
@@ -39,6 +41,15 @@ export function verdictHsaFor(ws: Workspace, leaderId: string | null, leadHsaRat
 /** Names of the plans whose premium for the workspace's tier has not been entered (`missingPremiums` for the verdict builders). */
 export function missingPremiumNames(ws: Workspace, nameOf: (plan: PlanDoc) => string = (p) => p.name): string[] {
   return plansMissingPremium(ws.planSet, ws.household.tier).map(nameOf);
+}
+
+/**
+ * Every plan with inputs still to enter for the workspace's tier: its premium, or a deductible or
+ * out-of-pocket maximum that was never entered (`missingInputs` for the verdict builders). While
+ * this is non-empty nothing is ranked or shown as a yearly cost.
+ */
+export function missingInputsOf(ws: Workspace, nameOf: (plan: PlanDoc) => string = (p) => p.name): MissingInput[] {
+  return missingInputsFor(ws.planSet, ws.household.tier, nameOf);
 }
 
 // ---------------------------------------------------------------------------

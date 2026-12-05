@@ -12,6 +12,8 @@
 // treat these two as close"; dollar figures in sentences are rounded to the nearest $100 (exact
 // plan rules such as an employer's HSA minimum are quoted exactly) and shares are said as "about
 // N in 10" or rounded percentages.
+import { missingInputsSentence } from './planInputs';
+import type { MissingInput } from './planInputs';
 
 /**
  * Structural modelling error of this estimate, in dollars a year: roughly ±$500 (prices assumed
@@ -19,6 +21,7 @@
  * whose averages differ by less than this are reported as close, not as a clear winner.
  */
 export const ESTIMATE_MARGIN = 500;
+
 
 export interface VerdictPlan {
   id: string;
@@ -62,6 +65,8 @@ export interface VerdictInput {
   hsa?: VerdictHsa;
   /** Names of plans whose premium for the tier has not been entered (see `plansMissingPremium`). Non-empty: no verdict. */
   missingPremiums?: string[];
+  /** Every plan with inputs still to enter (premium, deductible, out-of-pocket maximum; see `missingInputsFor`). Non-empty: no verdict. */
+  missingInputs?: MissingInput[];
 }
 
 /** 'tie': gap under the tie threshold; 'close': under ESTIMATE_MARGIN; 'clear': otherwise. */
@@ -70,8 +75,10 @@ export type Closeness = 'tie' | 'close' | 'clear';
 export interface Verdict {
   /** 'incomplete': inputs are missing (see `missingPremiums`); no plan is ranked. */
   status: 'ok' | 'incomplete';
-  /** Plans named in an incomplete verdict (empty when ok). */
+  /** Plans named in an incomplete verdict for a missing premium (empty when ok). */
   missingPremiums: string[];
+  /** Every plan with inputs still to enter, and which (empty when ok). */
+  missingInputs: MissingInput[];
   /** Plan id of the leader (lowest average simulated year), or null with no plans or incomplete inputs. */
   leaderId: string | null;
   /** True when the top two are close enough to call a tie. */
@@ -125,17 +132,28 @@ function joinNames(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-/** The verdict when inputs are missing: names the plans, ranks nothing. */
-export function incompleteVerdict(missingPremiums: readonly string[]): Verdict {
+/**
+ * The verdict when inputs are missing: names the plans, ranks nothing. Only premiums missing:
+ * "Enter the premium for A and B to compare the plans."; otherwise the general prompt naming each
+ * plan and field (`missingInputsSentence`).
+ */
+export function incompleteVerdict(missingPremiums: readonly string[], missingInputs: readonly MissingInput[] = []): Verdict {
   const names = [...missingPremiums];
+  const inputs = missingInputs.length ? [...missingInputs] : names.map((name) => ({ planId: name, name, fields: ['premium' as const] }));
+  const premiumsOnly = inputs.every((i) => i.fields.length === 1 && i.fields[0] === 'premium');
   return {
     status: 'incomplete',
-    missingPremiums: names,
+    missingPremiums: premiumsOnly ? inputs.map((i) => i.name) : names,
+    missingInputs: inputs,
     leaderId: null,
     tie: false,
     closeness: 'clear',
-    headline: `Enter the premium for ${joinNames(names)} to compare the plans.`,
-    details: [`The plans are not ranked yet: a premium that has not been entered would count as $0.`],
+    headline: premiumsOnly ? `Enter the premium for ${joinNames(inputs.map((i) => i.name))} to compare the plans.` : missingInputsSentence(inputs),
+    details: [
+      premiumsOnly
+        ? `The plans are not ranked yet: a premium that has not been entered would count as $0.`
+        : `The plans are not ranked yet: a figure that has not been entered would count as $0 and make that plan look cheaper than it is.`,
+    ],
     flips: [],
     robustness: null,
     networkNote: null,
@@ -143,7 +161,7 @@ export function incompleteVerdict(missingPremiums: readonly string[]): Verdict {
 }
 
 function empty(): Verdict {
-  return { status: 'ok', missingPremiums: [], leaderId: null, tie: false, closeness: 'clear', headline: 'Add a plan to see an estimate.', details: [], flips: [], robustness: null, networkNote: null };
+  return { status: 'ok', missingPremiums: [], missingInputs: [], leaderId: null, tie: false, closeness: 'clear', headline: 'Add a plan to see an estimate.', details: [], flips: [], robustness: null, networkNote: null };
 }
 
 /**
@@ -217,7 +235,7 @@ function hsaFlip(plans: readonly VerdictPlan[], lead: VerdictPlan, next: Verdict
 }
 
 export function buildVerdict(input: VerdictInput): Verdict {
-  if (input.missingPremiums && input.missingPremiums.length > 0) return incompleteVerdict(input.missingPremiums);
+  if ((input.missingPremiums?.length ?? 0) > 0 || (input.missingInputs?.length ?? 0) > 0) return incompleteVerdict(input.missingPremiums ?? [], input.missingInputs ?? []);
   const plans = [...input.plans].sort((a, b) => a.mean - b.mean);
   if (plans.length === 0) return empty();
   const lead = plans[0];
@@ -269,7 +287,7 @@ export function buildVerdict(input: VerdictInput): Verdict {
 
   return {
     status: 'ok',
-    missingPremiums: [],
+    missingPremiums: [], missingInputs: [],
     leaderId: lead.id,
     tie,
     closeness,
@@ -305,31 +323,37 @@ export function robustnessSentence(leaderId: string, other: VerdictInput['other'
 // ---------------------------------------------------------------------------
 
 export interface PopulationVerdictInput {
-  /** Simulated figures per plan (after tax when tax savings are on). */
+  /** Simulated figures per plan (after tax when tax savings are on); `winShare` is the true share of households. */
   plans: VerdictPlan[];
   runs: number;
-  /** Cheapest plan id in each equal slice of simulated households, lightest to heaviest. */
-  cheapestBySlice: string[];
+  /**
+   * Per plan id, how many simulated households it was cheapest for in each third of the households
+   * ordered by spending (`PopulationResult.winsByThird`). Omitted: no crossover sentences.
+   */
+  winsByThird?: Readonly<Record<string, readonly [number, number, number]>>;
   hsa?: VerdictHsa;
   /** Names of plans whose premium for the tier has not been entered. Non-empty: no verdict. */
   missingPremiums?: string[];
+  /** Every plan with inputs still to enter. Non-empty: no verdict. */
+  missingInputs?: MissingInput[];
 }
 
-/** Where along the households ordered by spending a plan is cheapest. */
+/** Where along the households ordered by spending a plan's winning households mostly are. */
 export type CrossoverPosition = 'lightest' | 'moderate' | 'heaviest' | 'lightestOrHeaviest' | 'lightToModerate' | 'moderateToHeavy' | 'spread';
 
 export interface Crossover {
-  /** The other plan that is cheapest in part of the range. */
+  /** The other plan that is cheapest for some households. */
   planId: string;
-  /** Share of slices (0-100) in which that plan is cheapest: exactly slices / all slices x 100. */
+  /** Share of all simulated households (0-100) for whom that plan is cheapest: its win share. */
   share: number;
-  /** Number of slices in which it is cheapest. */
-  slices: number;
-  /** The runs of consecutive slices where it is cheapest: [from, to) slice indices, lightest first. */
-  runs: { from: number; to: number }[];
-  /** Where those slices mostly lie (thirds of the range holding at least 3/4 of them). */
+  /** Number of households it is cheapest for. */
+  wins: number;
+  /** Where its winning households mostly are (the thirds of the range holding at least 3/4 of them). */
   position: CrossoverPosition;
 }
+
+/** Plans cheapest for fewer than this share (percent) of households get no sentence. */
+export const MIN_CROSSOVER_SHARE = 0.5;
 
 /** "roughly the top X%": nearest 5 from 10 up, nearest 1 below (at least 1). */
 export function roundShare(share: number): number {
@@ -356,57 +380,50 @@ export const CROSSOVER_WORDS: Record<CrossoverPosition, string> = {
   spread: 'spread across the range of care',
 };
 
+/** Where wins counted by thirds mostly lie: the fewest thirds (largest first) holding at least 3/4 of them. */
+export function positionOf(thirds: readonly [number, number, number]): CrossoverPosition {
+  const total = thirds[0] + thirds[1] + thirds[2];
+  const order = [0, 1, 2].filter((t) => thirds[t] > 0).sort((a, b) => thirds[b] - thirds[a] || a - b);
+  const chosen: number[] = [];
+  let sum = 0;
+  for (const t of order) {
+    if (sum >= 0.75 * total) break;
+    chosen.push(t);
+    sum += thirds[t];
+  }
+  return POSITION_BY_THIRDS[chosen.sort((a, b) => a - b).join(',')] ?? 'spread';
+}
+
 /**
- * Every other plan that is cheapest somewhere along the households ordered by spending, with the
- * runs of slices where it is cheapest (ends and middle alike), its exact share and where those
- * slices mostly lie. Largest share first; empty when `planId` is cheapest in every slice.
+ * Every other plan that is cheapest for some simulated households, with its true share of
+ * households (its win share, so the sentences add up with the headline's share for `planId`) and
+ * where its winning households mostly are. Largest share first; plans under MIN_CROSSOVER_SHARE are
+ * left out; empty when `planId` is cheapest for (virtually) every household.
  */
-export function crossoversFor(planId: string, cheapest: readonly string[]): Crossover[] {
-  const n = cheapest.length;
-  if (n === 0) return [];
-  const byPlan = new Map<string, number[]>();
-  cheapest.forEach((id, i) => {
-    if (id === planId) return;
-    const list = byPlan.get(id) ?? [];
-    list.push(i);
-    byPlan.set(id, list);
-  });
+export function crossoversFor(planId: string, winsByThird: Readonly<Record<string, readonly [number, number, number]>>): Crossover[] {
+  const all = Object.values(winsByThird).reduce((s, t) => s + t[0] + t[1] + t[2], 0);
+  if (!(all > 0)) return [];
   const out: Crossover[] = [];
-  byPlan.forEach((idx, id) => {
-    const runs: { from: number; to: number }[] = [];
-    for (const i of idx) {
-      const last = runs[runs.length - 1];
-      if (last && last.to === i) last.to = i + 1;
-      else runs.push({ from: i, to: i + 1 });
-    }
-    const thirds = [0, 0, 0];
-    for (const i of idx) thirds[Math.min(2, Math.floor((i * 3) / n))]++;
-    const order = [0, 1, 2].filter((t) => thirds[t] > 0).sort((a, b) => thirds[b] - thirds[a] || a - b);
-    const chosen: number[] = [];
-    let sum = 0;
-    for (const t of order) {
-      if (sum >= 0.75 * idx.length) break;
-      chosen.push(t);
-      sum += thirds[t];
-    }
-    const position = POSITION_BY_THIRDS[chosen.sort((a, b) => a - b).join(',')];
-    out.push({ planId: id, share: (idx.length * 100) / n, slices: idx.length, runs, position });
-  });
-  return out.sort((a, b) => b.slices - a.slices || a.runs[0].from - b.runs[0].from);
+  for (const [id, t] of Object.entries(winsByThird)) {
+    if (id === planId) continue;
+    const wins = t[0] + t[1] + t[2];
+    const share = (wins * 100) / all;
+    if (wins === 0 || share < MIN_CROSSOVER_SHARE) continue;
+    out.push({ planId: id, share, wins, position: positionOf(t) });
+  }
+  return out.sort((a, b) => b.wins - a.wins || a.planId.localeCompare(b.planId));
 }
 
-/** The other plan cheapest in the largest part of the range, or null when `planId` is cheapest everywhere. */
-export function crossoverFor(planId: string, cheapest: readonly string[]): Crossover | null {
-  return crossoversFor(planId, cheapest)[0] ?? null;
+/** The other plan cheapest for the most households, or null when `planId` is cheapest for (virtually) all. */
+export function crossoverFor(planId: string, winsByThird: Readonly<Record<string, readonly [number, number, number]>>): Crossover | null {
+  return crossoversFor(planId, winsByThird)[0] ?? null;
 }
 
-/** "{Other} comes out ahead for about 40% of households like yours, mostly those with moderate care." */
+/** "{Other} comes out ahead for about 40% of households like yours, mostly those with moderate care." (its true share of households) */
 export function crossoverSentence(otherName: string, c: Pick<Crossover, 'share' | 'position'>): string {
   const x = roundShare(c.share);
   if (x >= 100) return `${otherName} comes out ahead for virtually every household like yours.`;
-  return c.position === 'spread'
-    ? `${otherName} comes out ahead for about ${x}% of households like yours, ${CROSSOVER_WORDS.spread}.`
-    : `${otherName} comes out ahead for about ${x}% of households like yours, ${CROSSOVER_WORDS[c.position]}.`;
+  return `${otherName} comes out ahead for about ${x}% of households like yours, ${CROSSOVER_WORDS[c.position]}.`;
 }
 
 /**
@@ -416,7 +433,7 @@ export function crossoverSentence(otherName: string, c: Pick<Crossover, 'share' 
  * most often when it also has the lowest average; otherwise the headline says both.
  */
 export function buildPopulationVerdict(input: PopulationVerdictInput): Verdict {
-  if (input.missingPremiums && input.missingPremiums.length > 0) return incompleteVerdict(input.missingPremiums);
+  if ((input.missingPremiums?.length ?? 0) > 0 || (input.missingInputs?.length ?? 0) > 0) return incompleteVerdict(input.missingPremiums ?? [], input.missingInputs ?? []);
   const plans = [...input.plans].sort((a, b) => a.mean - b.mean);
   if (plans.length === 0) return empty();
   const lead = plans[0];
@@ -460,7 +477,7 @@ export function buildPopulationVerdict(input: PopulationVerdictInput): Verdict {
   }
 
   // Where along the range other plans come out ahead (ends and middle), largest share first.
-  const crossings = crossoversFor(named.id, input.cheapestBySlice).slice(0, 2);
+  const crossings = input.winsByThird ? crossoversFor(named.id, input.winsByThird).slice(0, 2) : [];
   details.unshift(...crossings.map((c) => crossoverSentence(name(c.planId), c)));
 
   // Bad year: a different plan is cheaper in the 1-in-10 year.
@@ -473,5 +490,5 @@ export function buildPopulationVerdict(input: PopulationVerdictInput): Verdict {
     const f = hsaFlip(plans, lead, next, gap, input.hsa);
     if (f) flips.push(f);
   }
-  return { status: 'ok', missingPremiums: [], leaderId: lead.id, tie, closeness, headline, details, flips: flips.slice(0, 2), robustness: null, networkNote: network };
+  return { status: 'ok', missingPremiums: [], missingInputs: [], leaderId: lead.id, tie, closeness, headline, details, flips: flips.slice(0, 2), robustness: null, networkNote: network };
 }

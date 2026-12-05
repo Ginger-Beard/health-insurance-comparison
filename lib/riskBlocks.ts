@@ -7,8 +7,10 @@
 // the blocks' planned care on top of each person's own planned-care inputs.
 
 import { utilizationTableFor } from '../data/utilization';
-import { combineStayLength } from './calculator';
-import type { AgeBand, Household, Person, PersonUsage, RiskEvent, RiskLevel, Workspace } from './schema';
+import { addStays } from './calculator';
+import type { CalcUsage } from './calculator';
+import type { AgeBand, Household, Person, PersonBlock, PersonUsage, RiskLevel, Workspace } from './schema';
+import type { SimRiskEvent as RiskEvent } from './simulation';
 import { lookupCell } from './surveyTables';
 import type { RateCell, UtilizationMeasureKey, UtilizationTable } from './surveyTables';
 
@@ -22,6 +24,8 @@ export interface EventTemplate {
   usage: Partial<PersonUsage>;
   /** Where the default odds come from (baseline events only); shown as a small marker. */
   source?: OddsSource;
+  /** Chance events: the care starts in a month spread over the year, monthly fills only for the months left (`SimRiskEvent`). */
+  startsDuringYear?: boolean;
 }
 
 /** 'survey': from the bundled MEPS utilization table; 'default': an unsourced default. */
@@ -48,6 +52,9 @@ export const RISK_LEVEL_MULTIPLIER: Record<RiskLevel, number> = { light: 0.5, ty
 export const RISK_LEVEL_LABELS: Record<RiskLevel, string> = { light: 'Light', typical: 'Typical', heavy: 'Heavy', veryHeavy: 'Very heavy' };
 
 export const MAX_CHANCE = 95;
+
+/** Most times a year a 'rate' event may happen on average (once a day); saved and typed odds are clamped to it. */
+export const MAX_RATE_PER_YEAR = 365;
 
 /** Scale baseline odds by a level; chances are capped at 95%. */
 export function scaleOdds(kind: 'chance' | 'rate', value: number, level: RiskLevel): number {
@@ -138,7 +145,8 @@ export function baselineEvents(ageBand: AgeBand, table: UtilizationTable = utili
     },
     {
       key: 'hospital',
-      label: `Unplanned hospital stay (${nights} night${nights === 1 ? '' : 's'})`,
+      // The two specialist visits are follow-up visits after the stay (priced as specialist visits).
+      label: `Unplanned hospital stay (${nights} night${nights === 1 ? '' : 's'}) with 2 follow-up visits`,
       kind: 'rate',
       value: hospital.value,
       usage: { hospitalStays: 1, hospitalDaysPerStay: nights, specialistVisits: 2 },
@@ -204,13 +212,16 @@ export const RISK_BLOCKS: readonly RiskBlock[] = [
     label: 'Might start a specialty drug',
     description: 'A chance of starting a high-cost specialty drug that would be filled every month for the rest of the year.',
     appliesTo: ADULT_CHILD,
+    // Not with "On a specialty drug now": that one wins (`EXCLUSIVE_BLOCKS`).
     events: [
       {
         key: 'start',
         label: 'Starts a specialty drug this year',
         kind: 'chance',
         value: 10,
+        // Start month spread evenly over the year: 12 down to 1 monthly fills, 6.5 on average.
         usage: { specialtyRxPerMonth: 1, specialistVisits: 3 },
+        startsDuringYear: true,
       },
     ],
   },
@@ -303,13 +314,41 @@ export const blockById = (id: string): RiskBlock | undefined => RISK_BLOCKS.find
 
 export const blocksForAge = (ageBand: AgeBand): RiskBlock[] => RISK_BLOCKS.filter((b) => b.appliesTo.includes(ageBand));
 
-/** The person's selected blocks that exist and apply to their age band, once each, in selection order. */
+/**
+ * Blocks that cannot apply together: key = the block that wins, values = the blocks it replaces.
+ * Someone already on a specialty drug cannot also "start" one (that would count 24 fills a year).
+ */
+export const EXCLUSIVE_BLOCKS: Readonly<Record<string, readonly string[]>> = {
+  'on-specialty-now': ['might-start-specialty'],
+};
+
+/** The blocks that cannot be selected together with `blockId` (either direction). */
+export function conflictingBlocks(blockId: string): string[] {
+  const out = new Set<string>(EXCLUSIVE_BLOCKS[blockId] ?? []);
+  for (const [winner, losers] of Object.entries(EXCLUSIVE_BLOCKS)) if (losers.includes(blockId)) out.add(winner);
+  return Array.from(out);
+}
+
+/** A person's block selection with `blockId` ticked or unticked; ticking one unticks the blocks it cannot go with. */
+export function toggleBlockSelection(blocks: readonly PersonBlock[], blockId: string, on: boolean): PersonBlock[] {
+  if (!on) return blocks.filter((b) => b.blockId !== blockId);
+  const conflicts = conflictingBlocks(blockId);
+  const kept = blocks.filter((b) => !conflicts.includes(b.blockId));
+  return kept.some((b) => b.blockId === blockId) ? kept : [...kept, { blockId }];
+}
+
+/**
+ * The person's selected blocks that exist and apply to their age band, once each, in selection
+ * order. A block replaced by another selected, applicable block (`EXCLUSIVE_BLOCKS`) is left out.
+ */
 export function activeBlocks(person: Person): { block: RiskBlock; odds: Record<string, number> }[] {
   const seen = new Set<string>();
   const out: { block: RiskBlock; odds: Record<string, number> }[] = [];
+  const applicable = new Set((person.blocks ?? []).filter((s) => blockById(s.blockId)?.appliesTo.includes(person.ageBand)).map((s) => s.blockId));
+  const replaced = new Set(Array.from(applicable).flatMap((id) => EXCLUSIVE_BLOCKS[id] ?? []));
   for (const sel of person.blocks ?? []) {
     const block = blockById(sel.blockId);
-    if (!block || seen.has(block.id) || !block.appliesTo.includes(person.ageBand)) continue;
+    if (!block || seen.has(block.id) || !block.appliesTo.includes(person.ageBand) || replaced.has(block.id)) continue;
     seen.add(block.id);
     out.push({ block, odds: sel.odds ?? {} });
   }
@@ -364,6 +403,7 @@ export function personEvents(person: Person): PersonEvent[] {
           kind: t.kind,
           value: override !== undefined ? override : t.value,
           usage: t.usage,
+          ...(t.startsDuringYear ? { startsDuringYear: true } : {}),
         },
         source: 'block',
         blockId: block.id,
@@ -381,38 +421,43 @@ export function buildRisks(household: Household): RiskEvent[] {
   return household.people.flatMap((p) => personEvents(p).map((e) => e.event));
 }
 
-/** Add `extra` onto a base usage: counts add, hospital days take the larger, pregnancy ORs. Returns a new object. */
-export function mergeUsage(base: PersonUsage, extra: Partial<PersonUsage>): PersonUsage {
-  const out: PersonUsage = { ...base };
+/**
+ * Add `extra` onto a base usage: counts add, pregnancy ORs, hospital stays keep their own lengths
+ * (`addStays`: the in-memory per-stay list, the average in `hospitalDaysPerStay`). Returns a new object.
+ */
+export function mergeUsage(base: CalcUsage, extra: Partial<CalcUsage>): CalcUsage {
+  const out: CalcUsage = { ...base };
+  addStays(out, extra);
   for (const [key, value] of Object.entries(extra) as [keyof PersonUsage, PersonUsage[keyof PersonUsage]][]) {
     if (key === 'pregnancy') {
       if (value === true) out.pregnancy = true;
-    } else if (key === 'hospitalDaysPerStay') {
-      // Handled below, together with the stay count.
+    } else if (key === 'hospitalDaysPerStay' || key === 'hospitalStays') {
+      // Handled by `addStays`.
     } else if (typeof value === 'number') {
       (out[key] as number) += value;
     }
-  }
-  // Stay lengths: the average over the stays on file before the merge and the added ones (exact
-  // total nights; see `combineStayLength`).
-  if ((extra.hospitalStays ?? 0) > 0 && extra.hospitalDaysPerStay !== undefined) {
-    out.hospitalDaysPerStay = combineStayLength(base.hospitalStays, base.hospitalDaysPerStay, extra.hospitalStays ?? 0, extra.hospitalDaysPerStay);
   }
   return out;
 }
 
 /** Certain care from the person's selected blocks, summed across blocks (never touches `person.usage`). */
-export function plannedFromBlocks(person: Person): Partial<PersonUsage> {
-  const total: Partial<PersonUsage> = {};
+export function plannedFromBlocks(person: Person): Partial<CalcUsage> {
+  const total: Partial<CalcUsage> = {};
   for (const { block } of activeBlocks(person)) {
     const planned = block.planned ?? {};
-    const staysBefore = total.hospitalStays ?? 0;
     for (const [key, value] of Object.entries(planned) as [keyof PersonUsage, number | boolean][]) {
-      if (typeof value !== 'number' || key === 'hospitalDaysPerStay') continue;
+      if (typeof value !== 'number' || key === 'hospitalDaysPerStay' || key === 'hospitalStays') continue;
       (total[key] as number) = ((total[key] as number | undefined) ?? 0) + value;
     }
-    if ((planned.hospitalStays ?? 0) > 0 && planned.hospitalDaysPerStay !== undefined) {
-      total.hospitalDaysPerStay = combineStayLength(staysBefore, total.hospitalDaysPerStay ?? 0, planned.hospitalStays ?? 0, planned.hospitalDaysPerStay);
+    if ((planned.hospitalStays ?? 0) > 0) {
+      // Each block's stays keep their own length (`addStays`).
+      // `addStays` reads only the stay fields.
+      const stays = { hospitalStays: total.hospitalStays ?? 0, hospitalDaysPerStay: total.hospitalDaysPerStay ?? 0, ...(total.stayNights ? { stayNights: total.stayNights } : {}) } as CalcUsage;
+      addStays(stays, planned);
+      total.hospitalStays = stays.hospitalStays;
+      total.hospitalDaysPerStay = stays.hospitalDaysPerStay;
+      if (stays.stayNights) total.stayNights = stays.stayNights;
+      else delete total.stayNights;
     }
   }
   return total;

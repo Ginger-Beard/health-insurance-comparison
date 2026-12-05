@@ -135,7 +135,13 @@ const valuePpo: PlanDoc = {
   notes: [],
 };
 
-/** HSA Saver: HSA-eligible, 10% after the deductible, copay-after-deductible prescriptions. */
+/**
+ * HSA Saver: HSA-eligible, 10% after the deductible, copay-after-deductible prescriptions.
+ * An ARITHMETIC fixture, not a qualified plan design: its embedded $3,000 individual deductible is
+ * below the 2027 HDHP family minimum ($3,500), so it would not pass `hsaEligibleConfidently`. The
+ * many hand-derived tests built on it are kept as they are; the bundled sample's HSA plan is the
+ * qualified example (checked in test-scenarios.ts).
+ */
 const hsa: PlanDoc = {
   id: 'hsa',
   name: 'Test HSA Saver',

@@ -14,8 +14,10 @@ import type { Dispatch, ReactNode } from 'react';
 import { comparePlans, maxOwnHSA, PlanComparison } from './comparison';
 import { allowedEstimateMode } from './estimateMode';
 import { defaultHsaChoice, hsaHolderAge } from './hsa';
-import { isChild, syncPeople, withAge } from './household';
+import { childrenForTierSwitch, isChild, setExpectingIn, syncPeopleWithStash, withAge } from './household';
+import type { PeopleSync } from './household';
 import { premiumEnteredFor, validPremium } from './premiums';
+import { limitsEnteredRecord, validLimit } from './planInputs';
 import { pricesAt, workspacePriceBook } from './priceBasis';
 import type { PriceBook } from './priceBasis';
 import { blockById } from './riskBlocks';
@@ -24,6 +26,7 @@ import type {
   CoverageTier,
   EstimateMode,
   Household,
+  LimitKey,
   NetworkPrices,
   Person,
   PersonUsage,
@@ -36,7 +39,7 @@ import type {
   Workspace,
   WorkspaceOptions,
 } from './schema';
-import { SCHEMA_VERSION } from './schema';
+import { LIMIT_KEYS, SCHEMA_VERSION } from './schema';
 import { MAX_PLANS, validateWorkspace } from './validate';
 
 export const STORAGE_KEY = 'health-plan-compare.workspace.v1';
@@ -52,9 +55,17 @@ export type WorkspaceAction =
   /** Escape hatch for later features: any pure transformation of the workspace. */
   | { type: 'update'; recipe: (ws: Workspace) => Workspace }
   // Household
+  /** Switch tier. People who no longer fit go to the session stash; a tier that holds them again brings them back. */
   | { type: 'setTier'; tier: CoverageTier }
+  /** Number of children (0 only while an adult is expecting). Removed children go to the stash; added ones come from it first. */
   | { type: 'setChildCount'; count: number }
   | { type: 'setHousehold'; household: Household }
+  /**
+   * Mark one adult as expecting a baby, or nobody (null), in one step: everyone else's flag is
+   * cleared, moving it never adds or removes anyone, and clearing it on a children tier with no
+   * child listed brings one child back (lib/household.ts `setExpectingIn`).
+   */
+  | { type: 'setExpecting'; personId: string | null }
   | { type: 'updatePerson'; personId: string; patch: Partial<Pick<Person, 'name' | 'age' | 'riskLevel' | 'blocks' | 'baselineOdds' | 'expectingBaby'>> }
   /** Keep the ages assumed for an older workspace (clears every `ageAssumed` flag). */
   | { type: 'confirmAges' }
@@ -76,6 +87,11 @@ export type WorkspaceAction =
    * yet". Negative or non-numeric values are rejected (the workspace is left unchanged).
    */
   | { type: 'setPlanTierValue'; planId: string; field: 'premiumPerPaycheck' | 'employerHSA'; tier: CoverageTier; value: number | null }
+  /**
+   * Set a plan's deductible or out-of-pocket maximum. Any number of at least 0 (0 included) marks
+   * it as entered; null clears it back to "not entered" (stored as 0, never priced).
+   */
+  | { type: 'setPlanLimit'; planId: string; key: LimitKey; value: number | null }
   /** Store a plan's looked-up network prices, or remove them (null). */
   | { type: 'setNetworkPrices'; planId: string; networkPrices: NetworkPrices | null }
   // Everything else
@@ -127,6 +143,17 @@ function patchPlan(p: PlanDoc, patch: Partial<Omit<PlanDoc, 'id'>>): PlanDoc {
     next.premiumPerPaycheck = premiums;
     next.premiumEntered = entered;
   }
+  // A deductible or maximum that changed counts as entered unless the patch says otherwise.
+  const limits = limitsEnteredRecord(p);
+  let limitsChanged = false;
+  for (const k of LIMIT_KEYS) {
+    const v = patch[k];
+    if (v !== undefined && v !== p[k] && patch.limitsEntered?.[k] === undefined && validLimit(v)) {
+      limits[k] = true;
+      limitsChanged = true;
+    }
+  }
+  if (patch.limitsEntered || limitsChanged) next.limitsEntered = { ...limits, ...(patch.limitsEntered ?? {}) };
   return next;
 }
 
@@ -173,8 +200,61 @@ function clampHsa(ws: Workspace): Workspace {
   return ws.tax.hsaContribution > max ? { ...ws, tax: { ...ws.tax, hsaContribution: max } } : ws;
 }
 
+/**
+ * What the provider's reducer holds: the workspace document plus the household stash, the people a
+ * tier switch or a smaller child count set aside this session, so choosing a tier that holds them
+ * again brings back the same people (ids, ages, care, usage). The stash lives only in React state:
+ * it is never part of the workspace, so it is not autosaved, exported or validated, and a reload,
+ * import, Reset or new household clears it.
+ */
+export interface StoreState {
+  workspace: Workspace;
+  stash: Person[];
+}
+
+export function storeReducer(state: StoreState, action: WorkspaceAction): StoreState {
+  const next = reduceStore(state, action);
+  const workspace = clampHsa(next.workspace);
+  return workspace === state.workspace && next.stash === state.stash ? state : { workspace, stash: next.stash };
+}
+
+/** The workspace reducer without a stash (tests, one-off transformations). */
 export function workspaceReducer(ws: Workspace, action: WorkspaceAction): Workspace {
-  return clampHsa(reduce(ws, action));
+  return storeReducer({ workspace: ws, stash: [] }, action).workspace;
+}
+
+function withSync(ws: Workspace, sync: PeopleSync, tier: CoverageTier = ws.household.tier): StoreState {
+  return { workspace: withTierChange(ws, { ...ws.household, tier, people: sync.people }), stash: sync.stash };
+}
+
+/** Household actions that add or remove people go through the stash; everything else is `reduce`. */
+function reduceStore(state: StoreState, action: WorkspaceAction): StoreState {
+  const { workspace: ws, stash } = state;
+  const people = ws.household.people;
+  switch (action.type) {
+    case 'replace':
+    case 'setHousehold':
+      // A new document or household: nobody set aside earlier belongs to it.
+      return { workspace: reduce(ws, action), stash: [] };
+    case 'setTier':
+      return withSync(ws, syncPeopleWithStash(people, action.tier, childrenForTierSwitch(people, stash), stash), action.tier);
+    case 'setChildCount':
+      return withSync(ws, syncPeopleWithStash(people, ws.household.tier, action.count, stash));
+    case 'setExpecting': {
+      const sync = setExpectingIn(people, ws.household.tier, action.personId, stash);
+      return sync ? withSync(ws, sync) : state;
+    }
+    case 'updatePerson': {
+      const updated = reduce(ws, action);
+      // Unticking "expecting" on a children tier with no child listed adds one child back (the
+      // tier rule), from the stash first.
+      const ps = updated.household.people;
+      const sync = syncPeopleWithStash(ps, updated.household.tier, ps.filter(isChild).length, stash);
+      return sync.people.length !== ps.length ? withSync(updated, sync) : { workspace: updated, stash };
+    }
+    default:
+      return { workspace: reduce(ws, action), stash };
+  }
 }
 
 function reduce(ws: Workspace, action: WorkspaceAction): Workspace {
@@ -188,13 +268,11 @@ function reduce(ws: Workspace, action: WorkspaceAction): Workspace {
     case 'update':
       return action.recipe(ws);
 
-    case 'setTier': {
-      const kids = ws.household.people.filter(isChild).length;
-      const people = syncPeople(ws.household.people, action.tier, kids);
-      return withTierChange(ws, { ...ws.household, tier: action.tier, people });
-    }
+    case 'setTier':
     case 'setChildCount':
-      return { ...ws, household: { ...ws.household, people: syncPeople(ws.household.people, ws.household.tier, action.count) } };
+    case 'setExpecting':
+      // Handled with the stash in `reduceStore`; without one here.
+      return reduceStore({ workspace: ws, stash: [] }, action).workspace;
     case 'setHousehold':
       return withTierChange(ws, action.household);
     case 'updatePerson': {
@@ -211,11 +289,7 @@ function reduce(ws: Workspace, action: WorkspaceAction): Workspace {
         if (!next.expectingBaby || isChild(next)) delete next.expectingBaby;
         return next;
       });
-      // Unticking "expecting" on a children tier with no child listed adds one child back (the tier rule).
-      const people = updated.household.people;
-      if (people.length !== syncPeople(people, updated.household.tier, people.filter(isChild).length).length) {
-        return { ...updated, household: { ...updated.household, people: syncPeople(people, updated.household.tier, people.filter(isChild).length) } };
-      }
+      // The tier rule (a child back when "expecting" is unticked) is applied in `reduceStore`.
       return updated;
     }
     case 'confirmAges':
@@ -277,6 +351,12 @@ function reduce(ws: Workspace, action: WorkspaceAction): Workspace {
           ? { ...p, premiumPerPaycheck: { ...p.premiumPerPaycheck, [tier]: value }, premiumEntered: { ...enteredRecord(p), [tier]: true } }
           : { ...p, employerHSA: { ...p.employerHSA, [tier]: value } }
       );
+    }
+
+    case 'setPlanLimit': {
+      const { key, value } = action;
+      if (value !== null && !validLimit(value)) return ws;
+      return mapPlans(ws, action.planId, (p) => ({ ...p, [key]: value ?? 0, limitsEntered: { ...limitsEnteredRecord(p), [key]: value !== null } }));
     }
 
     case 'setPriceOverrides': {
@@ -385,7 +465,8 @@ function slug(s: string): string {
 }
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const [workspace, dispatch] = useReducer(workspaceReducer, undefined, getSampleWorkspace);
+  // The household stash sits next to the workspace, never inside it (see `StoreState`).
+  const [{ workspace }, dispatch] = useReducer(storeReducer, undefined, (): StoreState => ({ workspace: getSampleWorkspace(), stash: [] }));
   const [hydrated, setHydrated] = useState(false);
   const [source, setSource] = useState<WorkspaceSource>('sample');
   const [defaultWorkspace, setDefaultWorkspace] = useState<Workspace>(getSampleWorkspace);

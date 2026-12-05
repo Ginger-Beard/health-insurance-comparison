@@ -14,10 +14,12 @@ import { trendPercent } from './trend';
 import type { TrendSummary } from './trend';
 import { effectiveRatePercents } from './calculator';
 import type { PriceBook } from './priceBasis';
-import type { PlanDoc, PriceAssumptions, PriceLevel, SbcExampleKey, SbcRow, ServiceKey, TaxOptions } from './schema';
+import type { EstimateMode, PlanDoc, PriceAssumptions, PriceLevel, SbcExampleKey, SbcRow, ServiceKey, TaxOptions } from './schema';
+import { populationNetworkKeys } from './populationSim';
+import { priceTableFor } from '../data/prices';
 import type { CensusRegion } from './surveyTables';
 import { PRICE_KEYS, SERVICE_KEYS } from './schema';
-import { asksOwnWages, socialSecurityWages, stateTreatment, taxData, taxDataFor } from './tax';
+import { asksOwnWages, socialSecurityWages, stateEntry, stateTreatment, taxData, taxDataFor } from './tax';
 
 // ---------------------------------------------------------------------------
 // Small text helpers
@@ -179,7 +181,7 @@ export function taxText(tax: TaxOptions, plans: readonly PlanDoc[], planYear?: n
     );
     out.push(`Assumed: the income is one earner's wages; no tax credits or itemized deductions; phase-outs of state deductions and exemptions are ignored; ${local}.`);
     if (stateName) {
-      const t = stateTreatment(tax.state, planYear);
+      const t = stateTreatment(tax.state, planYear, tax.filingStatus);
       if (own) out.push(`For ${stateName} the state part uses the ${pct(tax.stateRate)} rate you entered (flat), not the bundled figures.`);
       if (!t.hsaDeductible && hsaPlans.length) out.push(`${stateName} taxes HSA contributions, so the state part of the saving is not applied to them.`);
       if (!t.premiumsPreTax) out.push(`${stateName} doesn't treat payroll-deducted premiums as pre-tax, so the state part of the saving is not applied to premiums.`);
@@ -192,6 +194,12 @@ export function taxText(tax: TaxOptions, plans: readonly PlanDoc[], planYear?: n
       if (assumed.length) out.push(`${stateName}'s treatment of ${joinNames(assumed)} is assumed (not confirmed from the state).`);
       const figures = [...(t.unconfirmed.includes('rates') ? ['tax rates'] : []), ...(t.unconfirmed.includes('standardDeduction') ? ['deduction'] : [])];
       if (figures.length && !own) out.push(`${stateName}'s ${joinNames(figures)} ${figures.length > 1 || figures[0] === 'tax rates' ? 'are' : 'is'} not confirmed from the state's own publication.`);
+      // Head-of-household filers where the data has no head-of-household figure (lib/tax.ts headOfHouseholdUnconfirmed).
+      const hohFigures = [...(t.headOfHouseholdUnconfirmed.includes('rates') ? ['tax rates'] : []), ...(t.headOfHouseholdUnconfirmed.includes('standardDeduction') ? ['deduction'] : [])];
+      if (hohFigures.length && !own) {
+        const uses = stateEntry(tax.state, planYear)?.headOfHouseholdUses === 'marriedJoint' ? 'joint' : 'single-filer';
+        out.push(`For head of household, ${stateName}'s ${uses} ${joinNames(hohFigures)} ${hohFigures.length > 1 || hohFigures[0] === 'tax rates' ? 'are' : 'is'} used; not confirmed from the state's own publication for head of household.`);
+      }
     }
   } else {
     out.push(
@@ -486,11 +494,29 @@ const NETWORK_PRICE_LABELS: Partial<Record<keyof PriceAssumptions, string>> = {
 };
 
 /**
+ * Which of a plan's network prices the estimate uses. Detailed estimate: every value. Population
+ * estimate: only the keys some survey category is rescaled by (`populationNetworkKeys`, the same
+ * rule as `PopulationResult.scaling.networkCategories`); the rest (lab/X-ray, which has no survey
+ * figure to scale against; urgent care and echo, which no survey category uses) are looked up but
+ * not used by this estimate.
+ */
+export function networkUsage(plan: PlanDoc, mode: EstimateMode = 'detailed', planYear?: number): { used: (keyof PriceAssumptions)[]; lookedUpOnly: (keyof PriceAssumptions)[] } {
+  const values = plan.networkPrices?.values ?? {};
+  const keys = PRICE_KEYS.filter((k) => values[k] !== undefined);
+  if (mode !== 'population') return { used: keys, lookedUpOnly: [] };
+  const usedSet = populationNetworkKeys(plan, priceTableFor(planYear));
+  return { used: keys.filter((k) => usedSet.has(k)), lookedUpOnly: keys.filter((k) => !usedSet.has(k)) };
+}
+
+/** The words for network prices looked up but not used by the estimate shown. */
+export const LOOKED_UP_NOT_USED = 'looked up; not used by this estimate';
+
+/**
  * Sentences for "About this estimate" on network prices, or null when no plan uses them:
  * which plans, the source, when it was fetched and built, the state and setting, what stays
  * an assumption, and the caveats.
  */
-export function networkPricesText(plans: readonly PlanDoc[]): string[] | null {
+export function networkPricesText(plans: readonly PlanDoc[], mode: EstimateMode = 'detailed', planYear?: number): string[] | null {
   const using = plans.filter((p) => p.networkPrices && Object.keys(p.networkPrices.values).length > 0);
   if (using.length === 0) return null;
   const out: string[] = [];
@@ -504,12 +530,16 @@ export function networkPricesText(plans: readonly PlanDoc[]): string[] | null {
   );
   for (const p of using) {
     const np = p.networkPrices!;
-    const used = PRICE_KEYS.filter((k) => np.values[k] !== undefined);
-    const kept = PRICE_KEYS.filter((k) => np.values[k] === undefined && !k.startsWith('rx') && NETWORK_PRICE_LABELS[k]);
+    const { used, lookedUpOnly } = networkUsage(p, mode, planYear);
+    const kept = PRICE_KEYS.filter((k) => (np.values[k] === undefined || lookedUpOnly.includes(k)) && !k.startsWith('rx') && NETWORK_PRICE_LABELS[k]);
     const flagged = PRICE_KEYS.filter((k) => np.details[k]?.flagged);
+    const usedText = used.length ? `${p.name} uses network prices for ${joinNames(used.map((k) => NETWORK_PRICE_LABELS[k] ?? k))}` : `${p.name} uses none of its network prices in this estimate`;
     out.push(
-      `${p.name} uses network prices for ${joinNames(used.map((k) => NETWORK_PRICE_LABELS[k] ?? k))}; ${joinNames(kept.map((k) => NETWORK_PRICE_LABELS[k]!))} and all prescriptions remain assumptions${flagged.length ? ` (${joinNames(flagged.map((k) => NETWORK_PRICE_LABELS[k] ?? k))} failed a sanity check and kept the assumption)` : ''}.`
+      `${usedText}; ${joinNames(kept.map((k) => NETWORK_PRICE_LABELS[k]!))} and all prescriptions remain assumptions${flagged.length ? ` (${joinNames(flagged.map((k) => NETWORK_PRICE_LABELS[k] ?? k))} failed a sanity check and kept the assumption)` : ''}.`
     );
+    if (lookedUpOnly.length) {
+      out.push(`${p.name}: ${joinNames(lookedUpOnly.map((k) => NETWORK_PRICE_LABELS[k] ?? k))} ${lookedUpOnly.length === 1 ? 'was' : 'were'} ${LOOKED_UP_NOT_USED} (the population estimate has no survey amount for ${lookedUpOnly.length === 1 ? 'it' : 'them'} to rescale).`);
+    }
   }
   const others = plans.filter((p) => !using.includes(p));
   if (others.length) out.push(`${joinNames(others.map((p) => p.name))} ${others.length === 1 ? 'uses' : 'use'} the assumed prices.`);
@@ -641,6 +671,10 @@ export interface PopulationTextInput {
   preventiveRxClasses?: string[];
   /** Plans whose emergency, hospital or surgery doctor fees go to the deductible (survey share). */
   doctorFeePlans?: string[];
+  /** Plans whose SBC prints its own pregnancy rows (`PlanDoc.maternity`). */
+  maternityPlans?: string[];
+  /** Plans with at least one service they do not cover (`notCovered`). */
+  notCoveredPlans?: string[];
   /** The survey's doctor-fee share of an emergency visit (for the example in that sentence). */
   erDoctorShare?: number;
 }
@@ -681,7 +715,7 @@ export function populationText(input: PopulationTextInput): string[] {
     );
   }
   out.push(
-    `To keep every survey record out of the app, people with similar spending are grouped in bins of at least ${input.minBinSize}. For each kind of care a bin keeps how many of its people had any and, for them, what they had in a few price bands (hospital stays by length), so a simulated year includes a kind of care or not, as a real year does, instead of a fraction of everything. Where fewer than 3 of a bin’s people had a kind of care, its average is used, which can be a fraction of a visit or stay. The heaviest bins keep people with and without a hospital stay apart where there are enough of them.`
+    `To keep every survey record out of the app, people with similar spending are grouped in bins of at least ${input.minBinSize}. For each kind of care a bin keeps how many of its people had any and, for them, what they had in a few price bands (hospital stays by length), so a simulated year includes a kind of care or not, as a real year does, instead of a fraction of everything. Where fewer than 3 of a bin’s people had a kind of care, the bin carries a small averaged amount of it for everyone (which can be a fraction of a visit or stay), and that flattens deductible effects for that care. Within a bin, whether a person had one kind of care does not change the chance of another, so care that real people tend to have together is spread more evenly. The heaviest bins keep people with and without a hospital stay apart where there are enough of them.`
   );
   if (input.expecting) {
     const e = input.expecting;
@@ -704,11 +738,23 @@ export function populationText(input: PopulationTextInput): string[] {
     }${input.networkPlans.length ? ` ${joinNames(input.networkPlans)} ${input.networkPlans.length === 1 ? 'uses' : 'use'} looked-up network prices: those bills are scaled by the network price ÷ the survey’s typical price.` : ''}`
   );
   out.push(
-    'Check-ups, well-child exams, shots and prenatal visits are counted at no charge. Prescriptions are grouped by cost: low, middle and high cost bands stand in for generic, preferred brand and specialty drugs, because the survey has no formulary tiers. Hospital outpatient visits other than surgery (clinic visits, infusions) are charged by each plan’s outpatient facility rule, the one it uses for outpatient surgery, but never more than the visit’s bill; other office visits are charged like a specialist visit.'
+    'Check-ups, well-child exams and shots are counted at no charge, and so are prenatal visits unless a plan’s SBC has its own pregnancy row (then prenatal visits follow that row). Prescriptions are grouped by cost: low, middle and high cost bands stand in for generic, preferred brand and specialty drugs, because the survey has no formulary tiers. Hospital outpatient visits other than surgery (clinic visits, infusions) are charged by each plan’s outpatient facility rule, the one it uses for outpatient surgery, but never more than the visit’s bill; other office visits are charged like a specialist visit.'
   );
   if (input.preventiveRxPlans?.length) {
     out.push(
       `${joinNames(input.preventiveRxPlans)} ${input.preventiveRxPlans.length === 1 ? 'pays' : 'pay'} listed preventive medicines before the deductible. The survey’s fills of the medicine classes on a standard federal list (IRS Notice 2019-45${input.preventiveRxClasses?.length ? `: ${input.preventiveRxClasses.join(', ').toLowerCase()}` : ''}) are priced at ${input.preventiveRxPlans.length === 1 ? 'that plan’s' : 'those plans’'} drug cost shares without the deductible; their share of all fills is measured from the survey. This is an assumption: plans’ own lists vary, and the GLP-1 class is left out.`
+    );
+  }
+  if (input.maternityPlans?.length) {
+    const one = input.maternityPlans.length === 1;
+    out.push(
+      `${joinNames(input.maternityPlans)} ${one ? 'prints its' : 'print their'} own pregnancy rows: prenatal visits follow ${one ? 'its' : 'their'} pregnancy office-visit row, and a childbirth stay is split into a facility part and a doctors’ part (the survey’s share of such bills paid to separately billing doctors), each priced by ${one ? 'its' : 'their'} childbirth rows instead of the hospital-stay rule.`
+    );
+  }
+  if (input.notCoveredPlans?.length) {
+    const one = input.notCoveredPlans.length === 1;
+    out.push(
+      `${joinNames(input.notCoveredPlans)} ${one ? 'does' : 'do'} not cover some of the care in these years. Those bills are counted in full, on top of everything else: they count toward neither the deductible nor the out-of-pocket maximum, so a year can cost more than the worst case.`
     );
   }
   if (input.doctorFeePlans?.length) {

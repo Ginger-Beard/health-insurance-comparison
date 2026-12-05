@@ -83,12 +83,17 @@ export interface CategoryRule {
   doctorFeeKey?: DoctorFeeMeasureKey;
   /** Fills on the preventive-medicine list (priced before the deductible on plans that say so). */
   preventiveList?: boolean;
+  /** Pregnancy care: priced by the plan's own pregnancy rows when it has them (`PlanDoc.maternity`, see `Bill.maternity`). */
+  maternity?: 'prenatal' | 'delivery';
 }
 
 /**
  * Approximations, in one place:
  *  - preventive and prenatal visits are priced at no charge (most in-network plans cover them in
  *    full; a check-up that also treats a problem may in fact be billed partly as a sick visit);
+ *    on a plan with its own pregnancy rows (`PlanDoc.maternity`, read from its SBC) prenatal
+ *    visits follow its pregnancy office-visit row instead, and a childbirth stay is split into a
+ *    facility part and a doctors' part priced by its childbirth rows (`splitDelivery`);
  *  - "other office visits" (providers other than primary care and specialist doctors) use the
  *    specialist rule;
  *  - other hospital outpatient visits (clinic visits, infusions, hospital-based therapy) use the
@@ -107,7 +112,7 @@ export interface CategoryRule {
  */
 export const CATEGORY_RULES: Record<ProfileCategory, CategoryRule> = {
   preventive: { service: 'preventive', category: 'visits', label: 'Check-ups, well-child exams and shots' },
-  prenatal: { service: 'preventive', category: 'maternity', label: 'Prenatal visits' },
+  prenatal: { service: 'preventive', category: 'maternity', label: 'Prenatal visits', maternity: 'prenatal' },
   pcp: { service: 'pcp', category: 'visits', label: 'Primary care visits', priceKey: 'pcp', regionMeasure: 'pcpVisit' },
   specialist: { service: 'specialist', category: 'visits', label: 'Specialist visits', priceKey: 'specialist', regionMeasure: 'specialistVisit' },
   otherOffice: { service: 'specialist', category: 'visits', label: 'Other office visits', regionMeasure: 'specialistVisit' },
@@ -119,7 +124,7 @@ export const CATEGORY_RULES: Record<ProfileCategory, CategoryRule> = {
   tests: { service: 'labXray', category: 'diagnostics', label: 'Lab tests, X-rays and other tests', priceKey: 'labXray' },
   er: { service: 'emergencyRoom', category: 'hospital', label: 'Emergency room visits (not admitted)', priceKey: 'emergencyRoom', regionMeasure: 'erVisitNotAdmitted', doctorFeeKey: 'erVisitNotAdmitted' },
   inpatient: { service: 'inpatient', category: 'hospital', label: 'Hospital stays', priceKey: 'inpatientPerDay', regionMeasure: 'inpatientStayNonChildbirth', doctorFeeKey: 'inpatientStayNonChildbirth' },
-  delivery: { service: 'inpatient', category: 'maternity', label: 'Childbirth stays', priceKey: 'delivery', regionMeasure: 'deliveryStay', doctorFeeKey: 'deliveryStay' },
+  delivery: { service: 'inpatient', category: 'maternity', label: 'Childbirth stays', priceKey: 'delivery', regionMeasure: 'deliveryStay', doctorFeeKey: 'deliveryStay', maternity: 'delivery' },
   opSurgery: { service: 'outpatientSurgery', category: 'hospital', label: 'Outpatient surgery', priceKey: 'outpatientSurgery', regionMeasure: 'outpatientSurgery', doctorFeeKey: 'outpatientSurgery' },
   opOther: { service: 'outpatientSurgery', category: 'hospital', label: 'Other hospital outpatient visits', doctorFeeKey: 'hospitalOutpatientOther' },
   rxGenericLike: { service: 'rxGeneric', category: 'prescriptions', label: 'Prescriptions, low-cost band', priceKey: 'rxGeneric' },
@@ -397,21 +402,51 @@ export function trendScales(scales: ScaleSet, factors: Record<ProfileCategory, n
 }
 
 /**
- * One plan's scaling: its network price / the survey's national typical (median) price where the
- * plan has a network price and the survey has a figure for that key; the regional scaling elsewhere.
+ * The survey's national median a network price for a key is divided by. MRI/CT follows the setting
+ * the user picked for the lookup (`networkPrices.source.setting`): the hospital-outpatient median
+ * for 'hospital', the office median (the price book's typical) for 'independent'. Other keys: the
+ * price book's national typical (median). null when the survey has no figure (an unsourced default
+ * such as lab/X-ray), so the network price cannot rescale survey amounts.
+ */
+export function networkScaleBase(key: keyof PriceAssumptions, plan: Pick<PlanDoc, 'networkPrices'>, table: PriceTable): number | null {
+  if (key === 'imaging' && plan.networkPrices?.source?.setting === 'hospital') {
+    const h = lookupCell<PriceCell>(table.measures.hospitalOutpatientMriCt, null);
+    const med = h?.cell.median;
+    return typeof med === 'number' && med > 0 ? med : null;
+  }
+  const base = surveyPriceBook(table, null)[key];
+  return base.origin === 'survey' && base.typical > 0 ? base.typical : null;
+}
+
+/**
+ * One plan's scaling: its network price / the survey's national median (`networkScaleBase`) where
+ * the plan has a network price and the survey has a figure for that key; the regional scaling
+ * elsewhere. Only these categories use a network price (`scaling.networkCategories`); a network
+ * price for a key no category uses, or without a survey figure, is looked up but not used.
  */
 export function planScales(plan: PlanDoc, table: PriceTable, regional: ScaleSet): ScaleSet {
   const own = networkPriceValues(plan);
   if (Object.keys(own).length === 0) return regional;
-  const book = surveyPriceBook(table, null);
   const out = { ...regional };
   for (const c of PROFILE_CATEGORIES) {
     const key = CATEGORY_RULES[c].priceKey;
     if (!key) continue;
     const network = own[key];
-    const base = book[key];
-    if (network === undefined || base.origin !== 'survey' || !(base.typical > 0)) continue;
-    out[c] = { factor: network / base.typical, source: 'network' };
+    if (network === undefined) continue;
+    const base = networkScaleBase(key, plan, table);
+    if (base === null) continue;
+    out[c] = { factor: network / base, source: 'network' };
+  }
+  return out;
+}
+
+/** The price keys a plan's network prices are used for in the population estimate (the rest are looked up only). */
+export function populationNetworkKeys(plan: PlanDoc, table: PriceTable): Set<keyof PriceAssumptions> {
+  const own = networkPriceValues(plan);
+  const out = new Set<keyof PriceAssumptions>();
+  for (const c of PROFILE_CATEGORIES) {
+    const key = CATEGORY_RULES[c].priceKey;
+    if (key && own[key] !== undefined && networkScaleBase(key, plan, table) !== null) out.add(key);
   }
   return out;
 }
@@ -429,6 +464,7 @@ function itemBills(c: ProfileCategory, items: readonly ProfileItem[], s: Categor
     priceSource: s.source === 'network' ? ('network' as const) : ('assumed' as const),
     ...(rule.doctorFeeKey ? { doctorFeeKey: rule.doctorFeeKey } : {}),
     ...(rule.preventiveList ? { preventiveList: true } : {}),
+    ...(rule.maternity ? { maternity: rule.maternity } : {}),
     ...over,
   }));
 }
@@ -578,8 +614,21 @@ export interface ExampleHouseholdYear<P extends number> {
 }
 
 export interface PopulationResult extends SimulationResult {
-  /** Cheapest plan id in each of `slices` equal slices of households, lightest to heaviest. */
+  /**
+   * The plan cheapest for the MOST households in each of `slices` equal slices of households,
+   * lightest to heaviest by bills before insurance (the majority winner; a tie goes to the plan
+   * with the lower average cost in the slice). For the chart only: a slice's winner is generally
+   * not cheapest for every household in it, so never state a slice share as a household share.
+   */
   cheapestBySlice: string[];
+  /** Per slice (same order), how many households each plan was cheapest for (plan id -> count). */
+  winsBySlice: Record<string, number>[];
+  /**
+   * Per plan id, how many simulated households it was cheapest for in each third of the
+   * households ordered by bills before insurance (lightest, middle, heaviest third). The counts add
+   * up to `stats[id].winShare x runs`; the verdict says where a plan's wins fall from them.
+   */
+  winsByThird: Record<string, [number, number, number]>;
   /**
    * THE "typical year" per plan id: the median of that plan's simulated yearly costs
    * (= `stats[id].p50`, after tax as every population figure). The one figure to call "typical".
@@ -632,7 +681,7 @@ export function simulatePopulation(input: PopulationInput): PopulationResult {
   // Without HSA settings in the options, take them from the tax options (employer minimum, your choice).
   const options: CalcOptions = input.options.hsa
     ? input.options
-    : { ...input.options, hsa: { hsaChoice: tax.hsaChoice, hsaContribution: tax.hsaContribution, employerHsaMinPerPaycheck: tax.employerHsaMinPerPaycheck, planYear } };
+    : { ...input.options, hsa: { hsaChoice: tax.hsaChoice, hsaContribution: tax.hsaContribution, employerHsaMinPerPaycheck: tax.employerHsaMinPerPaycheck, onMedicare: tax.onMedicare, planYear } };
   const planIds = plans.map((p) => p.id);
   const regionalOnly = regionalScales(priceTable, region);
   // Trend to the plan year multiplies the regional/national scales; network scales replace them per plan (untrended).
@@ -688,7 +737,7 @@ export function simulatePopulation(input: PopulationInput): PopulationResult {
       const extra: Bill[] = [];
       if (birth) {
         // The mother's birth-stay items (share 1 in every birth-year bin) carry the baby's part.
-        for (const it of birth[1]) extra.push({ service: 'inpatient', quantity: it[0] * birth[0], allowedTotal: it[1] * birth[0] * nbShare * scales.delivery.factor, nights: (it[2] ?? 0) * birth[0], category: BIRTH_CATEGORY, label: 'Newborn care during the birth stay', priceSource: scales.delivery.source === 'network' ? 'network' : 'assumed', doctorFeeKey: 'deliveryStay' });
+        for (const it of birth[1]) extra.push({ service: 'inpatient', quantity: it[0] * birth[0], allowedTotal: it[1] * birth[0] * nbShare * scales.delivery.factor, nights: (it[2] ?? 0) * birth[0], category: BIRTH_CATEGORY, label: 'Newborn care during the birth stay', priceSource: scales.delivery.source === 'network' ? 'network' : 'assumed', doctorFeeKey: 'deliveryStay', maternity: 'delivery' });
       }
       if (stayOn && nbPrices.stay.dollars > 0) {
         extra.push({ service: 'inpatient', quantity: 1, allowedTotal: nbPrices.stay.dollars * scales.inpatient.factor, nights: nbPrices.stay.nights, category: BIRTH_CATEGORY, label: "Baby's own hospital stay", priceSource: scales.inpatient.source === 'network' ? 'network' : 'assumed', doctorFeeKey: 'inpatientStayNonChildbirth' });
@@ -709,6 +758,7 @@ export function simulatePopulation(input: PopulationInput): PopulationResult {
   const maskOf: Int32Array = new Int32Array(runs * Math.max(1, P));
   const costs: number[][] = plans.map(() => new Array(runs));
   const wins = plans.map(() => 0);
+  const winner = new Int32Array(runs);
   const regret = plans.map(() => 0);
   const billed: number[] = new Array(runs);
   const u = new Float64Array(Math.max(1, P));
@@ -749,6 +799,7 @@ export function simulatePopulation(input: PopulationInput): PopulationResult {
     }
     if (plans.length > 0) {
       wins[best] += 1;
+      winner[run] = best;
       for (let i = 0; i < plans.length; i++) regret[i] += costs[i][run] - bestCost;
     }
   }
@@ -773,19 +824,27 @@ export function simulatePopulation(input: PopulationInput): PopulationResult {
   const order = billed.map((_, i) => i).sort((a, b) => billed[a] - billed[b] || a - b);
   const curve: CurvePoint[] = [];
   const cheapestBySlice: string[] = [];
+  const winsBySlice: Record<string, number>[] = [];
+  const winsByThird: Record<string, [number, number, number]> = Object.fromEntries(planIds.map((id) => [id, [0, 0, 0] as [number, number, number]]));
   if (plans.length > 0) {
+    // Where each plan's winning households are: thirds of the households by bills before insurance.
+    for (let k = 0; k < runs; k++) winsByThird[planIds[winner[order[k]]]][Math.min(2, Math.floor((k * 3) / runs))] += 1;
     for (let s = 0; s < slices; s++) {
       const from = Math.floor((s * runs) / slices);
       const to = Math.floor(((s + 1) * runs) / slices);
       const count = Math.max(1, to - from);
       const point: CurvePoint = { percentile: ((s + 0.5) * 100) / slices, billed: 0, costs: Object.fromEntries(planIds.map((id) => [id, 0])) };
+      const sliceWins: Record<string, number> = Object.fromEntries(planIds.map((id) => [id, 0]));
       for (let k = from; k < to; k++) {
         const run = order[k];
         point.billed += billed[run] / count;
         plans.forEach((plan, i) => (point.costs[plan.id] += costs[i][run] / count));
+        sliceWins[planIds[winner[run]]] += 1;
       }
       curve.push(point);
-      cheapestBySlice.push(planIds.reduce((a, b) => (point.costs[b] < point.costs[a] ? b : a)));
+      winsBySlice.push(sliceWins);
+      // The majority winner: cheapest for the most households of the slice (ties: lower slice average).
+      cheapestBySlice.push(planIds.reduce((a, b) => (sliceWins[b] > sliceWins[a] || (sliceWins[b] === sliceWins[a] && point.costs[b] < point.costs[a]) ? b : a)));
     }
   }
 
@@ -804,7 +863,9 @@ export function simulatePopulation(input: PopulationInput): PopulationResult {
   plans.forEach((plan) => {
     typicalYear[plan.id] = stats[plan.id].p50;
     // A no-care year carries the tier's premiums, out-of-pocket maximum and credited employer money.
-    const r = calculatePlanCostFromBills(plan, [], options);
+    // Priced on the people drawn (the baby included), so the household limit and the tax figures
+    // count the same people as the simulated years.
+    const r = calculatePlanCostFromBills(plan, persons.map((x) => ({ name: x.name, bills: [] })), options);
     const t = applyTaxes(plan, r, tax, planYear);
     worstCase[plan.id] = { worstCase: r.worstCase, afterTaxWorstCase: t.afterTaxWorstCase, total: t.afterTaxWorstCase };
   });
@@ -821,6 +882,8 @@ export function simulatePopulation(input: PopulationInput): PopulationResult {
     curve,
     medianBilled: percentile([...billed].sort((a, b) => a - b), 0.5),
     cheapestBySlice,
+    winsBySlice,
+    winsByThird,
     typicalYear,
     exampleYears:
       runs > 0 && persons.length > 0

@@ -38,11 +38,28 @@
  * (the plan pays listed preventive medicines before the deductible) and `Person.expectingBaby`
  * (an adult expecting a baby this plan year; the employee + children and family tiers may then
  * list no child yet, the baby being the child).
+ *
+ * Version 9 added the `CostShare` kind 'notCovered' (care the plan does not cover: the full bill is
+ * yours, outside the deductible and every out-of-pocket cap), `PlanDoc.limitsEntered` (which of the
+ * deductibles and out-of-pocket maximums were actually entered or read; one that was not blocks the
+ * comparison instead of counting as $0) and the optional `PlanDoc.maternity` block (the SBC's own
+ * pregnancy rows). Older documents have none of them: a deductible counts as entered, an
+ * out-of-pocket maximum counts as entered when it is above 0 (see `limitEnteredFor`), and plans
+ * without `maternity` are priced as before.
+ *
+ * Version 10 added five optional fields, all absent in older documents (which behave as before):
+ * `PlanDoc.grandfathered` (the plan is exempt from the federal out-of-pocket limits, which the
+ * engine otherwise applies on top of the plan's own maximums), `PlanDoc.employerHsaMinPerPaycheck`
+ * (the plan's own minimum own HSA contribution for its employer money, per tier; absent = the
+ * workspace's `tax.employerHsaMinPerPaycheck`), `tax.retirementDeferrals` (401(k)/403(b) deferrals
+ * from pay, added back for Social Security and Medicare only), `tax.onMedicare` (the HSA holder is
+ * on Medicare during the plan year: no HSA contributions) and `tax.premiumsAfterTax` (the employer
+ * takes premiums out after tax: no pre-tax saving on them).
  */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 10;
 
 /** Schema versions this app can read. */
-export const READABLE_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
+export const READABLE_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 // ---------------------------------------------------------------------------
 // Coverage tiers
@@ -92,7 +109,13 @@ export type CostShare =
   /** Copay per day up to a number of days. `perYear`: the day limit is per person per year, not per stay. */
   | { kind: 'perDayCopay'; amount: number; maxDays: number; perYear?: boolean; deductibleShare?: number; doctorFees?: DoctorFees }
   /** Percentage of the drug price with a per-fill maximum (specialty drugs). */
-  | { kind: 'specialty'; rate: number; maxPerFill: number; afterDeductible: boolean };
+  | { kind: 'specialty'; rate: number; maxPerFill: number; afterDeductible: boolean }
+  /**
+   * The plan does not cover this care (version 9): you pay the full price, and it counts toward
+   * neither the deductible nor any out-of-pocket maximum (the standard SBC answer to "What is not
+   * included in the out-of-pocket limit?" lists "health care this plan doesn't cover").
+   */
+  | { kind: 'notCovered' };
 
 export type CostShareKind = CostShare['kind'];
 
@@ -103,6 +126,7 @@ export const COST_SHARE_KINDS: readonly CostShareKind[] = [
   'copayPlusCoinsurance',
   'perDayCopay',
   'specialty',
+  'notCovered',
 ];
 
 export type ServiceKey =
@@ -144,6 +168,20 @@ export const SERVICE_KEYS: readonly ServiceKey[] = [
   'rxSpecialty',
 ];
 
+/** The four plan limits whose "entered" state is tracked (`PlanDoc.limitsEntered`). */
+export type LimitKey = 'deductibleIndividual' | 'deductibleFamily' | 'oopMaxIndividual' | 'oopMaxFamily';
+
+export const LIMIT_KEYS: readonly LimitKey[] = ['deductibleIndividual', 'deductibleFamily', 'oopMaxIndividual', 'oopMaxFamily'];
+
+/** A plan's own pregnancy cost shares (see `PlanDoc.maternity`). */
+export interface MaternityShares {
+  officeVisits: CostShare;
+  deliveryFacility: CostShare;
+  deliveryProfessional: CostShare;
+}
+
+export const MATERNITY_KEYS: readonly (keyof MaternityShares)[] = ['officeVisits', 'deliveryFacility', 'deliveryProfessional'];
+
 export type RxMailKey = 'rxGeneric' | 'rxPreferred' | 'rxNonPreferred';
 
 export const RX_MAIL_KEYS: readonly RxMailKey[] = ['rxGeneric', 'rxPreferred', 'rxNonPreferred'];
@@ -181,8 +219,41 @@ export interface PlanDoc {
    * The SBC importer sets every tier to false (an SBC has no premiums). See `premiumEnteredFor`.
    */
   premiumEntered?: Partial<Record<CoverageTier, boolean>>;
-  /** Annual employer HSA (or HRA) contribution, by coverage tier. */
+  /**
+   * Which deductibles and out-of-pocket maximums were entered or read (version 9). A figure that
+   * could not be read from an SBC is not entered (stored as 0, never priced): the comparison asks
+   * for it instead. $0 is valid once entered (a plan may have no deductible). Absent flag (older
+   * documents, hand-built fixtures): a deductible counts as entered, an out-of-pocket maximum when
+   * it is above 0. See `limitEnteredFor` in lib/planInputs.ts.
+   */
+  limitsEntered?: Partial<Record<LimitKey, boolean>>;
+  /**
+   * The plan's own pregnancy rows (version 9), when its SBC prints them ("If you are pregnant":
+   * office visits; childbirth/delivery professional services; childbirth/delivery facility
+   * services). Present: prenatal visits use `officeVisits` and a delivery bill is split by the
+   * survey's doctor part of a childbirth stay into a facility part (`deliveryFacility`) and a
+   * professional part (`deliveryProfessional`), replacing the general hospital-stay rule and its
+   * `doctorFees`. Absent: prenatal visits are free (preventive) and deliveries use the hospital-stay
+   * rule, as before.
+   */
+  maternity?: MaternityShares;
+  /**
+   * Annual employer HSA contribution, by coverage tier. Counted only on HSA-eligible plans (and at
+   * most up to the legal HSA limit); employer money on a plan that is not HSA-eligible (an HRA,
+   * reachable only from an imported file) is not counted, because it only reimburses care.
+   */
   employerHSA: Record<CoverageTier, number>;
+  /**
+   * HSA plans with employer money: the employee's own minimum contribution per paycheck this plan's
+   * employer money requires, per tier (version 10). Absent tier or field: the workspace's
+   * `tax.employerHsaMinPerPaycheck` for the tier (so older files behave the same).
+   */
+  employerHsaMinPerPaycheck?: Partial<Record<CoverageTier, number>>;
+  /**
+   * The plan is grandfathered (version 10): exempt from the federal out-of-pocket limits. Absent or
+   * false: the engine caps the plan's maximums at the plan year's federal limits.
+   */
+  grandfathered?: boolean;
   services: Record<ServiceKey, CostShare>;
   /** Lower office copays for a preferred provider tier, when the plan has one. */
   tier1?: { pcp: CostShare; specialist: CostShare };
@@ -575,6 +646,24 @@ export interface TaxOptions {
    * income (the earlier behaviour). Clamped to at most `income`.
    */
   ownWages?: number;
+  /**
+   * Yearly 401(k), 403(b) or similar elective deferrals from the employee's pay (estimate mode,
+   * version 10). `income` is pay after them; Social Security and Medicare tax still apply to them,
+   * so they are added back to the wages those two taxes are worked out on (income tax unchanged).
+   * Asked only when it can change a result (see `asksRetirementDeferrals` in lib/tax.ts); absent = 0.
+   */
+  retirementDeferrals?: number;
+  /**
+   * The HSA account holder (the first adult) is on Medicare, including Part A, during the plan year
+   * (version 10; asked only when that person is 65 or older and an HSA plan is compared). True: no
+   * own HSA contribution and no employer HSA money on HSA plans. Absent = false.
+   */
+  onMedicare?: boolean;
+  /**
+   * The employer takes premiums out of pay after tax (version 10). True: premiums save no tax (HSA
+   * contributions and FSA elections still do). Absent = false (premiums are pre-tax, Section 125).
+   */
+  premiumsAfterTax?: boolean;
   filingStatus: 'single' | 'marriedJoint' | 'headOfHousehold';
   /** Two-letter state/DC code, or null when not selected (estimate mode). */
   state: string | null;
@@ -611,7 +700,8 @@ export interface TaxOptions {
   fsaContribution: number;
   /**
    * Minimum employee HSA contribution per paycheck some employers require before they pay
-   * their HSA contribution, by tier. 0 = no minimum (the UI shows no warning).
+   * their HSA contribution, by tier. 0 = no minimum (the UI shows no warning). A plan's own
+   * `PlanDoc.employerHsaMinPerPaycheck` wins for that plan.
    */
   employerHsaMinPerPaycheck: Record<CoverageTier, number>;
 }
