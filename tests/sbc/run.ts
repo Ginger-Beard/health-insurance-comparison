@@ -99,7 +99,7 @@ const cellCases: CellCase[] = [
   [TIERED, { listed: true }, /virtual/, { kind: 'copay', amount: 0 }, false],
   [TIERED, { listed: true }, /tier 2/, { kind: 'copay', amount: 30 }, false],
   [TIERED, { listed: true }, /tier 1/, { kind: 'copay', amount: 15 }, false],
-  ['Not covered', {}, 0, null, true],
+  ['Not covered', {}, 0, { kind: 'notCovered' }, true],
   ['$10 copay after deductible (retail); $20 copay after deductible (mail order)', {}, /mail/, { kind: 'copayAfterDeductible', amount: 20 }, true],
   ['Lab: No charge\nX-ray: 20% coinsurance after deductible', {}, /x-ray/, { kind: 'coinsurance', rate: 0.2 }, true],
   ['Lab: No charge\nX-ray: 20% coinsurance after deductible', {}, /lab/, { kind: 'coinsurance', rate: 0 }, true],
@@ -118,6 +118,18 @@ const cellCases: CellCase[] = [
   ['You pay nothing', {}, 0, { kind: 'coinsurance', rate: 0 }, true],
   ['20% coinsurance up to $1,000 per admission', {}, 0, { kind: 'coinsurance', rate: 0.2 }, true],
   ['$20 copay/visit\nDeductible does not apply', {}, 0, { kind: 'copay', amount: 20 }, false],
+  // "First N visits, then": the first clause is the rule (low confidence, see below), never copay plus coinsurance on every visit.
+  ['$30 copay for first 3 visits, then 20% coinsurance thereafter', { listed: true }, 0, { kind: 'copay', amount: 30 }, false],
+  ['$30 copay for first 3 visits, then 20% coinsurance thereafter', {}, 0, { kind: 'copayAfterDeductible', amount: 30 }, true],
+  // "$0 copay ..., plus 20% coinsurance" is 20% coinsurance, with the cell's deductible treatment.
+  ['$0 copay/visit, plus 20% coinsurance', {}, 0, { kind: 'coinsurance', rate: 0.2 }, true],
+  ['$0 copay/visit, plus 20% coinsurance; deductible waived', {}, 0, { kind: 'copayPlusCoinsurance', copay: 0, rate: 0.2 }, false],
+  ['$0 copay, plus 20% coinsurance', { listed: true }, 0, { kind: 'copayPlusCoinsurance', copay: 0, rate: 0.2 }, false],
+  // Per-year caps and minimums never become a per-fill maximum or a clause of their own.
+  ['20% coinsurance up to $1,500 per calendar year', { specialty: true }, 0, { kind: 'coinsurance', rate: 0.2 }, true],
+  ['20% coinsurance, $1,500 maximum per calendar year', { specialty: true }, 0, { kind: 'coinsurance', rate: 0.2 }, true],
+  ['20% coinsurance, minimum $10, maximum $100 per prescription', { specialty: true }, 0, { kind: 'specialty', rate: 0.2, maxPerFill: 100, afterDeductible: true }, true],
+  ['20% coinsurance, minimum $25', {}, 0, { kind: 'coinsurance', rate: 0.2 }, true],
 ];
 
 console.log(`\n== Cell grammar (${cellCases.length} cells)`);
@@ -132,6 +144,20 @@ cellCases.forEach(([text, opts, pick, share, applies], i) => {
   const ok = j(row.result.share) === j(share) && row.applies === applies;
   check(label, ok, `got ${j(row.result.share)} applies=${row.applies}; want ${j(share)} applies=${applies}`);
 });
+{
+  // The wording a rule cannot price exactly is kept as a low-confidence note (a review item at import).
+  const note = (text: string, opts: { specialty?: boolean } = {}) => interpretCell(text, { specialty: opts.specialty });
+  const first = note('$30 copay for first 3 visits, then 20% coinsurance thereafter');
+  check('first N visits: one clause, low confidence, the other clause stated', first.length === 1 && first[0].result.confidence === 'low' && /first 3 visits only, then 20% coinsurance/.test(first[0].result.note ?? ''), j(first.map((r) => r.result)));
+  const thenCo = note('$300 copay per visit, then 20% coinsurance; deductible waived');
+  check('"$300 copay per visit, then 20%" stays copay then coinsurance, confident', thenCo.length === 1 && thenCo[0].result.confidence === 'high', j(thenCo.map((r) => r.result)));
+  const yearly = note('20% coinsurance, $1,500 maximum per calendar year', { specialty: true });
+  check('yearly maximum: one clause, low confidence, note says per year', yearly.length === 1 && yearly[0].result.confidence === 'low' && /\$1,500 per year/.test(yearly[0].result.note ?? ''), j(yearly.map((r) => r.result)));
+  const upTo = note('20% coinsurance up to $1,500 per calendar year', { specialty: true });
+  check('"up to ... per calendar year": low confidence, not a per-fill maximum', upTo[0].result.confidence === 'low' && upTo[0].result.share?.kind === 'coinsurance', j(upTo.map((r) => r.result)));
+  const min = note('20% coinsurance, minimum $10, maximum $100 per prescription', { specialty: true });
+  check('stated minimum: low confidence with a note', min.length === 1 && min[0].result.confidence === 'low' && /minimum of \$10/.test(min[0].result.note ?? ''), j(min.map((r) => r.result)));
+}
 
 // ---------------------------------------------------------------------------
 // 1b. SBC-details helpers
@@ -177,9 +203,6 @@ const UNMODELED_LABELS = [
   'Ambulance (emergency transportation)',
   'Hospital stay: physician/surgeon fees',
   'Mental health: inpatient services',
-  'Pregnancy: office visits',
-  'Childbirth: professional services',
-  'Childbirth: facility services',
   'Home health care',
   'Habilitation services',
   'Skilled nursing care',
@@ -229,9 +252,15 @@ const fixtures: FixtureExpect[] = [
       tier1: { pcp: c(15), specialist: c(40) },
       mailOrder: { rxGeneric: c(25), rxPreferred: c(87.5), rxNonPreferred: c(175) },
       premiumPerPaycheck: { employee: 0, employeeSpouse: 0, employeeChildren: 0, family: 0 },
+      limitsEntered: { deductibleIndividual: true, deductibleFamily: true, oopMaxIndividual: true, oopMaxFamily: true },
+      // "If you are pregnant": office visits "No charge" (preventive care is listed before the
+      // deductible), professional and facility services 20% after the deductible.
+      maternity: { officeVisits: c(0), deliveryProfessional: co(0.2), deliveryFacility: co(0.2) },
     },
     review: ['services.chiroAcupuncture', 'services.labXray', 'premiumPerPaycheck', 'employerHSA', 'type', 'hsaEligible'],
-    notReview: ['services.pcp', 'services.emergencyRoom', 'services.inpatient', 'tier1', 'mailOrder.rxPreferred', 'deductibleFamily', 'familyAccumulation'],
+    notReview: ['services.pcp', 'services.emergencyRoom', 'services.inpatient', 'tier1', 'mailOrder.rxPreferred', 'deductibleFamily', 'familyAccumulation', 'services.mentalHealth', 'maternity.officeVisits', 'maternity.deliveryFacility', 'oopMaxIndividual'],
+    // Mixed mental-health cell: the office clause is priced, the other clause is a plan note.
+    notesMatch: [/^Other outpatient mental health services: 20% after deductible; this estimate prices counselling visits at the office-visit rule\.$/],
     // Separate out-of-network deductible and limit ("Out-of-Network: $3,000 Individual / $6,000 Family").
     sbc: {
       outOfNetwork: {
@@ -311,9 +340,13 @@ const fixtures: FixtureExpect[] = [
         rxSpecialty: co(0.2),
       },
       mailOrder: { rxGeneric: cad(20), rxPreferred: cad(80), rxNonPreferred: cad(150) },
+      limitsEntered: { deductibleIndividual: true, deductibleFamily: true, oopMaxIndividual: true, oopMaxFamily: true },
+      // Every pregnancy row is 10% after the deductible: $1,000 of prenatal visits below the
+      // $3,200 deductible costs $1,000 (not free).
+      maternity: { officeVisits: co(0.1), deliveryProfessional: co(0.1), deliveryFacility: co(0.1) },
     },
     review: ['type', 'hsaEligible', 'premiumPerPaycheck', 'employerHSA'],
-    notReview: ['services.chiroAcupuncture', 'services.telehealth', 'familyAccumulation', 'services.rxSpecialty', 'mailOrder.rxGeneric'],
+    notReview: ['services.chiroAcupuncture', 'services.telehealth', 'familyAccumulation', 'services.rxSpecialty', 'mailOrder.rxGeneric', 'maternity.officeVisits'],
     notesMatch: [/preventive(?:-list)? (?:drugs|medicines)/i],
     // Out-of-network amounts printed before the marker ("$6,400 / $12,800 out-of-network").
     sbc: {
@@ -374,7 +407,8 @@ const fixtures: FixtureExpect[] = [
         outpatientSurgery: { kind: 'copay', amount: 300, doctorFees: { rate: 0 } },
         mentalHealth: c(25),
         physicalTherapy: cad(25),
-        chiroAcupuncture: co(1),
+        // "Not covered", and the SBC says care the plan doesn't cover is outside the out-of-pocket limit.
+        chiroAcupuncture: { kind: 'notCovered' },
         labXray: co(0),
         echo: co(0),
         imaging: cad(150),
@@ -384,9 +418,13 @@ const fixtures: FixtureExpect[] = [
         rxSpecialty: { kind: 'specialty', rate: 0.5, maxPerFill: 500, afterDeductible: false },
       },
       mailOrder: { rxGeneric: c(30), rxPreferred: cad(80), rxNonPreferred: cad(160) },
+      limitsEntered: { deductibleIndividual: true, deductibleFamily: true, oopMaxIndividual: true, oopMaxFamily: true },
+      // Office visits "No charge" (listed before the deductible); professional services "No charge"
+      // after the deductible; facility "$1,000 copay/admission", deductible does not apply.
+      maternity: { officeVisits: c(0), deliveryProfessional: co(0), deliveryFacility: c(1000) },
     },
-    review: ['services.chiroAcupuncture', 'type', 'premiumPerPaycheck'],
-    notReview: ['hasOutOfNetworkCoverage', 'services.physicalTherapy', 'services.telehealth', 'mailOrder.rxPreferred'],
+    review: ['type', 'premiumPerPaycheck'],
+    notReview: ['hasOutOfNetworkCoverage', 'services.physicalTherapy', 'services.telehealth', 'mailOrder.rxPreferred', 'services.chiroAcupuncture', 'services.mentalHealth'],
     notesMatch: [/doctor fees for outpatient surgery go to the deductible/i, /doctor fees for hospital stays go to the deductible/i],
     // No out-of-network coverage except emergencies; no separate out-of-network amounts.
     sbc: {
@@ -524,10 +562,21 @@ check('bluepeak: the flag is a confident field with its source text', textResult
   const fr = hsaCheck.comparisons.find((c) => c.key === 'fracture')!;
   check('bluepeak fracture: engine $2,800 = the SBC (all below the $3,200 deductible)', Math.abs(fr.engineYouPay - 2800) < 0.01 && fr.difference === fr.engineYouPay - 2800, j(fr));
   check('bluepeak: all three within tolerance, one plain line', hsaCheck.allWithin && hsaCheck.comparisons.length === 3 && /^Checked against the insurer’s own three examples: within \$\d+ on all three\.$/.test(hsaCheck.line), hsaCheck.line);
-  // Northwind's invented baby example charges far more than the facility per-day copay the calculator
-  // models (its childbirth professional services row is coinsurance): flagged, with the rows to check.
+  // Northwind's invented baby example, now priced on the SBC's own pregnancy rows (it was flagged as
+  // off while the delivery used the $250/day hospital copay). Bills: prenatal $1,000 (office visits
+  // "No charge", deductible waived -> 0); delivery $10,000 split by the survey's doctor share, both
+  // parts 20% after the deductible, so the split does not matter: subject 10,000; anesthesia $900 as
+  // a specialist visit at the $60 copay (outside the deductible); 4 tests $800 "No charge" after the
+  // deductible (subject 800, 0% after). Subject 10,800, deductible 1,500, after-deductible owed if all
+  // of it were past the deductible 2,000, share past it 9,300/10,800:
+  // 60 + 1,500 + 2,000 x 9,300/10,800 = 3,282.22, plus the printed $60 "limits or exclusions" = 3,342.22
+  // (the SBC says 3,960: within the $1,188 tolerance, 30% of 3,960).
   const ppo = checkCoverageExamples(textResults['northwind-gold-ppo.txt'].plan, textResults['northwind-gold-ppo.txt'].examples);
-  check('northwind: the baby example is flagged with its size and the rows to check', !ppo.allWithin && ppo.worst?.key === 'baby' && /^The insurer’s example for having a baby comes out \$[\d,]+ different from this calculator/.test(ppo.line) && /check the rows marked below/.test(ppo.line) && ppo.worst.services.includes('inpatient'), ppo.line);
+  const baby = ppo.comparisons.find((c) => c.key === 'baby')!;
+  check('northwind baby on the pregnancy rows: 60 + 1,500 + 2,000 x 9,300/10,800 + 60 = 3,342.22', Math.abs(baby.engineYouPay - (60 + 1500 + (2000 * 9300) / 10800 + 60)) < 0.01, j(baby));
+  check('northwind baby: now within tolerance', baby.withinTolerance === true, j(baby));
+  // The diabetes example (drug tiers and fills not printed) is the one still outside tolerance: flagged with the rows to check.
+  check('northwind: the worst example is flagged with its size and the rows to check', !ppo.allWithin && ppo.worst?.key === 'diabetes' && /^The insurer’s example for managing diabetes comes out \$[\d,]+ different from this calculator/.test(ppo.line) && /check the rows marked below/.test(ppo.line), ppo.line);
   check('tolerances: fracture max($250, 20%), the others max($500, 30%)', EXAMPLE_TOLERANCE.approximate.dollars === 250 && EXAMPLE_TOLERANCE.approximate.pct === 0.2 && EXAMPLE_TOLERANCE.informational.dollars === 500 && EXAMPLE_TOLERANCE.informational.pct === 0.3);
   check('no examples: says they were not checked', checkCoverageExamples(textResults['bluepeak-hsa-3200.txt'].plan, []).line.includes('could not be read'));
 }
@@ -592,6 +641,106 @@ check('bluepeak: the flag is a confident field with its source text', textResult
   const typed = { ...split.plan, services: { ...split.plan.services, emergencyRoom: { kind: 'copay' as const, amount: 350, deductibleShare: 0.3, doctorFees: { rate: 0.2 } } } };
   const t = calculatePlanCostFromBills(typed, [{ name: 'Mia', bills }], o).people[0].items.find((it) => it.service === 'emergencyRoom')!;
   check('typed doctor share (30%) wins over the survey share', /30% of the bill, as entered/.test(t.rule) && Math.abs(t.allowedTotal - 2000) < 1e-9, t.rule);
+}
+
+// ---------------------------------------------------------------------------
+// 2c. Review fixes: uncovered care, the out-of-pocket question, drugs before the deductible,
+//     physician rows, mail order (all on variants of the invented fixtures)
+// ---------------------------------------------------------------------------
+{
+  console.log('\n== Not covered, out-of-pocket question, drug listing, physician rows, mail order');
+  const epo = fs.readFileSync(path.join(FIX, 'harborline-select-epo.txt'), 'utf8');
+  const ppoText = fs.readFileSync(path.join(FIX, 'northwind-gold-ppo.txt'), 'utf8');
+  const NOT_INCLUDED = "What is not included in the out-of-pocket limit? | Premiums and health care this plan doesn't cover. |";
+  const PRE_Q = /Are there services covered before you meet your deductible\? \| [^|]*\|/;
+  check('harborline still has the answer the variants replace', epo.includes(NOT_INCLUDED));
+
+  // Uncovered care: the standard answer lists it -> not covered, silently (a confident field).
+  const std = textResults['harborline-select-epo.txt'];
+  check('standard answer: chiropractic not covered, confident, no review', j(std.plan.services.chiroAcupuncture) === j({ kind: 'notCovered' }) && std.fields.some((f) => f.path === 'services.chiroAcupuncture' && f.confidence === 'high') && !std.needsReview.some((n) => n.path === 'services.chiroAcupuncture'));
+  // The answer is there but does not list it: still not covered, with one review item on the row.
+  const unlisted = parseSbcText(epo.replace(NOT_INCLUDED, 'What is not included in the out-of-pocket limit? | Premiums and balance-billed charges. |'));
+  const items = unlisted.needsReview.filter((n) => n.path === 'services.chiroAcupuncture');
+  check('answer without uncovered care: not covered, one review item on the row', j(unlisted.plan.services.chiroAcupuncture) === j({ kind: 'notCovered' }) && items.length === 1 && /does not mention care the plan doesn’t cover/.test(items[0].reason), j(items));
+  // The engine: a $20,000 uncovered bill stays outside the $5,000 maximum and never makes other care cheaper.
+  const o = { tier: 'employee' as const, paychecksPerYear: 26, tier1Providers: false, mailOrder: false };
+  const chiro = { service: 'chiroAcupuncture' as const, quantity: 100, allowedTotal: 20000 };
+  const img = { service: 'imaging' as const, quantity: 1, allowedTotal: 3000 };
+  const withChiro = calculatePlanCostFromBills(std.plan, [{ name: 'A', bills: [chiro, img] }], o);
+  const alone = calculatePlanCostFromBills(std.plan, [{ name: 'A', bills: [img] }], o);
+  // Imaging alone: $3,000 subject to the $750 deductible, then the $150 copay -> 750 + 150 x (1 - 750/3000) = 862.50.
+  check('harborline $3,000 MRI alone = 750 + 150 x 2250/3000 = 862.50', Math.abs(alone.totalOutOfPocket - 862.5) < 0.01, String(alone.totalOutOfPocket));
+  check('...and the same with a $20,000 uncovered bill, which is reported apart', Math.abs(withChiro.totalOutOfPocket - 862.5) < 0.01 && Math.abs(withChiro.notCoveredCost - 20000) < 0.01, j({ oop: withChiro.totalOutOfPocket, nc: withChiro.notCoveredCost }));
+
+  // The out-of-pocket question.
+  const MAIN_OOP = /^What is the out-of-pocket limit for this plan\?.*\n/m;
+  const noMain = ppoText.replace(MAIN_OOP, '');
+  check('northwind variant without the main limit question', !MAIN_OOP.test(noMain));
+  const penalty = parseSbcText(
+    noMain.replace(/What is not included in the out-of-pocket limit\? \| [^|]*\|/, "What is not included in the out-of-pocket limit? | Premiums, a $300 per person penalty for no preauthorization, and health care this plan doesn't cover. |")
+  );
+  check('no limit question + "$300 penalty" in the not-included answer: the limit is not entered (never $300 or $0 priced)', penalty.plan.limitsEntered?.oopMaxIndividual === false && penalty.plan.limitsEntered?.oopMaxFamily === false && penalty.plan.oopMaxIndividual === 0, j({ v: penalty.plan.oopMaxIndividual, e: penalty.plan.limitsEntered }));
+  check('...with a review item saying so', penalty.needsReview.some((n) => n.path === 'oopMaxIndividual' && /Not entered/.test(n.reason)));
+  const unchecked = checkCoverageExamples(penalty.plan, penalty.examples);
+  check('...and the coverage examples are not repriced against a $0 limit', unchecked.comparisons.length === 0 && !unchecked.allWithin && /were not checked/.test(unchecked.line), unchecked.line);
+  const lines = ppoText.split('\n');
+  const iMain = lines.findIndex((l) => /^What is the out-of-pocket limit for/.test(l));
+  const iNot = lines.findIndex((l) => /^What is not included/.test(l));
+  [lines[iMain], lines[iNot]] = [lines[iNot], lines[iMain]];
+  const reordered = parseSbcText(lines.join('\n'));
+  check('"not included" question listed first: the limit is still $6,500 / $13,000', reordered.plan.oopMaxIndividual === 6500 && reordered.plan.oopMaxFamily === 13000, j([reordered.plan.oopMaxIndividual, reordered.plan.oopMaxFamily]));
+  const maxWording = parseSbcText(ppoText.replace('What is the out-of-pocket limit for this plan?', 'What is the out-of-pocket maximum?'));
+  check('"out-of-pocket maximum?" wording is read, confidently', maxWording.plan.oopMaxIndividual === 6500 && !maxWording.needsReview.some((n) => n.path === 'oopMaxIndividual'), j(maxWording.needsReview.filter((n) => /oop/.test(n.path))));
+  const unreadable = parseSbcText(ppoText.replace(/(What is the out-of-pocket limit for this plan\? \| )[^|]*\|/, '$1See your plan documents. |'));
+  check('unreadable limit: not entered, review item', unreadable.plan.limitsEntered?.oopMaxIndividual === false && unreadable.needsReview.some((n) => n.path === 'oopMaxIndividual'));
+  const noDed = parseSbcText(ppoText.replace(/^What is the overall deductible\?.*\n/m, ''));
+  check('no deductible question: deductible not entered (not a real $0)', noDed.plan.limitsEntered?.deductibleIndividual === false && noDed.plan.limitsEntered?.deductibleFamily === false, j(noDed.plan.limitsEntered));
+  const zeroDed = parseSbcText(ppoText.replace(/(What is the overall deductible\? \| )[^|]*\|/, '$1$0 |'));
+  check('a $0 deductible read from the SBC is entered', zeroDed.plan.deductibleIndividual === 0 && zeroDed.plan.limitsEntered?.deductibleIndividual === true, j(zeroDed.plan.limitsEntered));
+  const back = validatePlanDoc(JSON.parse(j(penalty.plan)));
+  check('"not entered" limits survive validation', back.ok && back.value.limitsEntered?.oopMaxIndividual === false && back.value.limitsEntered?.deductibleIndividual === true);
+
+  // Drugs before the deductible: each wording waives only its own tiers. Harborline's drug cells have no markers.
+  const listing = (list: string) => parseSbcText(epo.replace(PRE_Q, `Are there services covered before you meet your deductible? | Yes. ${list} are covered before you meet your deductible. |`));
+  const tiers = (r: SbcParseResult) => j([r.plan.services.rxGeneric, r.plan.services.rxPreferred, r.plan.services.rxNonPreferred]);
+  const pref = listing('Office visits, preferred brand drugs and preventive care');
+  check('"preferred brand drugs": preferred only', tiers(pref) === j([cad(15), c(40), cad(80)]), tiers(pref));
+  const brand = listing('Office visits, brand-name drugs and preventive care');
+  check('"brand-name drugs": preferred and non-preferred', tiers(brand) === j([cad(15), c(40), c(80)]), tiers(brand));
+  const nonPref = listing('Office visits, non-preferred brand drugs and preventive care');
+  check('"non-preferred brand drugs": non-preferred only', tiers(nonPref) === j([cad(15), cad(40), c(80)]), tiers(nonPref));
+  const all = listing('Office visits, prescription drugs and preventive care');
+  check('bare "prescription drugs": every tier', tiers(all) === j([c(15), c(40), c(80)]), tiers(all));
+  const tierN = listing('Office visits, Tier 1 drugs and preventive care');
+  check('"Tier 1 drugs" with rows named by name only: nothing waived, a review item', tiers(tierN) === j([cad(15), cad(40), cad(80)]) && tierN.needsReview.some((n) => n.path === 'services.rxGeneric' && /which tier is which/.test(n.reason)), j(tierN.needsReview.filter((n) => /rx/.test(n.path))));
+  const odd = listing('Office visits, select maintenance-free drugs and preventive care');
+  check('other drug wording: nothing waived, a review item', tiers(odd) === j([cad(15), cad(40), cad(80)]) && odd.needsReview.some((n) => /does not say which drug tier/.test(n.reason)), tiers(odd));
+  // Northwind names its drug rows "Tier 2 - Preferred brand drugs": "Tier 2 drugs" maps to that row.
+  const ppoTier = parseSbcText(ppoText.replace(PRE_Q, 'Are there services covered before you meet your deductible? | Yes. Preventive care and Tier 2 drugs. |'));
+  check('"Tier 2 drugs" when the rows say which tier is which: preferred only', j([ppoTier.plan.services.rxGeneric, ppoTier.plan.services.rxPreferred, ppoTier.plan.services.rxNonPreferred]) === j([cad(10), c(35), cad(70)]), j([ppoTier.plan.services.rxGeneric, ppoTier.plan.services.rxPreferred, ppoTier.plan.services.rxNonPreferred]));
+  check('preventive drugs keep their flag (no tier waived)', textResults['bluepeak-hsa-3200.txt'].plan.preventiveRxBeforeDeductible === true && j(textResults['bluepeak-hsa-3200.txt'].plan.services.rxPreferred) === j(cad(40)));
+
+  // Physician rows use their service's page-1 listing: outpatient surgery listed before the deductible,
+  // facility "$300 copay" (no marker), surgeon "20% coinsurance" (no marker): neither is subject to the
+  // deductible, so nothing goes to it (before the fix the surgeon row ignored the listing and its
+  // fees were sent to the deductible).
+  let v = epo.replace(PRE_Q, 'Are there services covered before you meet your deductible? | Yes. Office visits, urgent care, emergency room services, outpatient surgery, generic drugs and preventive care are covered before you meet your deductible. |');
+  v = v.replace('| Facility fee (e.g., ambulatory surgery center) | $300 copay<br>Deductible does not apply |', '| Facility fee (e.g., ambulatory surgery center) | $300 copay |');
+  v = v.replace(/(If you have outpatient surgery[^\n]*\n)\| Physician\/surgeon fees \| No charge \|/, '$1| Physician/surgeon fees | 20% coinsurance |');
+  const surg = parseSbcText(v);
+  check('physician row follows the page-1 listing: plain facility copay, no doctor fees to the deductible', j(surg.plan.services.outpatientSurgery) === j(c(300)), j(surg.plan.services.outpatientSurgery));
+
+  // Mail order without a printed amount: three retail fills, the copay part of copay + coinsurance tripled too.
+  const mail = parseSbcText(epo.replace('| Preferred brand drugs | $40 copay (30-day supply)<br>$80 copay (90-day supply via mail) |', '| Preferred brand drugs | $20 copay plus 20% coinsurance (30-day supply); deductible waived |'));
+  check('mail order from copay + coinsurance: copay x 3, same coinsurance, flagged', j(mail.plan.mailOrder.rxPreferred) === j({ kind: 'copayPlusCoinsurance', copay: 60, rate: 0.2 }) && mail.needsReview.some((n) => n.path === 'mailOrder.rxPreferred'), j(mail.plan.mailOrder.rxPreferred));
+
+  // Maternity rows: a plan whose SBC prints only the office-visit row still gets a full block, the missing rows reviewed.
+  const partial = parseSbcText(epo.replace(/\| Childbirth\/delivery professional services \|[^\n]*\n/, '').replace(/\| Childbirth\/delivery facility services \|[^\n]*\n/, ''));
+  check('only the pregnancy office-visit row: delivery rows take the hospital-stay rule, reviewed', j(partial.plan.maternity) === j({ officeVisits: c(0), deliveryFacility: c(1000), deliveryProfessional: co(0) }) && partial.needsReview.some((n) => n.path === 'maternity.deliveryFacility'), j(partial.plan.maternity));
+  const vm = validatePlanDoc(JSON.parse(j(textResults['bluepeak-hsa-3200.txt'].plan)));
+  check('a plan with pregnancy rows validates unchanged', vm.ok && j(vm.value.maternity) === j(textResults['bluepeak-hsa-3200.txt'].plan.maternity));
+  const bad = validatePlanDoc({ ...JSON.parse(j(textResults['bluepeak-hsa-3200.txt'].plan)), maternity: { officeVisits: { kind: 'bogus' } } });
+  check('malformed pregnancy rows are dropped with a warning (the plan stays valid)', bad.ok && bad.value.maternity === undefined && bad.warnings.some((w) => /pregnancy rows ignored/.test(w)), bad.ok ? j(bad.warnings) : j(bad.problems));
 }
 
 // ---------------------------------------------------------------------------

@@ -27,6 +27,15 @@ export interface CellClause {
   rate?: number;
   /** "but not more than $X" cap on a coinsurance clause. */
   cap?: number;
+  /** The cap is per year ("up to $1,500 per calendar year"), not per fill or per visit: never a per-fill maximum. */
+  capPerYear?: boolean;
+  /** A stated minimum ("minimum $10"), which no cost share can express. */
+  minimum?: number;
+  /**
+   * "$30 copay for the first 3 visits, then 20% coinsurance": the first clause holds for the first
+   * N visits only and `then` is what follows. Not simultaneous: the first clause is kept as the rule.
+   */
+  firstVisits?: { n: number; then: string };
   maxDays?: number;
   /** Day limit is per year (vs. per admission). */
   perYear?: boolean;
@@ -59,6 +68,7 @@ export function deductibleMarkerOf(text: string): DeductibleMarker {
 }
 
 const money = (s: string) => parseFloat(s.replace(/[$,\s]/g, ''));
+const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
 
 /** Normalise vocabulary: copayment/co-pay -> copay, co-insurance -> coinsurance, dashes, line-break hyphens. */
 export function normaliseCellText(text: string): string {
@@ -147,7 +157,7 @@ function parseClause(raw: string, prefix: string, footSym: string | null): CellC
   if (/^not covered/i.test(t)) {
     kind = 'notCovered';
     consumed = 'not covered'.length;
-  } else if (isNoCharge(t) && !/^\$0(?:\.00)?\s*copay\s*(?:plus|\+|and|then)/i.test(t)) {
+  } else if (isNoCharge(t) && !/^\$0(?:\.00)?\s*copay(?:\s*\/\s*[a-z]+|\s+(?:per|a|each)\s+[a-z]+)?\s*,?\s*(?:plus|\+|and|then)\s*\d/i.test(t)) {
     kind = 'noCharge';
     const m = /^(?:no charge|no cost|covered in full|covered at 100%|nothing|free|fully covered|\$0(?:\.00)?(?:\s*copay)?|0%(?:\s*coinsurance)?)/i.exec(t);
     consumed = m ? m[0].length : 0;
@@ -157,7 +167,12 @@ function parseClause(raw: string, prefix: string, footSym: string | null): CellC
     consumed = m[0].length;
     const plus = /(?:plus|\+|and|then)\s*(\d+(?:\.\d+)?)%\s*(?:coinsurance)?/i.exec(t);
     const perDay = /(?:\/\s*day|per\s+day|a\s+day|each\s+day|daily|per\s+diem)/i.test(t);
-    if (plus) {
+    const first = /\bfirst\s+(\d+)\s+(?:visits?|office visits?|sessions?|treatments?)\b/i.exec(t);
+    if (first && plus) {
+      // "$30 copay for the first 3 visits, then 20% coinsurance": not copay plus coinsurance on every visit.
+      kind = 'copay';
+      c.firstVisits = { n: parseInt(first[1], 10), then: t.slice(plus.index).replace(/^(?:plus|\+|and|then)\s*/i, '').replace(/\s*thereafter\b.*$/i, '').replace(/[;,.]\s*$/, '').trim() };
+    } else if (plus) {
       kind = 'copayPlusCoinsurance';
       c.rate = parseFloat(plus[1]) / 100;
     } else if (perDay) {
@@ -177,7 +192,13 @@ function parseClause(raw: string, prefix: string, footSym: string | null): CellC
       const cap =
         /(?:not more than|no more than|up to|max(?:imum)?(?:\s+of)?|capped at|cap of|limit(?:ed)? to|not to exceed)\s*\$(\d[\d,]*(?:\.\d+)?)/i.exec(t) ||
         /\$(\d[\d,]*(?:\.\d+)?)\s*(?:max(?:imum)?|cap)\b/i.exec(t);
-      if (cap) c.cap = money(cap[1]);
+      if (cap) {
+        c.cap = money(cap[1]);
+        // A yearly cap ("up to $1,500 per calendar year", "$1,500 maximum per year") is not a per-fill maximum.
+        c.capPerYear = /^[^;$]{0,40}?(?:per\s+(?:calendar\s+|plan\s+|benefit\s+)?year|\/\s*year|a\s+year|annual(?:ly)?|each\s+year|yearly)/i.test(t.slice(cap.index + cap[0].length)) || /annual\s+(?:max|cap|limit)/i.test(t);
+      }
+      const min = /(?:minimum(?:\s+of)?|min\.?|at least)\s*\$(\d[\d,]*(?:\.\d+)?)/i.exec(t) || /\$(\d[\d,]*(?:\.\d+)?)\s*min(?:imum)?\b/i.exec(t);
+      if (min) c.minimum = money(min[1]);
     } else {
       kind = 'noCharge'; // unreachable in practice: RX_START only finds the forms above
     }
@@ -187,6 +208,10 @@ function parseClause(raw: string, prefix: string, footSym: string | null): CellC
   rest = rest
     .replace(/,?\s*(?:plus|\+|and|then)\s*\d+(?:\.\d+)?%\s*(?:coinsurance)?/i, ' ')
     .replace(/,?\s*(?:but\s+)?(?:not more than|no more than|up to|max(?:imum)?(?:\s+of)?|capped at|cap of|not to exceed)\s*\$[\d,.]+/i, ' ')
+    .replace(/,?\s*\$[\d,.]+\s*(?:max(?:imum)?|min(?:imum)?|cap)\b/i, ' ')
+    .replace(/,?\s*(?:minimum(?:\s+of)?|min\.?|at least)\s*\$[\d,.]+/i, ' ')
+    .replace(/,?\s*(?:per\s+(?:calendar\s+|plan\s+|benefit\s+)?year|annual(?:ly)?)/i, ' ')
+    .replace(/,?\s*(?:for\s+)?(?:the\s+)?first\s+\d+\s+(?:visits?|office visits?|sessions?|treatments?)\b.*$/i, ' ')
     .replace(/,?\s*(?:for|up to|max(?:imum)? of|first)\s*\d+\s*days?(?:\s*per\s+(?:calendar\s+|plan\s+)?(?:year|admission|stay))?/i, ' ')
     .replace(/(?:\/\s*day|per\s+day|a\s+day|each\s+day|daily)/i, ' ');
   return {
@@ -229,6 +254,8 @@ export function parseCell(cellText: string): ParsedCell {
     const before = text.slice(Math.max(0, m.index - 30), m.index);
     if (RX_CAP_JOINER.test(before)) continue;
     if (/%$/.test(m[0]) && RX_PLUS_JOINER.test(before) && starts.length && /^\$/.test(text.slice(starts[starts.length - 1]))) continue;
+    // ", $1,500 maximum per calendar year", ", $10 minimum": a cap or minimum of the clause before it.
+    if (starts.length && /^\$/.test(m[0]) && /^\s*(?:max(?:imum)?|min(?:imum)?|cap|limit)\b/i.test(text.slice(m.index + m[0].length))) continue;
     starts.push(m.index);
   }
   const clauses: CellClause[] = [];
@@ -293,16 +320,32 @@ export interface ShareResult {
 export function toCostShare(clause: CellClause, applies: boolean, opts: { specialty?: boolean } = {}): ShareResult {
   switch (clause.kind) {
     case 'notCovered':
-      return { share: null, confidence: 'low', note: 'The SBC says this service is not covered in-network.' };
+      // Whether it counts toward the out-of-pocket limit is decided by parse.ts from the SBC's
+      // "What is not included in the out-of-pocket limit?" answer.
+      return { share: { kind: 'notCovered' }, confidence: 'high', note: 'The SBC says this service is not covered in-network: you pay the full price.' };
     case 'noCharge':
       return applies
         ? { share: { kind: 'coinsurance', rate: 0 }, confidence: 'high' }
         : { share: { kind: 'copay', amount: 0 }, confidence: 'high' };
-    case 'copay':
-      return applies
-        ? { share: { kind: 'copayAfterDeductible', amount: clause.amount! }, confidence: 'high' }
-        : { share: { kind: 'copay', amount: clause.amount! }, confidence: 'high' };
+    case 'copay': {
+      const share: CostShare = applies ? { kind: 'copayAfterDeductible', amount: clause.amount! } : { kind: 'copay', amount: clause.amount! };
+      if (clause.firstVisits) {
+        const { n, then } = clause.firstVisits;
+        return {
+          share,
+          confidence: 'low',
+          note: `The SBC charges the $${clause.amount} copay for the first ${n} visits only, then ${then}; modeled as the $${clause.amount} copay on every visit.`,
+        };
+      }
+      return { share, confidence: 'high' };
+    }
     case 'copayPlusCoinsurance':
+      // "$0 copay, plus 20% coinsurance" is plain coinsurance.
+      if (clause.amount === 0) {
+        return applies
+          ? { share: { kind: 'coinsurance', rate: clause.rate! }, confidence: 'high' }
+          : { share: { kind: 'copayPlusCoinsurance', copay: 0, rate: clause.rate! }, confidence: 'high', note: 'Coinsurance with no deductible: modeled as a $0 copay plus coinsurance.' };
+      }
       if (!applies) return { share: { kind: 'copayPlusCoinsurance', copay: clause.amount!, rate: clause.rate! }, confidence: 'high' };
       return {
         share: { kind: 'copayPlusCoinsurance', copay: clause.amount!, rate: clause.rate! },
@@ -320,15 +363,23 @@ export function toCostShare(clause: CellClause, applies: boolean, opts: { specia
     }
     case 'coinsurance': {
       const rate = clause.rate!;
-      if (opts.specialty && clause.cap !== undefined) {
-        return { share: { kind: 'specialty', rate, maxPerFill: clause.cap, afterDeductible: applies }, confidence: 'high' };
+      const minNote = clause.minimum !== undefined ? `The SBC also states a minimum of ${usd(clause.minimum)}, which is not modeled.` : undefined;
+      if (opts.specialty && clause.cap !== undefined && !clause.capPerYear) {
+        return { share: { kind: 'specialty', rate, maxPerFill: clause.cap, afterDeductible: applies }, confidence: minNote ? 'low' : 'high', ...(minNote ? { note: minNote } : {}) };
       }
-      const capNote = clause.cap !== undefined ? `The SBC caps this at $${clause.cap}; the cap is not modeled for this service.` : undefined;
-      if (applies) return { share: { kind: 'coinsurance', rate }, confidence: capNote ? 'low' : 'high', note: capNote };
+      const capNote =
+        clause.cap === undefined
+          ? undefined
+          : clause.capPerYear
+            ? `The SBC caps this at ${usd(clause.cap)} per year; the yearly cap is not modeled.`
+            : `The SBC caps this at ${usd(clause.cap)}; the cap is not modeled for this service.`;
+      const extra = [capNote, minNote].filter(Boolean) as string[];
+      const confidence = extra.length ? 'low' : 'high';
+      if (applies) return { share: { kind: 'coinsurance', rate }, confidence, ...(extra.length ? { note: extra.join(' ') } : {}) };
       return {
         share: { kind: 'copayPlusCoinsurance', copay: 0, rate },
-        confidence: capNote ? 'low' : 'high',
-        note: ['Coinsurance with no deductible: modeled as a $0 copay plus coinsurance.', capNote].filter(Boolean).join(' '),
+        confidence,
+        note: ['Coinsurance with no deductible: modeled as a $0 copay plus coinsurance.', ...extra].join(' '),
       };
     }
   }
@@ -365,5 +416,7 @@ export function describeShareBrief(s: CostShare | null): string {
       return `$${s.amount}/day up to ${s.maxDays} days${s.perYear ? ' per year' : ' per stay'}`;
     case 'specialty':
       return `${Math.round(s.rate * 100)}% up to $${s.maxPerFill}/fill${s.afterDeductible ? ' after deductible' : ''}`;
+    case 'notCovered':
+      return 'not covered (you pay the full price, outside the out-of-pocket limit)';
   }
 }

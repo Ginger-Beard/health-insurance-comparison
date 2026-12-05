@@ -14,6 +14,7 @@ import type { SbcExample } from './parse';
 import { calculatePlanCostFromBills } from '../calculator';
 import type { Bill, CalcOptions } from '../calculator';
 import type { CostShare, PlanDoc, ServiceKey } from '../schema';
+import { limitEnteredFor } from '../planInputs';
 
 export interface CoverageExampleSpec {
   key: SbcExample['key'];
@@ -130,12 +131,14 @@ export function compareExample(
  * "Other coinsurance" after the deductible (20% when none is printed).
  */
 export const EXAMPLE_BILLS: Record<SbcExample['key'], { bills: Bill[]; other: number; services: ServiceKey[] }> = {
-  // Prenatal visits (no charge, preventive) $1,000; delivery stay (2 nights) $10,000; anesthesia
-  // (specialist) $900; ultrasounds and blood work 4 x $200.
+  // Prenatal visits $1,000 (no charge as preventive care, or the plan's pregnancy office-visit row
+  // when it has one); delivery stay (2 nights) $10,000 (on a plan with pregnancy rows: split into
+  // its facility and professional rows, see `splitDelivery`); anesthesia (specialist) $900;
+  // ultrasounds and blood work 4 x $200.
   baby: {
     bills: [
-      { service: 'preventive', quantity: 1, allowedTotal: 1000, label: 'Prenatal visits' },
-      { service: 'inpatient', quantity: 1, allowedTotal: 10000, nights: 2, category: 'maternity', label: 'Childbirth stay' },
+      { service: 'preventive', quantity: 1, allowedTotal: 1000, label: 'Prenatal visits', category: 'maternity', maternity: 'prenatal' },
+      { service: 'inpatient', quantity: 1, allowedTotal: 10000, nights: 2, category: 'maternity', label: 'Childbirth stay', maternity: 'delivery' },
       { service: 'specialist', quantity: 1, allowedTotal: 900, label: 'Specialist (anesthesia)' },
       { service: 'labXray', quantity: 4, allowedTotal: 800, label: 'Ultrasounds and blood work' },
     ],
@@ -204,6 +207,10 @@ const dollarsText = (n: number) => `$${Math.round(Math.abs(n)).toLocaleString('e
  */
 export function checkCoverageExamples(plan: PlanDoc, examples: readonly SbcExample[], options: Partial<CalcOptions> = {}): ExampleCheck {
   const comparisons: CheckedExample[] = [];
+  // Without the individual deductible and maximum the examples cannot be repriced (a limit not read is not $0).
+  if (examples.length && !(limitEnteredFor(plan, 'deductibleIndividual') && limitEnteredFor(plan, 'oopMaxIndividual'))) {
+    return { comparisons, worst: null, allWithin: false, line: 'The SBC’s coverage examples were not checked: the plan’s deductible or out-of-pocket maximum could not be read.' };
+  }
   for (const ex of examples) {
     const spec = EXAMPLE_BILLS[ex.key];
     if (!spec || !Number.isFinite(ex.youPay) || !Number.isFinite(ex.totalCost) || ex.totalCost <= 0) continue;

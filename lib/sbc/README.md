@@ -47,7 +47,7 @@ PDF bytes ──extract.ts──▶ SbcPage[]       text runs with x/y/width + h
 
 ## Cell grammar
 
-A "What You Will Pay" cell is a list of **clauses**. A clause starts at `$N…`, `N%…`, `No charge`, `Not covered`, `Covered in full` or `nothing`. An amount does not start a new clause when it comes right after `not more than`, `up to`, `maximum`, and similar cap words (`20% coinsurance but not more than $250/prescription`), or when it is a percentage after `plus`, `+`, `and` or `then` that follows a copay (`$150 copay/visit, plus 20% coinsurance`). A capitalised label ending in `:` before an amount (`Tier 2 provider:`, `Mail order:`) belongs to the next clause.
+A "What You Will Pay" cell is a list of **clauses**. A clause starts at `$N…`, `N%…`, `No charge`, `Not covered`, `Covered in full` or `nothing`. An amount does not start a new clause when it comes right after `not more than`, `up to`, `maximum`, and similar cap words (`20% coinsurance but not more than $250/prescription`), when it is followed by `maximum`/`minimum` (`20% coinsurance, $1,500 maximum per calendar year`), or when it is a percentage after `plus`, `+`, `and` or `then` that follows a copay (`$150 copay/visit, plus 20% coinsurance`; `$0 copay/visit, plus 20% coinsurance` is plain 20% coinsurance). A capitalised label ending in `:` before an amount (`Tier 2 provider:`, `Mail order:`) belongs to the next clause.
 
 Each clause has a cost and a **qualifier**: the rest of the clause, in lower case, such as `office visit`, `mdlive visit`, `tier 1 visit`, `prescription (retail 30 days)` or `at an outpatient facility`. The qualifier decides which clause feeds which field:
 
@@ -57,14 +57,14 @@ Each clause has a cost and a **qualifier**: the rest of the clause, in lower cas
 | `tier 1`, `preferred provider`… (but not `non-tier 1`, `tier 2`) | `tier1.pcp` / `tier1.specialist` |
 | `90`, `mail`, `home delivery` (drug rows) | `mailOrder.*` |
 | `chiropractic` (rehabilitation cell) | `services.chiroAcupuncture` |
-| `office` (mental health cell) | `services.mentalHealth` |
+| `office` (mental health cell) | `services.mentalHealth`; a different clause for other outpatient services becomes a plan note ("Other outpatient mental health services: 20% after deductible; this estimate prices counselling visits at the office-visit rule"), not a review item |
 
 **Does the deductible apply?** These are checked in order, first match wins:
 
 1. A marker in the clause itself: `after deductible`, `subject to deductible` → applies. `deductible waived`, `deductible does not apply`, `no deductible` → does not apply.
 2. A footnote line such as `**Deductible does not apply` covers only the clauses marked `**`.
 3. A line that is nothing but a marker (`Deductible does not apply`) covers the whole cell. A marker found only in the limitations column is applied with a warning.
-4. The service is named in "Are there services covered before you meet your deductible?" → does not apply. Preventive (or maintenance) *drugs/medications* in that list set `plan.preventiveRxBeforeDeductible` (a confident field with the answer as its source, plus a note); the drug rows themselves are unchanged.
+4. The service is named in "Are there services covered before you meet your deductible?" → does not apply. Drug wordings cover their own tiers only (`rxListing`): generic → generic; "preferred brand" (not "non-preferred") → preferred; "non-preferred" → non-preferred; "brand" alone → preferred and non-preferred; specialty → specialty; "Tier N" → the row the plan names Tier N (else a review item, nothing waived); only a bare "drugs" / "prescription drugs" → every tier; any other drug wording → a review item, nothing waived. Preventive (or maintenance) *drugs/medications* in that list set `plan.preventiveRxBeforeDeductible` (a confident field with the answer as its source, plus a note); the drug rows themselves are unchanged. Physician/surgeon rows use their service's listing (outpatient surgery, hospital stay, emergency room). The pregnancy office-visit row counts as listed when the list names preventive care or office visits; the childbirth rows follow the hospital stay's listing.
 5. Otherwise it applies, because the table header says: "All copayment and coinsurance costs shown in this chart are after your deductible has been met, if a deductible applies."
 
 **Mapping to `CostShare`:**
@@ -77,7 +77,9 @@ Each clause has a cost and a **qualifier**: the rest of the clause, in lower cas
 | `X% … not more than $M` on the specialty drug row | `specialty` afterDeductible true | `specialty` afterDeductible false |
 | `$C copay plus X%` | `copayPlusCoinsurance`, low confidence | `copayPlusCoinsurance` |
 | `$D/day for N days [per year]` | `perDayCopay`, low confidence | `perDayCopay` (`perYear` from "per year") |
-| `Not covered` | `coinsurance` rate 1, needs review | same |
+| `$C copay for the first N visits, then X%` | `copayAfterDeductible`, low confidence, note naming the other clause | `copay`, same |
+| `X% … up to $M per year`, `X% …, minimum $M` | `coinsurance`, low confidence (cap/minimum in a note; never `maxPerFill`) | `copayPlusCoinsurance` copay 0, same |
+| `Not covered` | `notCovered` (full price, outside the deductible and every cap): confident when "What is not included in the out-of-pocket limit?" lists care the plan doesn't cover, else a review item | same |
 
 Wording is normalised first: `copayment`/`co-pay` become `copay`, `co-insurance` becomes `coinsurance`, and words split by a hyphen at a line break are rejoined.
 
@@ -85,7 +87,7 @@ Wording is normalised first: `copayment`/`co-pay` become `copay`, `co-insurance`
 
 `classifyRow` in `parse.ts` is an ordered rule list over the event and service text. Pregnancy and mental-health events are checked first, then drugs, then the rest:
 
-`Primary care visit` → pcp · `Specialist visit` → specialist · `Diagnostic test (x-ray, blood work)` → labXray and echo · `Imaging` → imaging · drug rows by name (`generic`, `preferred brand`, `non-preferred`, `specialty`, or `Tier 1–4` alone, which gets low confidence) · `Facility fee` under "outpatient surgery" → outpatientSurgery · `Emergency room care` → emergencyRoom · `Urgent care` → urgentCare · `Facility fee` under "hospital stay" → inpatient · mental-health `Outpatient services` → mentalHealth · `Rehabilitation services` → physicalTherapy (plus chiro from its clause) · `Chiropractic`/`Acupuncture` row → chiroAcupuncture.
+`If you are pregnant` rows → `plan.maternity` (`Office visits` → officeVisits, `Childbirth/delivery professional services` → deliveryProfessional, `Childbirth/delivery facility services` → deliveryFacility; a row the SBC leaves out takes the calculator's usual rule with a review item) · `Primary care visit` → pcp · `Specialist visit` → specialist · `Diagnostic test (x-ray, blood work)` → labXray and echo · `Imaging` → imaging · drug rows by name (`generic`, `preferred brand`, `non-preferred`, `specialty`, or `Tier 1–4` alone, which gets low confidence) · `Facility fee` under "outpatient surgery" → outpatientSurgery · `Emergency room care` → emergencyRoom · `Urgent care` → urgentCare · `Facility fee` under "hospital stay" → inpatient · mental-health `Outpatient services` → mentalHealth · `Rehabilitation services` → physicalTherapy (plus chiro from its clause) · `Chiropractic`/`Acupuncture` row → chiroAcupuncture.
 
 All other rows are listed in `unmatchedRows`. Physician and surgeon fee rows also add a plan note when their cost differs from the facility fee. Example: the facility charges a copay, but the doctor is "No charge" after the deductible.
 
@@ -125,6 +127,12 @@ Filled alongside the plan, never used by the calculator (shown in "About this es
 | `limits` | `limitSentences` of the limitations column of modeled, non-drug rows |
 | `excludedServices`, `otherCoveredServices` | the bulleted lists after the table (`layout.ts` `bulletList`: column-aware, wrapped items rejoined); plain-text fixtures use `=== EXCLUDED` and `=== OTHER_COVERED` |
 | `examples` | the coverage examples' total and "you pay" |
+
+## Page-1 questions
+
+* **Deductible and out-of-pocket limit.** The limit is read from the question naming the "out-of-pocket limit" or "out-of-pocket maximum", never from "What is not included in the out-of-pocket limit?" (whatever the order); when several questions match, the one whose answer carries dollar amounts wins. A deductible or limit that cannot be read (no question, or no amount in the answer; "no limit" for the out-of-pocket limit) is **not entered**: stored as 0 with `plan.limitsEntered[key] = false` and a review item, and the app compares nothing until it is entered. A read $0 deductible is entered. The coverage-example check is skipped while the individual deductible or limit is not entered.
+* **What is not included in the out-of-pocket limit?** Split into `plan.sbc.notInOopLimit`; when it lists care the plan doesn't cover (`listsUncoveredCare`), "Not covered" rows become `notCovered` silently, else each such row gets a review item.
+* **Mail order without a printed amount.** Three retail fills: a copay (or copay after the deductible) times 3; copay plus coinsurance gets three copays and the same coinsurance. Flagged for review.
 
 ## Known limits
 

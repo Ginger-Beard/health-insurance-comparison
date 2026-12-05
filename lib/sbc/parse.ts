@@ -5,7 +5,7 @@
 // Every value written into the plan is recorded in `fields` with the text it came from;
 // anything a rule did not match, or matched only by inference, is listed in `needsReview`.
 
-import type { CostShare, CoverageTier, PlanDoc, RxMailKey, SbcDetails, SbcRow, ServiceKey } from '../schema';
+import type { CostShare, CoverageTier, LimitKey, MaternityShares, PlanDoc, RxMailKey, SbcDetails, SbcRow, ServiceKey } from '../schema';
 import {
   deductibleApplies,
   describeShareBrief,
@@ -100,6 +100,12 @@ export const SERVICE_LABELS: Record<ServiceKey, string> = {
   rxPreferred: 'Preferred brand drugs',
   rxNonPreferred: 'Non-preferred brand drugs',
   rxSpecialty: 'Specialty drugs',
+};
+
+const MATERNITY_LABELS: Record<keyof MaternityShares, string> = {
+  officeVisits: 'Pregnancy: office visits',
+  deliveryFacility: 'Childbirth: facility services',
+  deliveryProfessional: 'Childbirth: professional services',
 };
 
 const flat = (s: string) =>
@@ -212,14 +218,63 @@ function accumulationOf(raw: string): 'embedded' | 'aggregate' | null {
   return null;
 }
 
+/** What a drug wording in the page-1 list waives the deductible for. */
+export type RxListing = { keys: ServiceKey[] } | { tier: number } | { unclear: true };
+
+/**
+ * One drug item of "services covered before you meet your deductible", mapped to its own tiers
+ * only: generic -> generic; "preferred brand" (without "non") -> preferred; "non-preferred" ->
+ * non-preferred; "brand" alone -> preferred and non-preferred; specialty -> specialty; "Tier N" ->
+ * that tier (resolved against the plan's drug rows by the caller); a bare "drugs" / "prescription
+ * drugs" -> every tier; any other wording -> unclear (a review item).
+ */
+export function rxListing(item: string): RxListing {
+  // Keep the drug phrase only: "prescription drugs and preventive care are covered ..." -> "prescription drugs".
+  const it = item
+    .toLowerCase()
+    .replace(/\bin-?\s*network\b/g, ' ')
+    .replace(/\s+(?:are|is)\s+covered\b.*$/, '')
+    .split(/\s+(?:and|&)\s+/)
+    .filter((part) => /drug|medication|prescription|\brx\b|pharmacy|generic|brand|preferred|specialty|tier/.test(part) || !/\b(?:care|visits?|services?|screenings?|immunizations?|tests?|exams?)\b/.test(part))
+    .join(' and ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const tier = /\btier\s*(\d)\b/.exec(it);
+  if (tier) return { tier: parseInt(tier[1], 10) };
+  if (/^(?:all\s+)?(?:covered\s+)?(?:outpatient\s+)?(?:prescription\s+|rx\s+)?(?:drugs?|medications?|prescriptions?|rx|pharmacy)(?:\s+(?:coverage|benefits?|drug coverage))?$/.test(it)) {
+    return { keys: ['rxGeneric', 'rxPreferred', 'rxNonPreferred', 'rxSpecialty'] };
+  }
+  const keys: ServiceKey[] = [];
+  const t2 = it.replace(/non-?\s*preferred(?:\s+brand(?:[- ]name)?)?/g, ' NONPREF ');
+  if (/generic/.test(t2)) keys.push('rxGeneric');
+  const pref = /\bpreferred\b/.test(t2);
+  const nonPref = /NONPREF/.test(t2);
+  if (pref) keys.push('rxPreferred');
+  if (nonPref) keys.push('rxNonPreferred');
+  if (!pref && !nonPref && /\bbrand(?:[- ]name)?\b/.test(t2)) keys.push('rxPreferred', 'rxNonPreferred');
+  if (/specialty/.test(t2)) keys.push('rxSpecialty');
+  return keys.length ? { keys } : { unclear: true };
+}
+
 /** Services named in "Are there services covered before you meet your deductible?". */
-function preDeductibleServices(answer: string): { keys: Set<ServiceKey>; notes: string[]; unknown: string[]; preventiveRx: string | null } {
+function preDeductibleServices(answer: string): {
+  keys: Set<ServiceKey>;
+  notes: string[];
+  unknown: string[];
+  preventiveRx: string | null;
+  /** Preventive care is in the list (prenatal office visits are preventive care). */
+  preventiveCare: boolean;
+  /** Drug items to resolve or review: "Tier N" and wordings no rule maps to a tier. */
+  rxPending: { raw: string; listing: RxListing }[];
+} {
   const keys = new Set<ServiceKey>();
   const notes: string[] = [];
   const unknown: string[] = [];
+  const rxPending: { raw: string; listing: RxListing }[] = [];
   let preventiveRx: string | null = null;
+  let preventiveCare = false;
   const t = flat(answer);
-  if (!t || /^no\b/i.test(t)) return { keys, notes, unknown, preventiveRx };
+  if (!t || /^no\b/i.test(t)) return { keys, notes, unknown, preventiveRx, preventiveCare, rxPending };
   const body = t.replace(/^yes[.,:;]?\s*/i, '');
   const items = body
     .split(/,|;|\.\s/)
@@ -251,18 +306,27 @@ function preDeductibleServices(answer: string): { keys: Set<ServiceKey>; notes: 
     m(/outpatient (?:hospital|surgery|facility)|ambulatory surg/, 'outpatientSurgery');
     if (/(prescription|drugs?|\brx\b|pharmacy)/.test(it)) {
       matched = true;
-      if (/generic/.test(it) && !/brand/.test(it)) add('rxGeneric');
-      else if (/specialty/.test(it)) add('rxSpecialty');
-      else add('rxGeneric', 'rxPreferred', 'rxNonPreferred', 'rxSpecialty');
+      const listing = rxListing(raw);
+      if ('keys' in listing) add(...listing.keys);
+      else rxPending.push({ raw, listing });
     }
     m(/\blab|diagnostic|x-?ray|blood work/, 'labXray', 'echo');
     m(/imaging|\bmri\b|\bct\b|\bpet\b/, 'imaging');
     m(/mental|behavioral/, 'mentalHealth');
     m(/physical therapy|rehabilitation|therapy services/, 'physicalTherapy');
     m(/chiropractic|acupuncture/, 'chiroAcupuncture');
+    if (/preventive|preventative|well(?:ness)? (?:care|visit)/.test(it)) preventiveCare = true;
     if (!matched && !/preventive|preventative|immuniz|screening|well(?:ness)? (?:care|visit)/.test(it)) unknown.push(raw);
   }
-  return { keys, notes, unknown, preventiveRx };
+  return { keys, notes, unknown, preventiveRx, preventiveCare, rxPending };
+}
+
+/**
+ * True when the answer to "What is not included in the out-of-pocket limit?" lists care the plan
+ * does not cover (the standard wording: "health care this plan doesn't cover").
+ */
+export function listsUncoveredCare(items: readonly string[]): boolean {
+  return items.some((x) => /(?:care|services?|treatments?|charges?|expenses?|items?)\s+(?:that\s+)?(?:this|the|your)\s+plan\s+(?:doesn'?t|does not|won'?t|will not)\s+cover|non-?\s*covered|not\s+covered|excluded\s+services|services?\s+(?:that\s+are\s+)?excluded/i.test(x.replace(/[’‘]/g, "'")));
 }
 
 // ---------------------------------------------------------------------------
@@ -403,6 +467,7 @@ function mode(xs: number[]): number | undefined {
 
 type RowRole =
   | { key: ServiceKey; mail?: boolean; tierNumberOnly?: boolean }
+  | { role: 'maternity'; which: keyof MaternityShares }
   | { role: 'preventive' | 'surgeonOutpatient' | 'surgeonInpatient' | 'surgeonEmergency' | 'other' };
 
 function classifyRow(row: SbcServiceRow, rxSeen: Set<string>): RowRole {
@@ -411,7 +476,14 @@ function classifyRow(row: SbcServiceRow, rxSeen: Set<string>): RowRole {
   const both = ev + ' | ' + sv;
   const isDrugRow = /drug|prescription|pharmacy|formulary|\brx\b/.test(both) || /^tier\s*\d/.test(sv);
   if (/preventive|screening|immunization/.test(sv)) return { role: 'preventive' };
-  if (/pregnan|childbirth|maternity|delivery/.test(both) && !isDrugRow) return { role: 'other' };
+  if (/pregnan|childbirth|maternity|delivery/.test(both) && !isDrugRow) {
+    // The SBC's own pregnancy rows ("If you are pregnant": office visits; childbirth/delivery
+    // professional services; childbirth/delivery facility services).
+    if (/professional|physician|doctor|surgeon/.test(sv)) return { role: 'maternity', which: 'deliveryProfessional' };
+    if (/facility|hospital/.test(sv)) return { role: 'maternity', which: 'deliveryFacility' };
+    if (/office|prenatal|visit/.test(sv)) return { role: 'maternity', which: 'officeVisits' };
+    return { role: 'other' };
+  }
   if (/mental|behavioral|substance/.test(ev)) {
     if (/inpatient/.test(sv)) return { role: 'other' };
     if (/outpatient|office/.test(sv)) return { key: 'mentalHealth' };
@@ -553,34 +625,51 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
     needsReview.push({ path, label, reason, ...(sourceText !== undefined ? { sourceText } : {}) });
 
   const q = (rx: RegExp) => doc.questions.find((x) => rx.test(x.question));
+  /** Among the questions a pattern matches, the one whose answer carries dollar amounts (else the first). */
+  const qWithAmounts = (match: (question: string) => boolean) => {
+    const all = doc.questions.filter((x) => match(flat(x.question)));
+    return all.find((x) => /\$\s?\d/.test(inNetworkPart(x.answer))) ?? all[0];
+  };
 
   // --- Deductible and out-of-pocket limit -----------------------------------------------
-  const dq = q(/overall deductible/i);
-  const oq = q(/out-of-pocket limit for|out-of-pocket maximum for|out-of-pocket limit\?/i) || q(/out-of-pocket (?:limit|maximum)(?!.*not included)/i);
+  // "What is not included in the out-of-pocket limit?" is never the limit itself, whatever order
+  // the questions come in; "out-of-pocket maximum" wording is accepted as well as "limit".
+  const RX_OOP_WORDS = /out[- ]of[- ]pocket\s+(?:limit|maximum|max)\b/i;
+  const RX_NOT_INCLUDED = /not\s+included|not\s+count|doesn'?t\s+count|don'?t\s+count|excluded\s+from|not\s+part\s+of|what\s+(?:isn'?t|is\s+not)\b/i;
+  const dq =
+    qWithAmounts((x) => /overall deductible/i.test(x)) ??
+    qWithAmounts((x) => /\bdeductible\b/i.test(x) && !/other deductibles|specific services|before you meet|covered before/i.test(x));
+  const oq = qWithAmounts((x) => RX_OOP_WORDS.test(x) && !RX_NOT_INCLUDED.test(x.replace(/[’‘]/g, "'")));
   const ded = dq ? parseIndividualFamily(dq.answer) : null;
   const oop = oq ? parseIndividualFamily(oq.answer) : null;
 
-  const numberField = (path: keyof PlanDoc, label: string, v: number | undefined, src: string, ambiguous: boolean, fallback: number, fallbackWhy: string) => {
+  // A limit that could not be read is "not entered" (stored as 0, never priced): the comparison asks
+  // for it instead of pricing covered care against a $0 limit.
+  const limitsEntered: Record<LimitKey, boolean> = { deductibleIndividual: true, deductibleFamily: true, oopMaxIndividual: true, oopMaxFamily: true };
+  const numberField = (path: LimitKey, label: string, v: number | undefined, src: string, ambiguous: boolean, missingWhy: string) => {
     if (v === undefined || isNaN(v)) {
-      review(path, label, fallbackWhy, src || undefined);
-      return fallback;
+      review(path, label, `${missingWhy} Not entered: the plans are compared once you enter it.`, src || undefined);
+      limitsEntered[path] = false;
+      return 0;
     }
     field(path, label, v, src, ambiguous ? 'low' : 'high', ambiguous ? 'More than one amount found (network tiers?); the first in-network one was used.' : undefined);
     return v;
   };
-  const dedInd = numberField('deductibleIndividual', 'Deductible (individual)', ded?.individual, dq ? flat(dq.answer) : '', !!ded?.ambiguous, 0, dq ? 'Could not read the individual deductible.' : 'No "What is the overall deductible?" answer found.');
+  const dedInd = numberField('deductibleIndividual', 'Deductible (individual)', ded?.individual, dq ? flat(dq.answer) : '', !!ded?.ambiguous, dq ? 'Could not read the individual deductible.' : 'No "What is the overall deductible?" answer found.');
   let dedFam: number;
   if (ded && ded.family === undefined && ded.individual !== undefined) {
     dedFam = ded.individual === 0 ? 0 : ded.individual * 2;
     if (ded.individual === 0) field('deductibleFamily', 'Deductible (family)', 0, flat(dq!.answer), 'high');
     else review('deductibleFamily', 'Deductible (family)', `No family amount found; set to 2 × individual ($${dedFam}).`, flat(dq!.answer));
-  } else dedFam = numberField('deductibleFamily', 'Deductible (family)', ded?.family, dq ? flat(dq.answer) : '', !!ded?.ambiguous, dedInd * 2, 'Could not read the family deductible.');
-  const oopInd = numberField('oopMaxIndividual', 'Out-of-pocket limit (individual)', oop?.individual, oq ? flat(oq.answer) : '', !!oop?.ambiguous, 0, oq ? 'Could not read the individual out-of-pocket limit.' : 'No out-of-pocket limit answer found.');
+  } else dedFam = numberField('deductibleFamily', 'Deductible (family)', ded?.family, dq ? flat(dq.answer) : '', !!ded?.ambiguous, 'Could not read the family deductible.');
+  // "No out-of-pocket limit" is not a $0 limit: it is treated as not read.
+  const oopRead = (v: number | undefined) => (v === 0 ? undefined : v);
+  const oopInd = numberField('oopMaxIndividual', 'Out-of-pocket limit (individual)', oopRead(oop?.individual), oq ? flat(oq.answer) : '', !!oop?.ambiguous, oq ? 'Could not read the individual out-of-pocket limit.' : 'No out-of-pocket limit answer found.');
   let oopFam: number;
-  if (oop && oop.family === undefined && oop.individual !== undefined) {
-    oopFam = oop.individual * 2;
+  if (oop && oop.family === undefined && oopRead(oop.individual) !== undefined) {
+    oopFam = oop.individual! * 2;
     review('oopMaxFamily', 'Out-of-pocket limit (family)', `No family amount found; set to 2 × individual ($${oopFam}).`, flat(oq!.answer));
-  } else oopFam = numberField('oopMaxFamily', 'Out-of-pocket limit (family)', oop?.family, oq ? flat(oq.answer) : '', !!oop?.ambiguous, oopInd * 2, 'Could not read the family out-of-pocket limit.');
+  } else oopFam = numberField('oopMaxFamily', 'Out-of-pocket limit (family)', oopRead(oop?.family), oq ? flat(oq.answer) : '', !!oop?.ambiguous, 'Could not read the family out-of-pocket limit.');
   if (oq && /not include|separate|medical only|does not include (?:pharmacy|prescription)/i.test(flat(oq.answer)) && /pharmacy|prescription|drug/i.test(flat(oq.answer)) && !/combined/i.test(flat(oq.answer))) {
     warnings.push('The out-of-pocket limit may be separate for medical and pharmacy; the calculator uses one combined limit.');
   }
@@ -614,6 +703,37 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
   if (pre.preventiveRx) field('preventiveRxBeforeDeductible', 'Preventive medicines before the deductible', true, flat(pq!.answer), 'high');
   for (const u of pre.unknown) warnings.push(`"Services covered before the deductible" lists "${u}", which no rule understood.`);
   if (!pq) warnings.push('No "Are there services covered before you meet your deductible?" answer found; cells without a deductible marker are treated as subject to the deductible.');
+  // Drug wordings that need the plan's own tiers ("Tier 2 drugs") or that no rule maps to a tier.
+  {
+    const DEFAULT_TIER: Record<number, ServiceKey> = { 1: 'rxGeneric', 2: 'rxPreferred', 3: 'rxNonPreferred', 4: 'rxSpecialty' };
+    const tierKeys: Record<number, ServiceKey> = {};
+    const seen = new Set<string>();
+    for (const row of doc.services) {
+      const m = /tier\s*(\d)/i.exec(flat(row.service));
+      const role = classifyRow(row, seen);
+      if (m && 'key' in role && role.key.indexOf('rx') === 0 && !role.mail) tierKeys[parseInt(m[1], 10)] = role.key;
+    }
+    for (const p of pre.rxPending) {
+      if ('tier' in p.listing && tierKeys[p.listing.tier]) {
+        pre.keys.add(tierKeys[p.listing.tier]);
+        continue;
+      }
+      const guess = 'tier' in p.listing ? DEFAULT_TIER[p.listing.tier] ?? 'rxGeneric' : 'rxGeneric';
+      const why =
+        'tier' in p.listing
+          ? `"Services covered before the deductible" lists "${p.raw}", but the drug rows do not say which tier is which. The drug rows were left as their cells say; check whether this one is covered before the deductible.`
+          : `"Services covered before the deductible" lists "${p.raw}", which does not say which drug tier it means. The drug rows were left as their cells say; check whether this one is covered before the deductible.`;
+      review(`services.${guess}`, SERVICE_LABELS[guess], why, flat(pq!.answer));
+    }
+  }
+  // "What is not included in the out-of-pocket limit?": care the plan does not cover is outside the
+  // limit when the answer says so (the standard wording); otherwise not-covered rows are reviewed.
+  const nq = doc.questions.find((x) => RX_NOT_INCLUDED.test(flat(x.question).replace(/[’‘]/g, "'")) && /out[- ]of[- ]pocket/i.test(x.question));
+  const notInOop = nq ? splitSbcList(nq.answer) : null;
+  const uncoveredOutsideLimit = notInOop ? listsUncoveredCare(notInOop) : false;
+  const notCoveredReview = notInOop
+    ? 'The SBC says this is not covered, but its list of what does not count toward the out-of-pocket limit does not mention care the plan doesn’t cover. Modeled as not covered (you pay the full price, outside the limit); if the plan counts it toward the limit, choose “% after deductible” at 100%.'
+    : 'The SBC says this is not covered, and no answer to “What is not included in the out-of-pocket limit?” was found. Modeled as not covered (you pay the full price, outside the limit).';
 
   // --- Fallback share --------------------------------------------------------------------
   let fallback: CostShare = { kind: 'coinsurance', rate: 0.2 };
@@ -651,13 +771,12 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
     done.add('services.' + key);
     const path = `services.${key}`;
     if (pick && pick.clause.kind === 'notCovered') {
-      services[key] = { kind: 'coinsurance', rate: 1 };
-      review(
-        path,
-        SERVICE_LABELS[key],
-        'The SBC says this is not covered. Modeled as 100% coinsurance (you pay the full price), but the calculator still counts it toward the deductible and out-of-pocket limit.',
-        src
-      );
+      services[key] = { kind: 'notCovered' };
+      if (uncoveredOutsideLimit) field(path, SERVICE_LABELS[key], services[key], src, 'high', 'Not covered: you pay the full price, outside the deductible and the out-of-pocket limit (the SBC says care the plan doesn’t cover does not count toward the limit).');
+      else {
+        fields.push({ path, label: SERVICE_LABELS[key], value: services[key], sourceText: src, confidence: 'low', note: notCoveredReview });
+        review(path, SERVICE_LABELS[key], notCoveredReview, src);
+      }
       return;
     }
     if (!pick || !pick.result.share) {
@@ -683,10 +802,42 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
     return { pick, disagree };
   };
 
+  const maternity: Partial<MaternityShares> = {};
+  const maternityPresent = new Set<keyof MaternityShares>();
   for (const row of doc.services) {
     const role = classifyRow(row, rxSeen);
     const src = flat(row.inNetwork);
     const label = flat(row.service) || flat(row.event);
+    if ('role' in role && role.role === 'maternity') {
+      const which = role.which;
+      if (maternityPresent.has(which)) continue;
+      maternityPresent.add(which);
+      const path = `maternity.${which}`;
+      const mlabel = MATERNITY_LABELS[which];
+      const cell = parseCell(row.inNetwork);
+      // Prenatal office visits are preventive care: covered before the deductible when the page-1
+      // list names preventive care or office visits; the delivery rows follow the hospital stay's listing.
+      const listed = which === 'officeVisits' ? pre.preventiveCare || pre.keys.has('specialist') || pre.keys.has('pcp') : pre.keys.has('inpatient');
+      const picks: Pick[] = cell.clauses.map((clause) => {
+        const d = deductibleApplies(clause, cell, listed);
+        return { clause, applies: d.applies, source: d.source, result: toCostShare(clause, d.applies) };
+      });
+      const { pick, disagree } = choose(picks.filter((p) => !RX_TELE.test(p.clause.qualifier)), which === 'officeVisits' ? /office|prenatal|visit/ : undefined);
+      if (!pick || !pick.result.share) {
+        review(path, mlabel, 'The in-network cell did not match the cell grammar; the hospital-stay rule is used for now.', src || undefined);
+        maternityPresent.delete(which);
+        continue;
+      }
+      maternity[which] = pick.result.share;
+      if (pick.result.share.kind === 'notCovered' && !uncoveredOutsideLimit) {
+        fields.push({ path, label: mlabel, value: pick.result.share, sourceText: src, confidence: 'low', note: notCoveredReview });
+        review(path, mlabel, notCoveredReview, src);
+      } else {
+        const note = [pick.result.note, disagree ? 'The cell lists different amounts; the first was used.' : undefined, pick.source === 'list' ? 'No marker in the cell; the deductible does not apply because the page-1 list covers it before the deductible.' : undefined].filter(Boolean).join(' ');
+        field(path, mlabel, pick.result.share, src, disagree || pick.result.confidence === 'low' ? 'low' : 'high', note || undefined);
+      }
+      continue;
+    }
     if (!('key' in role)) {
       if (role.role === 'surgeonOutpatient' || role.role === 'surgeonInpatient' || role.role === 'surgeonEmergency') surgeonRows.push({ which: role.role, row });
       unmatchedRows.push({ label: [flat(row.event), label].filter(Boolean).join(' — '), sourceText: src });
@@ -772,7 +923,16 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
     }
     if (key === 'mentalHealth') {
       const { pick, disagree } = choose(picks, /office/);
-      setService('mentalHealth', pick, src, disagree && !/office/.test(pick ? pick.clause.qualifier : '') ? 'The cell lists different amounts; the first was used.' : undefined, disagree && !/office/.test(pick ? pick.clause.qualifier : ''));
+      const office = !!pick && /office/.test(pick.clause.qualifier);
+      setService('mentalHealth', pick, src, disagree && !office ? 'The cell lists different amounts; the first was used.' : undefined, disagree && !office);
+      // The estimate's mental-health bills are counselling visits, so the office clause is the right
+      // rule; the other clause is recorded as a plan note, not a review item.
+      if (office && disagree) {
+        for (const other of picks.filter((p) => p !== pick && !sameShare(p.result.share, pick!.result.share))) {
+          const what = other.clause.qualifier ? other.clause.qualifier.replace(/^other\s+/, '').replace(/\s*services?$/, '') : 'other outpatient';
+          notes.push(`Other ${/mental|behavio/.test(what) ? what : `${what} mental health`} services: ${describeShareBrief(other.result.share)}; this estimate prices counselling visits at the office-visit rule.`);
+        }
+      }
       continue;
     }
     if (key === 'imaging') {
@@ -850,6 +1010,8 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
       let guess: CostShare = retail;
       if (retail.kind === 'copay') guess = { kind: 'copay', amount: retail.amount * 3 };
       else if (retail.kind === 'copayAfterDeductible') guess = { kind: 'copayAfterDeductible', amount: retail.amount * 3 };
+      // Copay plus coinsurance: three copays per 90-day fill; the coinsurance applies to the whole fill as before.
+      else if (retail.kind === 'copayPlusCoinsurance') guess = { kind: 'copayPlusCoinsurance', copay: retail.copay * 3, rate: retail.rate };
       mailOrder[k] = guess;
       review(`mailOrder.${k}`, `${SERVICE_LABELS[k]} (90-day mail)`, 'No 90-day / mail-order amount found; set to three retail fills (no mail discount).');
     }
@@ -867,7 +1029,7 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
   const doctorSources = [
     ...surgeonRows.map((s) => {
       const cellParsed = parseCell(s.row.inNetwork);
-      return { key: whichOf[s.which].key, words: whichOf[s.which].words, pick: evalCell(cellParsed, null)[0] as Pick | undefined, src: flat(s.row.inNetwork) };
+      return { key: whichOf[s.which].key, words: whichOf[s.which].words, pick: evalCell(cellParsed, whichOf[s.which].key)[0] as Pick | undefined, src: flat(s.row.inNetwork) };
     }),
     ...doctorClauses.map((d) => ({ key: d.key, words: whichOf[d.key === 'emergencyRoom' ? 'surgeonEmergency' : d.key === 'inpatient' ? 'surgeonInpatient' : 'surgeonOutpatient'].words, pick: d.pick as Pick | undefined, src: d.src })),
   ];
@@ -895,6 +1057,27 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
         `Physician/surgeon fees for ${d.words}: the SBC says "${d.src}" (${describeShareBrief(share)}), which differs from the facility fee (${describeShareBrief(facility)}). The calculator models the facility fee only.`
       );
     }
+  }
+
+  // --- The SBC's own pregnancy rows ----------------------------------------------------------
+  // Any of the three rows present: the block is filled, rows the SBC does not print taking the
+  // calculator's usual rule (free prenatal visits, the hospital stay's rule for the delivery).
+  let maternityBlock: MaternityShares | undefined;
+  if (maternityPresent.size > 0) {
+    const stay = services.inpatient;
+    const doctorRate = (stay.kind === 'copay' || stay.kind === 'perDayCopay') && stay.doctorFees ? stay.doctorFees.rate : null;
+    const plain = (s: CostShare): CostShare => (s.kind === 'copay' || s.kind === 'perDayCopay' ? (({ deductibleShare: _d, doctorFees: _f, ...rest }) => rest as CostShare)(s) : s);
+    const fallbackFor: Record<keyof MaternityShares, CostShare> = {
+      officeVisits: { kind: 'copay', amount: 0 },
+      deliveryFacility: plain(stay),
+      deliveryProfessional: doctorRate !== null ? { kind: 'coinsurance', rate: doctorRate } : plain(stay),
+    };
+    for (const k of ['officeVisits', 'deliveryFacility', 'deliveryProfessional'] as const) {
+      if (maternity[k]) continue;
+      maternity[k] = fallbackFor[k];
+      review(`maternity.${k}`, MATERNITY_LABELS[k], k === 'officeVisits' ? 'No pregnancy office-visit row found; prenatal visits are treated as free preventive care.' : 'No row found for this part of the delivery; set to the hospital-stay rule.');
+    }
+    maternityBlock = { officeVisits: maternity.officeVisits!, deliveryFacility: maternity.deliveryFacility!, deliveryProfessional: maternity.deliveryProfessional! };
   }
 
   // --- Out-of-network coverage ------------------------------------------------------------
@@ -950,8 +1133,7 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
     for (const k of Object.keys(oon) as (keyof typeof oon)[]) if (oon[k] === undefined) delete oon[k];
     sbc.outOfNetwork = oon;
   }
-  const nq = q(/not included in the out-of-pocket/i);
-  if (nq) sbc.notInOopLimit = splitSbcList(nq.answer);
+  if (notInOop) sbc.notInOopLimit = notInOop;
   if (pq) sbc.coveredBeforeDeductible = splitSbcList(pq.answer);
   if (doc.excluded.length) sbc.excludedServices = doc.excluded.slice();
   if (doc.otherCovered.length) sbc.otherCoveredServices = doc.otherCovered.slice();
@@ -1064,11 +1246,14 @@ export function parseSbcDocument(doc: SbcDocument): SbcParseResult {
     premiumPerPaycheck: zeros(),
     // An SBC has no premiums: none is entered until the user types one (0 is a valid premium).
     premiumEntered: { employee: false, employeeSpouse: false, employeeChildren: false, family: false },
+    // Deductibles and maximums that could not be read are not entered (never priced as $0).
+    limitsEntered,
     employerHSA: zeros(),
     services,
     ...(tier1 ? { tier1 } : {}),
     mailOrder,
     ...(pre.preventiveRx ? { preventiveRxBeforeDeductible: true } : {}),
+    ...(maternityBlock ? { maternity: maternityBlock } : {}),
     notes,
     sbc,
   };
