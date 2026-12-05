@@ -141,13 +141,14 @@
     "healthFsaLimit": 3500,
     "dependentCareLimit": 7500
   },
-  "costSharing": {
+  "retirement": {
     "year": 2027,
-    "source": "https://www.cms.gov/files/document/2027-papi-parameters-guidance-2026-01-29.pdf",
+    "source": "https://www.irs.gov/newsroom/401k-limit-increases-to-25500-for-2027-ira-limit-remains-7500",
     "verified": true,
-    "note": "ACA maximum annual limitation on cost sharing (45 CFR 156.130), read on 2026-12-03 from the CMS guidance of 2026-01-29, Premium Adjustment Percentage, Maximum Annual Limitation on Cost Sharing, Reduced Maximum Annual Limitation on Cost Sharing, and Required Contribution Percentage for the 2027 Benefit Year, section V (https://www.cms.gov/files/document/2027-papi-parameters-guidance-2026-01-29.pdf): 'the 2027 maximum annual limitation on cost sharing is $12,000 for self-only coverage and $24,000 for other than self-only coverage'. The self-only limit also caps what any one person pays on other than self-only coverage (the embedded self-only limit), which the engine applies to every person on a multi-person tier.",
-    "maxOopSelfOnly": 12000,
-    "maxOopOtherThanSelfOnly": 24000
+    "note": "Read on 2026-12-04 from the IRS newsroom release IR-2026-136 (https://www.irs.gov/newsroom/401k-limit-increases-to-25500-for-2027-ira-limit-remains-7500): elective deferral limit for 401(k), 403(b), most 457 plans and the federal Thrift Savings Plan $25,500; catch-up for employees aged 50 and over $8,500; higher catch-up for employees aged 60 to 63 $11,750. Used only to decide whether to ask how much the employee defers (the largest plausible deferral); Social Security and Medicare tax still apply to these deferrals.",
+    "electiveDeferralLimit": 25500,
+    "catchUp50": 8500,
+    "catchUp60to63": 11750
   },
   "states": {
     "AK": {
@@ -225,6 +226,12 @@
         ]
       },
       "headOfHouseholdUses": "single",
+      "headOfHouseholdConfidence": {
+        "rates": "unconfirmed",
+        "standardDeduction": "n/a",
+        "sameForAllStatuses": null,
+        "note": "Head-of-household filers: Alabama's single-filer tax brackets are used for head of household; not confirmed from the state's own publication."
+      },
       "deductionKind": "standard",
       "standardDeduction": {
         "single": 3000,
@@ -544,9 +551,53 @@
             "upTo": null,
             "rate": 0.123
           }
+        ],
+        "headOfHousehold": [
+          {
+            "upTo": 22927,
+            "rate": 0.01
+          },
+          {
+            "upTo": 54316,
+            "rate": 0.02
+          },
+          {
+            "upTo": 70018,
+            "rate": 0.04
+          },
+          {
+            "upTo": 86654,
+            "rate": 0.06
+          },
+          {
+            "upTo": 102356,
+            "rate": 0.08
+          },
+          {
+            "upTo": 522385,
+            "rate": 0.093
+          },
+          {
+            "upTo": 626864,
+            "rate": 0.103
+          },
+          {
+            "upTo": 1044771,
+            "rate": 0.113
+          },
+          {
+            "upTo": null,
+            "rate": 0.123
+          }
         ]
       },
       "headOfHouseholdUses": "single",
+      "headOfHouseholdConfidence": {
+        "rates": "n/a",
+        "standardDeduction": "unconfirmed",
+        "sameForAllStatuses": null,
+        "note": "Head-of-household filers: California's head-of-household brackets are used (FTB 2026 Schedule Z), but the single-filer standard deduction is used for head of household; that deduction is not confirmed from the state's own publication."
+      },
       "deductionKind": "standard",
       "standardDeduction": {
         "single": 5900,
@@ -576,11 +627,17 @@
           "publisher": "State publication (read in the repository pass of 2026-11-22; not re-read)",
           "what": "source of the repository figures kept in this entry",
           "accessed": "2026-11-22"
+        },
+        {
+          "url": "https://www.ftb.ca.gov/forms/2026/2026-540-tax-rate-schedules.pdf",
+          "publisher": "California Franchise Tax Board",
+          "what": "2026 tax rate schedules, Schedule Z (head of household): the head-of-household brackets",
+          "accessed": "2026-12-04"
         }
       ],
       "disagreements": null,
       "unmodeled": null,
-      "note": "HSA: California does not conform to IRC 223, so employer and payroll HSA contributions are added back to California wages and the personal HSA deduction is not allowed (general knowledge; ftb.ca.gov blocks automated clients and leginfo.legislature.ca.gov returned a 403 challenge page in this pass, so neither the FTB Schedule CA instructions nor R&TC 17215.4 could be read; search-result snippets of FTB documents say the same but are not a recorded source). Section 125 premiums and health FSAs: California conforms to IRC 125 (general knowledge; not read). Repository rates and standard deduction kept (2026 figures read in the repository pass). No head-of-household brackets or standard deduction bundled; head of household uses the single amounts. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
+      "note": "HSA: California does not conform to IRC 223, so employer and payroll HSA contributions are added back to California wages and the personal HSA deduction is not allowed (general knowledge; ftb.ca.gov blocks automated clients and leginfo.legislature.ca.gov returned a 403 challenge page in this pass, so neither the FTB Schedule CA instructions nor R&TC 17215.4 could be read; search-result snippets of FTB documents say the same but are not a recorded source). Section 125 premiums and health FSAs: California conforms to IRC 125 (general knowledge; not read). Repository rates and standard deduction kept (2026 figures read in the repository pass). Head-of-household brackets read from the FTB 2026 tax rate schedules (Schedule Z) on 2026-12-04, the same document and tax year as the single and joint figures. The head-of-household standard deduction could not be confirmed: head of household uses the single standard deduction, labelled unconfirmed for head-of-household filers. Not confirmed from a state publication (hsaContributionsDeductible, payrollDeductionsPreTax, fsaPreTax): these flags carry the researcher's believed value and are labelled unconfirmed in the app."
     },
     "CO": {
       "name": "Colorado",
@@ -954,6 +1011,12 @@
         ]
       },
       "headOfHouseholdUses": "single",
+      "headOfHouseholdConfidence": {
+        "rates": "unconfirmed",
+        "standardDeduction": "n/a",
+        "sameForAllStatuses": null,
+        "note": "Head-of-household filers: District of Columbia's single-filer tax brackets are used for head of household; not confirmed from the state's own publication."
+      },
       "deductionKind": "standard",
       "standardDeduction": {
         "single": 15000,
@@ -1338,6 +1401,12 @@
         ]
       },
       "headOfHouseholdUses": "single",
+      "headOfHouseholdConfidence": {
+        "rates": "unconfirmed",
+        "standardDeduction": "n/a",
+        "sameForAllStatuses": null,
+        "note": "Head-of-household filers: Hawaii's single-filer tax brackets are used for head of household; not confirmed from the state's own publication."
+      },
       "deductionKind": "standard",
       "standardDeduction": {
         "single": 8000,
@@ -1469,6 +1538,12 @@
         ]
       },
       "headOfHouseholdUses": "single",
+      "headOfHouseholdConfidence": {
+        "rates": "unconfirmed",
+        "standardDeduction": "n/a",
+        "sameForAllStatuses": null,
+        "note": "Head-of-household filers: Idaho's single-filer tax brackets are used for head of household; not confirmed from the state's own publication."
+      },
       "deductionKind": "federal",
       "standardDeduction": {
         "single": 16600,
@@ -1706,6 +1781,12 @@
       "flatRate": 0.035,
       "brackets": null,
       "headOfHouseholdUses": "single",
+      "headOfHouseholdConfidence": {
+        "rates": "n/a",
+        "standardDeduction": "unconfirmed",
+        "sameForAllStatuses": null,
+        "note": "Head-of-household filers: Kentucky's single-filer standard deduction is used for head of household; not confirmed from the state's own publication."
+      },
       "deductionKind": "standard",
       "standardDeduction": {
         "single": 3470,
@@ -2500,6 +2581,12 @@
         ]
       },
       "headOfHouseholdUses": "single",
+      "headOfHouseholdConfidence": {
+        "rates": "unconfirmed",
+        "standardDeduction": "n/a",
+        "sameForAllStatuses": null,
+        "note": "Head-of-household filers: Mississippi's single-filer tax brackets are used for head of household; not confirmed from the state's own publication."
+      },
       "deductionKind": "standard",
       "standardDeduction": {
         "single": 2300,
@@ -3298,6 +3385,12 @@
         ]
       },
       "headOfHouseholdUses": "single",
+      "headOfHouseholdConfidence": {
+        "rates": "unconfirmed",
+        "standardDeduction": "n/a",
+        "sameForAllStatuses": null,
+        "note": "Head-of-household filers: New York's single-filer tax brackets are used for head of household; not confirmed from the state's own publication."
+      },
       "deductionKind": "standard",
       "standardDeduction": {
         "single": 8000,
@@ -3365,6 +3458,12 @@
         ]
       },
       "headOfHouseholdUses": "single",
+      "headOfHouseholdConfidence": {
+        "rates": "unconfirmed",
+        "standardDeduction": "n/a",
+        "sameForAllStatuses": null,
+        "note": "Head-of-household filers: Ohio's single-filer tax brackets are used for head of household; not confirmed from the state's own publication."
+      },
       "deductionKind": "none",
       "standardDeduction": null,
       "personalExemption": null,
@@ -3692,6 +3791,12 @@
         ]
       },
       "headOfHouseholdUses": "single",
+      "headOfHouseholdConfidence": {
+        "rates": "unconfirmed",
+        "standardDeduction": "unconfirmed",
+        "sameForAllStatuses": null,
+        "note": "Head-of-household filers: Rhode Island's single-filer tax brackets and standard deduction are used for head of household; not confirmed from the state's own publication."
+      },
       "deductionKind": "standard",
       "standardDeduction": {
         "single": 11200,
@@ -3755,6 +3860,12 @@
         ]
       },
       "headOfHouseholdUses": "single",
+      "headOfHouseholdConfidence": {
+        "rates": "unconfirmed",
+        "standardDeduction": "unconfirmed",
+        "sameForAllStatuses": null,
+        "note": "Head-of-household filers: South Carolina's single-filer tax brackets and standard deduction are used for head of household; not confirmed from the state's own publication."
+      },
       "deductionKind": "standard",
       "standardDeduction": {
         "single": 15000,
@@ -3990,6 +4101,12 @@
         ]
       },
       "headOfHouseholdUses": "single",
+      "headOfHouseholdConfidence": {
+        "rates": "unconfirmed",
+        "standardDeduction": "n/a",
+        "sameForAllStatuses": null,
+        "note": "Head-of-household filers: Virginia's single-filer tax brackets are used for head of household; not confirmed from the state's own publication."
+      },
       "deductionKind": "standard",
       "standardDeduction": {
         "single": 9200,
@@ -4073,6 +4190,12 @@
         ]
       },
       "headOfHouseholdUses": "single",
+      "headOfHouseholdConfidence": {
+        "rates": "unconfirmed",
+        "standardDeduction": "unconfirmed",
+        "sameForAllStatuses": null,
+        "note": "Head-of-household filers: Vermont's single-filer tax brackets and standard deduction are used for head of household; not confirmed from the state's own publication."
+      },
       "deductionKind": "standard",
       "standardDeduction": {
         "single": 7650,
@@ -4191,6 +4314,12 @@
         ]
       },
       "headOfHouseholdUses": "single",
+      "headOfHouseholdConfidence": {
+        "rates": "unconfirmed",
+        "standardDeduction": "unconfirmed",
+        "sameForAllStatuses": null,
+        "note": "Head-of-household filers: Wisconsin's single-filer tax brackets and standard deduction are used for head of household; not confirmed from the state's own publication."
+      },
       "deductionKind": "standard",
       "standardDeduction": {
         "single": 13960,
@@ -4278,6 +4407,12 @@
         ]
       },
       "headOfHouseholdUses": "single",
+      "headOfHouseholdConfidence": {
+        "rates": "unconfirmed",
+        "standardDeduction": "n/a",
+        "sameForAllStatuses": null,
+        "note": "Head-of-household filers: West Virginia's single-filer tax brackets are used for head of household; not confirmed from the state's own publication."
+      },
       "deductionKind": "none",
       "standardDeduction": null,
       "personalExemption": null,

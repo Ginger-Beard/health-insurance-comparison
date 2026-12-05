@@ -8,8 +8,9 @@ import * as path from 'node:path';
 import { TAX_YEARS, taxDataFor } from '../../data/tax';
 import { TREND_RELEASES, TREND_TABLES } from '../../data/trend';
 import { acaOopLimitsFor, taxLimitsFor } from '../../lib/tax';
+import { COST_SHARING_LIMITS, COST_SHARING_YEARS } from '../../data/costSharing';
 import { dataFreshness, freshnessLine, trendFreshness } from '../../lib/freshness';
-import { estimateRates } from '../../lib/tax';
+import { estimateRates, headOfHouseholdFallbacks, headOfHouseholdUnconfirmed } from '../../lib/tax';
 import { PROFILE_TABLES, PROFILE_TABLE_YEARS } from '../../data/profiles';
 import { PRICE_TABLES, PRICE_TABLE_YEARS, priceTableFor } from '../../data/prices';
 import { UTILIZATION_TABLES, UTILIZATION_TABLE_YEARS, utilizationTableFor } from '../../data/utilization';
@@ -51,22 +52,25 @@ console.log('\n== Tax data registry (data/tax/index.ts) ==');
   eq('estimateRates uses the file chosen for the plan year (same data for a future year)', estimateRates({ income: 100000, filingStatus: 'single', state: 'CA', planYear: latest + 1 }), estimateRates({ income: 100000, filingStatus: 'single', state: 'CA', planYear: latest }));
 }
 
-console.log('\n== ACA cost-sharing limit (data/tax/<year>.json costSharing) ==');
+console.log('\n== ACA cost-sharing limit (data/costSharing/limits.json) ==');
 {
-  const c = taxDataFor(2027).data.costSharing;
-  ok('2027 has a costSharing block with source, verified and a note', !!c && c.year === 2027 && /^https:\/\/www\.cms\.gov\//.test(c.source) && c.verified === true && /read on \d{4}-\d{2}-\d{2}/.test(c.note));
-  // CMS guidance of 2026-01-29, section V: $12,000 self-only / $24,000 other than self-only.
-  eq('2027 limits 12000 / 24000', [c?.maxOopSelfOnly, c?.maxOopOtherThanSelfOnly], [12000, 24000]);
-  for (const y of TAX_YEARS) {
-    const b = taxDataFor(y).data.costSharing;
-    if (b) ok(`${y}: other than self-only = 2 x self-only, positive whole dollars`, Number.isInteger(b.maxOopSelfOnly) && b.maxOopSelfOnly > 0 && b.maxOopOtherThanSelfOnly === 2 * b.maxOopSelfOnly);
-    if (b) ok(`${y}: ACA limit is at least the HSA plan out-of-pocket limit`, b.maxOopSelfOnly >= taxDataFor(y).data.hsa.hdhpMaxOopSelfOnly);
+  for (const y of COST_SHARING_YEARS) {
+    const b = COST_SHARING_LIMITS[y];
+    ok(`${y}: source on cms.gov, verified, read date in the note`, /^https:\/\/www\.cms\.gov\//.test(b.source) && b.verified === true && /Read on \d{4}-\d{2}-\d{2}/.test(b.note));
+    ok(`${y}: other than self-only = 2 x self-only, positive whole dollars`, Number.isInteger(b.selfOnly) && b.selfOnly > 0 && b.otherThanSelfOnly === 2 * b.selfOnly);
+    ok(`${y}: ACA limit is at least the HSA plan out-of-pocket limit of that year's tax file`, b.selfOnly >= taxDataFor(y).data.hsa.hdhpMaxOopSelfOnly || taxDataFor(y).usedYear !== y);
   }
-  eq('acaOopLimitsFor(2027)', acaOopLimitsFor(2027), { selfOnly: 12000, otherThanSelfOnly: 24000, year: 2027 });
-  eq('a later plan year falls back to the latest earlier figure', acaOopLimitsFor(2029)?.selfOnly, 12000);
-  eq('a plan year before every figure: no cap (null)', acaOopLimitsFor(2025), null);
-  eq('no plan year: the newest figure', acaOopLimitsFor()?.selfOnly, 12000);
-  eq('taxLimitsFor exposes it', [taxLimitsFor(2027).acaMaxOopSelfOnly, taxLimitsFor(2025).acaMaxOopSelfOnly], [12000, null]);
+  // CMS guidance per year (read 2026-12-04; 2027 on 2026-12-03): 2024 9,450 / 18,900; 2025 9,200 /
+  // 18,400; 2026 10,600 / 21,200 (CMS-9884-F); 2027 12,000 / 24,000.
+  eq('bundled years', [...COST_SHARING_YEARS], [2024, 2025, 2026, 2027]);
+  eq('figures per year', COST_SHARING_YEARS.map((y) => [COST_SHARING_LIMITS[y].selfOnly, COST_SHARING_LIMITS[y].otherThanSelfOnly]), [[9450, 18900], [9200, 18400], [10600, 21200], [12000, 24000]]);
+  eq('acaOopLimitsFor(2027)', acaOopLimitsFor(2027), { selfOnly: 12000, otherThanSelfOnly: 24000, year: 2027, exact: true });
+  eq('acaOopLimitsFor(2025)', acaOopLimitsFor(2025), { selfOnly: 9200, otherThanSelfOnly: 18400, year: 2025, exact: true });
+  eq('a later plan year uses the last bundled year', acaOopLimitsFor(2029), { selfOnly: 12000, otherThanSelfOnly: 24000, year: 2027, exact: false });
+  eq('a plan year before every figure uses the first bundled year', acaOopLimitsFor(2020), { selfOnly: 9450, otherThanSelfOnly: 18900, year: 2024, exact: false });
+  eq('no plan year: the newest figure', acaOopLimitsFor().selfOnly, 12000);
+  eq('taxLimitsFor exposes it', [taxLimitsFor(2027).acaMaxOopSelfOnly, taxLimitsFor(2026).acaMaxOopSelfOnly], [12000, 10600]);
+  ok('the 2027 tax file no longer carries its own copy (one source of truth)', !('costSharing' in (taxDataFor(2027).data as unknown as Record<string, unknown>)));
 }
 
 console.log('\n== Medical trend tables (data/trend) ==');
@@ -96,7 +100,8 @@ console.log('\n== dataFreshness (lib/freshness.ts) ==');
   const d = taxDataFor(2027).data;
   const states = Object.values(d.states);
   const older = states.filter((s) => s.year < d.federal.year).length;
-  const unconfirmed = states.filter((s) => Object.values(s.confidence).includes('unconfirmed')).length;
+  // Head-of-household fallbacks not confirmed count as unconfirmed figures.
+  const unconfirmed = states.filter((s) => Object.values(s.confidence).includes('unconfirmed') || headOfHouseholdUnconfirmed(s, 'headOfHousehold').length > 0).length;
   // asOf is 2026-11-22: not yet 12 months old on 2027-11-21, 12 months on 2027-11-22.
   const fresh = dataFreshness(2027, '2026-12-01');
   ok('matching plan year: no "using" notice', !fresh.some((n) => n.startsWith('Using ')));
@@ -173,6 +178,21 @@ console.log('\n== State tax entries (data/tax/<year>.json) ==');
       // Head of household fallback named whenever a block lacks its own figure.
       const lacksHoh = [s.brackets, s.standardDeduction, pe].some((b) => b && b.headOfHousehold === undefined);
       need(lacksHoh ? s.headOfHouseholdUses === 'single' || s.headOfHouseholdUses === 'marriedJoint' : s.headOfHouseholdUses === null, 'headOfHouseholdUses set exactly when needed');
+      // Head-of-household confidence: present exactly when a graduated schedule or a by-status
+      // deduction/exemption falls back; a falling-back group is 'unconfirmed', or 'state' only with
+      // sameForAllStatuses naming one of the entry's sources; a group that does not fall back is 'n/a'.
+      const fallbacks = headOfHouseholdFallbacks(s);
+      const hc = s.headOfHouseholdConfidence;
+      need(fallbacks.length > 0 ? !!hc : hc === undefined, 'headOfHouseholdConfidence present exactly when head of household falls back');
+      if (hc) {
+        need(Object.keys(hc).sort().join() === 'note,rates,sameForAllStatuses,standardDeduction', 'headOfHouseholdConfidence keys');
+        for (const g of ['rates', 'standardDeduction'] as const) {
+          if (fallbacks.includes(g)) need(hc[g] === 'unconfirmed' || (hc[g] === 'state' && !!hc.sameForAllStatuses && s.sources.some((x) => x.url === hc.sameForAllStatuses)), `head-of-household ${g}: unconfirmed, or state with a recorded all-statuses source`);
+          else need(hc[g] === 'n/a', `head-of-household ${g}: n/a when it does not fall back`);
+        }
+        need(hc.sameForAllStatuses === null || https(hc.sameForAllStatuses), 'sameForAllStatuses is null or a URL');
+        need(/^Head-of-household filers: /.test(hc.note) && hc.note.includes('not confirmed') === [hc.rates, hc.standardDeduction].includes('unconfirmed'), 'head-of-household note says what is not confirmed');
+      }
       // Provenance and labels.
       need(Array.isArray(s.sources) && s.sources.length > 0 && s.sources.every((x) => https(x.url) && !!x.publisher && !!x.what && /^\d{4}-\d{2}-\d{2}$/.test(x.accessed)), 'sources with url, publisher, what, accessed');
       need(s.source === s.sources?.[0]?.url, 'source = first source');
@@ -186,6 +206,11 @@ console.log('\n== State tax entries (data/tax/<year>.json) ==');
     if (y === 2027) {
       ok('2027 CO: rates unconfirmed, userNote names the reported change and the 4.4% flat rate', co.confidence.rates === 'unconfirmed' && /confirmed with the state/.test(co.userNote) && /4\.4%/.test(co.userNote));
       ok('2027: no unavailable entries', Object.values(d.states).every((s) => (s.type as string) !== 'unavailable'));
+      // No source saying every filing status shares a figure has been read for any state (2026-12-04).
+      const hohStates = Object.entries(d.states).filter(([, s]) => s.headOfHouseholdConfidence).map(([c]) => c);
+      eq('2027: head-of-household fallbacks (all unconfirmed)', hohStates, ['AL', 'CA', 'DC', 'HI', 'ID', 'KY', 'MS', 'NY', 'OH', 'RI', 'SC', 'VA', 'VT', 'WI', 'WV']);
+      ok('2027: no head-of-household fallback marked confirmed', hohStates.every((c) => !d.states[c].headOfHouseholdConfidence!.sameForAllStatuses && headOfHouseholdUnconfirmed(d.states[c], 'headOfHousehold').length > 0));
+      ok('2027 CA: head-of-household brackets bundled; only the deduction falls back', !!d.states.CA.brackets?.headOfHousehold && headOfHouseholdFallbacks(d.states.CA).join() === 'standardDeduction');
       const counts = GROUPS.map((g) => `${g}: ${['state', 'unconfirmed', 'n/a'].map((c) => Object.values(d.states).filter((s) => (s.confidence as Record<string, string>)[g] === c).length).join('/')}`);
       console.log(`  (confidence state/unconfirmed/n-a per group: ${counts.join('; ')})`);
     }

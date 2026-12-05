@@ -62,6 +62,14 @@ export function renderStateSources(tax) {
     const rates = s.brackets.single.map((b) => b.rate);
     return `${+(Math.min(...rates) * 100).toFixed(3)}% to ${+(Math.max(...rates) * 100).toFixed(3)}%`;
   };
+  // Head of household: own figures, or which groups fall back to another status's figure and how sure that is.
+  const hohText = (s) => {
+    const h = s.headOfHouseholdConfidence;
+    if (!h) return s.type === 'none' ? 'n/a' : 'own figures or same for all';
+    const uses = s.headOfHouseholdUses === 'marriedJoint' ? 'joint' : 'single';
+    const parts = [['rates', 'rates'], ['standardDeduction', 'deduction']].filter(([g]) => h[g] !== 'n/a').map(([g, label]) => `${label} ${h[g] === 'unconfirmed' ? '**unconfirmed**' : h[g]}`);
+    return `${uses} used: ${parts.join(', ')}`;
+  };
   const deduction = { standard: 'standard', federal: 'federal amount', personalExemption: 'personal exemption', none: 'none' };
   const fullyConfirmed = entries.filter(([, s]) => groups.every((g) => s.confidence[g] !== 'unconfirmed')).length;
   const counts = groups
@@ -71,7 +79,7 @@ export function renderStateSources(tax) {
     const links = s.sources.map((x) => `[${cell(new URL(x.url).hostname)}](${x.url.replace(/\)/g, '%29')})`).join(', ');
     const conf = groups.map((g) => (s.confidence[g] === 'unconfirmed' ? '**unconfirmed**' : s.confidence[g])).join(' / ');
     const flags = s.type === 'none' ? 'n/a' : `${flag(s.hsaContributionsDeductible)} / ${flag(s.payrollDeductionsPreTax)} / ${flag(s.fsaPreTax)}`;
-    return `| ${cell(s.name)} (${code}) | ${s.year} | ${cell(rateText(s))} | ${cell(deduction[s.deductionKind] ?? s.deductionKind)} | ${conf} | ${flags} | ${cell(s.authority)} | ${links} | ${cell(s.userNote)} |`;
+    return `| ${cell(s.name)} (${code}) | ${s.year} | ${cell(rateText(s))} | ${cell(deduction[s.deductionKind] ?? s.deductionKind)} | ${conf} | ${hohText(s)} | ${flags} | ${cell(s.authority)} | ${links} | ${cell(s.userNote)} |`;
   });
   return [
     '# State tax sources',
@@ -80,12 +88,14 @@ export function renderStateSources(tax) {
     '',
     `Every one of the ${entries.length} entries has figures. Confidence is recorded per field group (rates / deduction / HSA / premiums / FSA): \`state\` means read from the state's own publication or statute; \`unconfirmed\` means not confirmed that way (general knowledge, a prior year's figure, or the researcher's believed value) and is labelled in the app when that state is picked; \`n/a\` means it does not apply. ${fullyConfirmed} of ${entries.length} entries are confirmed in every group. Counts: ${counts}.`,
     '',
+    '"Head of household" shows where the data has no head-of-household figure and uses another filing status\'s rates or deduction instead; that fallback is `unconfirmed` for head-of-household filers (and labelled for them in the app) unless a source saying every status shares the figure was read. "Own figures or same for all" means the entry has its own head-of-household figures or nothing that varies by status.',
+    '',
     '"Pre-tax" shows whether the state excludes HSA contributions, payroll-deducted premiums and healthcare FSA elections from state taxable wages. Know a better figure? See "Fix a state\'s tax figures" in [CONTRIBUTING.md](../CONTRIBUTING.md).',
     '',
     'Each figure is a fact read from the publication linked in its row; no compiled third-party table is used and no table or page text is copied. See [SOURCE_POLICIES.md](SOURCE_POLICIES.md) and [DATA_REFRESH.md](DATA_REFRESH.md).',
     '',
-    '| State | Year | Rates | Deduction | Confidence (rates / deduction / HSA / premiums / FSA) | Pre-tax (HSA / premiums / FSA) | Authority | Sources | Summary |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| State | Year | Rates | Deduction | Confidence (rates / deduction / HSA / premiums / FSA) | Head of household | Pre-tax (HSA / premiums / FSA) | Authority | Sources | Summary |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows,
     '',
   ].join('\n');

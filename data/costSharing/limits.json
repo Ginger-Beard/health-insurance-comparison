@@ -1,0 +1,35 @@
+{
+  "title": "ACA maximum annual limitation on cost sharing (45 CFR 156.130), by plan year",
+  "publisher": "Centers for Medicare & Medicaid Services",
+  "rule": "Self-only: the most any one person pays for covered in-network care in a year (on self-only coverage, and each person on other coverage). Other than self-only: the most a household pays on other coverage. Plans that are grandfathered are exempt.",
+  "years": {
+    "2024": {
+      "selfOnly": 9450,
+      "otherThanSelfOnly": 18900,
+      "source": "https://www.cms.gov/files/document/2024-papi-parameters-guidance-2022-12-12.pdf",
+      "verified": true,
+      "note": "Read on 2026-12-04 from the CMS guidance of 2022-12-12, Premium Adjustment Percentage, Maximum Annual Limitation on Cost Sharing, Reduced Maximum Annual Limitation on Cost Sharing, and Required Contribution Percentage for the 2024 Benefit Year: $9,450 for self-only coverage and $18,900 for other than self-only coverage."
+    },
+    "2025": {
+      "selfOnly": 9200,
+      "otherThanSelfOnly": 18400,
+      "source": "https://www.cms.gov/files/document/2025-papi-parameters-guidance-2023-11-15.pdf",
+      "verified": true,
+      "note": "Read on 2026-12-04 from the CMS guidance of 2023-11-15, Premium Adjustment Percentage, Maximum Annual Limitation on Cost Sharing, Reduced Maximum Annual Limitation on Cost Sharing, and Required Contribution Percentage for the 2025 Benefit Year: $9,200 for self-only coverage and $18,400 for other than self-only coverage."
+    },
+    "2026": {
+      "selfOnly": 10600,
+      "otherThanSelfOnly": 21200,
+      "source": "https://www.cms.gov/files/document/cms-9884-f-2025-pi-rule-master-5cr-062025.pdf",
+      "verified": true,
+      "note": "Read on 2026-12-04 from CMS-9884-F, the 2025 Marketplace Integrity and Affordability final rule (the copy read was the pre-publication version posted by CMS in June 2025): $10,600 for self-only coverage and $21,200 for other than self-only coverage for 2026, superseding the October 2024 guidance's $10,150 / $20,300. The CMS guidance for the 2027 benefit year restates the 2026 figures."
+    },
+    "2027": {
+      "selfOnly": 12000,
+      "otherThanSelfOnly": 24000,
+      "source": "https://www.cms.gov/files/document/2027-papi-parameters-guidance-2026-01-29.pdf",
+      "verified": true,
+      "note": "Read on 2026-12-03 from the CMS guidance of 2026-01-29, Premium Adjustment Percentage, Maximum Annual Limitation on Cost Sharing, Reduced Maximum Annual Limitation on Cost Sharing, and Required Contribution Percentage for the 2027 Benefit Year, section V: 'the 2027 maximum annual limitation on cost sharing is $12,000 for self-only coverage and $24,000 for other than self-only coverage'."
+    }
+  }
+}
