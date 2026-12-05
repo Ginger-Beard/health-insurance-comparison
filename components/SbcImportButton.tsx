@@ -12,11 +12,15 @@ import { useNetworkPrices } from './NetworkPrices';
 import Spinner from './ui/Spinner';
 import { payerForInsurer } from '@/lib/networkPrices/insurers';
 import { hsaEligibleConfidently, proposePlanName } from '@/lib/planNaming';
-import type { PlanDoc } from '@/lib/schema';
+import { LIMIT_KEYS } from '@/lib/schema';
+import type { LimitKey, PlanDoc } from '@/lib/schema';
+import { limitEnteredFor } from '@/lib/planInputs';
 import { hdhpMinimumsFor } from '@/lib/tax';
 import { MAX_PLANS } from '@/lib/validate';
 
 const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+/** A limit as read, or a plain word when the SBC answer could not be read. */
+const limitText = (p: PlanDoc, k: LimitKey) => (limitEnteredFor(p, k) ? money(p[k]) : 'not read');
 
 const EXAMPLE_LABELS: Record<string, string> = {
   baby: 'Having a baby',
@@ -67,17 +71,20 @@ function ImportSummary({ result, notes, position, total, fileName, check }: { re
         <div className="rounded-control bg-white px-2.5 py-1.5">
           <dt className="text-xs text-gray-600">Deductible</dt>
           <dd className="font-semibold tnum text-ink" data-testid="import-deductible">
-            {money(p.deductibleIndividual)} individual / {money(p.deductibleFamily)} family
+            {limitText(p, 'deductibleIndividual')} individual / {limitText(p, 'deductibleFamily')} family
           </dd>
         </div>
         <div className="rounded-control bg-white px-2.5 py-1.5">
           <dt className="text-xs text-gray-600">Out-of-pocket maximum</dt>
           <dd className="font-semibold tnum text-ink" data-testid="import-oop">
-            {money(p.oopMaxIndividual)} individual / {money(p.oopMaxFamily)} family
+            {limitText(p, 'oopMaxIndividual')} individual / {limitText(p, 'oopMaxFamily')} family
           </dd>
         </div>
       </dl>
-      <p className="mt-1 text-xs">Check these against the SBC&rsquo;s first page; everything else builds on them.</p>
+      <p className="mt-1 text-xs">
+        Check these against the SBC&rsquo;s first page; everything else builds on them.
+        {LIMIT_KEYS.some((k) => !limitEnteredFor(p, k)) ? ' A figure that could not be read is marked below: enter it there, or later in step 3. The plans are compared once it is in.' : ''}
+      </p>
       <p className={`mt-2 text-xs ${check.allWithin ? 'text-green-800' : 'font-medium text-caution-900'}`} data-testid="import-example-check">
         {check.line}
       </p>

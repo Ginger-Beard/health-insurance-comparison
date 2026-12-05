@@ -12,6 +12,14 @@ export function goToPremiums(): void {
   field?.focus({ preventScroll: true });
 }
 
+/**
+ * Jump to whatever is still missing: the premium fields in step 3, where a deductible or
+ * out-of-pocket maximum that was not entered also has its own field.
+ */
+export function goToMissingInputs(): void {
+  goToPremiums();
+}
+
 /** Open the "expected care" control in step 2 (if collapsed) and scroll to it. */
 export function goToExpectedCare(): void {
   const section = document.querySelector<HTMLElement>('[data-testid="expected-care"]');

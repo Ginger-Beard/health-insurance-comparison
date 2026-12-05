@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { personEvents, RISK_LEVEL_LABELS } from '@/lib/riskBlocks';
+import { MAX_RATE_PER_YEAR, personEvents, RISK_LEVEL_LABELS } from '@/lib/riskBlocks';
 import { utilizationTableFor } from '@/data/utilization';
 import type { simulate } from '@/lib/simulation';
-import { missingPremiumNames } from '@/lib/verdictInputs';
+import { missingInputsOf } from '@/lib/verdictInputs';
 import { useWorkspaceStore } from '@/lib/workspaceStore';
 import { useSimulation } from './SimulationProvider';
 import type { PlanMeta as SimMeta } from './SimulationProvider';
@@ -72,15 +72,16 @@ export default function OddsSection() {
   const meta: PlanMeta = useMemo(() => ({ ...simMeta, ids: simMeta.ids.filter((id) => sim.stats[id]) }), [simMeta, sim]);
 
   if (meta.ids.length === 0) return null;
-  // No ranking while a premium is missing: a $0 premium would put that plan's line too low.
-  if (missingPremiumNames(workspace).length > 0) {
+  // No ranking while an input is missing: a $0 premium or maximum would put that plan's line too low.
+  const missing = missingInputsOf(workspace);
+  if (missing.length > 0) {
     return (
       <section aria-labelledby="odds-title" className="card card-pad" data-testid="odds">
         <h2 id="odds-title" className="section-title text-gray-600">
           Cost from the lightest to the heaviest year
         </h2>
         <p className="mt-1 text-sm text-gray-600" data-testid="odds-missing">
-          The chart appears once every plan has a premium.
+          {missing.every((m) => m.fields.length === 1 && m.fields[0] === 'premium') ? 'The chart appears once every plan has a premium.' : 'The chart appears once every plan has its premium, deductible and out-of-pocket maximum.'}
         </p>
       </section>
     );
@@ -183,7 +184,7 @@ export default function OddsSection() {
           Each plan&rsquo;s yearly cost{tax.enabled ? ' after tax savings' : ''} across {sim.runs.toLocaleString('en-US')} simulated years for households like yours, from the lightest (left) to the heaviest (right). The shaded band is where most households fall (10th to 90th percentile). Tap or hover for the figures.
         </p>
         <div className="mt-4" data-testid="population-chart">
-          <CurveChart sim={sim} meta={meta} population />
+          <CurveChart sim={sim} meta={meta} population majority={population.cheapestBySlice} sliceWins={population.winsBySlice} />
         </div>
         <div className="mt-6 divide-y divide-line border-t border-line">
           <Disclosure variant="inline" title="More detail: how often each plan wins, ranges and all figures" summary="Win shares, the range of likely totals and the full table." testId="odds-detail">
@@ -288,7 +289,7 @@ export function OddsEditor() {
                           <OddsInput
                             value={Math.round(e.event.value * 1000) / 1000}
                             step={e.event.kind === 'chance' ? '1' : '0.1'}
-                            max={e.event.kind === 'chance' ? 100 : undefined}
+                            max={e.event.kind === 'chance' ? 100 : MAX_RATE_PER_YEAR}
                             label={`${e.event.label} for ${g.person.name}`}
                             onChange={(v) => setBaselineOdds(g.person.id, e.key, v)}
                           />
@@ -312,7 +313,7 @@ export function OddsEditor() {
                         {r.label} <span className="text-xs text-gray-600">(custom)</span>
                       </span>
                       <span className="flex items-center gap-2">
-                        <OddsInput value={r.value} step={r.kind === 'chance' ? '1' : '0.1'} max={r.kind === 'chance' ? 100 : undefined} label={r.label} onChange={(v) => updateRisk(r.id, v)} />
+                        <OddsInput value={r.value} step={r.kind === 'chance' ? '1' : '0.1'} max={r.kind === 'chance' ? 100 : MAX_RATE_PER_YEAR} label={r.label} onChange={(v) => updateRisk(r.id, v)} />
                         <span className="w-36 text-xs text-gray-600">{r.kind === 'chance' ? '% chance this year' : 'times a year on average'}</span>
                       </span>
                     </div>
@@ -340,6 +341,40 @@ export function oddsSummary(people: number, events: number): string {
 }
 
 type Sim = ReturnType<typeof simulate>;
+
+/**
+ * Population chart takeaway, from each slice's MAJORITY winner (the plan cheapest for the most
+ * households in the slice), worded as such: a slice's lines are averages, and its households
+ * disagree, so the sentence never calls a slice share a share of households.
+ */
+export function majorityTakeaway(majority: readonly string[], names: Record<string, string>, winShare: Record<string, number>): string {
+  const n = majority.length;
+  if (n === 0) return '';
+  const segs: { key: string; count: number }[] = [];
+  for (const k of majority) {
+    const last = segs[segs.length - 1];
+    if (last && last.key === k) last.count += 1;
+    else segs.push({ key: k, count: 1 });
+  }
+  const share = (c: number) => Math.round((c / n) * 100);
+  const strip = 'The strip under the chart shows, for each slice of households, the plan that is cheapest for most of them.';
+  if (segs.length === 1) {
+    const lead = segs[0].key;
+    const others = Object.keys(winShare)
+      .filter((k) => k !== lead && winShare[k] >= 0.005)
+      .map((k) => `${names[k] ?? k} for ${Math.round(winShare[k] * 100)}%`);
+    return others.length === 0
+      ? `${names[lead] ?? lead} is cheapest for most households at every level of care. ${strip}`
+      : `${names[lead] ?? lead} is cheapest for most households at every level of care, but not for all of them: counting individual households, ${others.join(' and ')} of them come out cheaper on another plan. ${strip}`;
+  }
+  const parts = segs.map((s, i) => {
+    const who = names[s.key] ?? s.key;
+    if (i === 0) return `${who} is cheapest for most households in roughly the lightest ${share(s.count)}%`;
+    if (i === segs.length - 1) return `${who} for most in the heaviest ${share(s.count)}%`;
+    return `${who} for most in the next ${share(s.count)}%`;
+  });
+  return `${parts.length === 2 ? parts.join('; ') : `${parts.slice(0, -1).join(', then ')}, and ${parts[parts.length - 1]}`}. ${strip}`;
+}
 
 function takeaway(sim: Sim, meta: PlanMeta, population = false): string {
   const w = population
@@ -378,7 +413,7 @@ function takeaway(sim: Sim, meta: PlanMeta, population = false): string {
   return `${parts.slice(0, -1).join(', then ')}, and ${parts[parts.length - 1]}.`;
 }
 
-function CurveChart({ sim, meta, population = false }: { sim: Sim; meta: PlanMeta; population?: boolean }) {
+function CurveChart({ sim, meta, population = false, majority, sliceWins }: { sim: Sim; meta: PlanMeta; population?: boolean; majority?: readonly string[]; sliceWins?: readonly Record<string, number>[] }) {
   const [wrapRef, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
   const planOrder = meta.ids;
@@ -388,7 +423,8 @@ function CurveChart({ sim, meta, population = false }: { sim: Sim; meta: PlanMet
   const H = width < 420 ? 260 : 300;
   const longest = Math.max(...planOrder.map((k) => shortName[k].length));
   const labelRoom = Math.min(width < 420 ? 118 : 170, Math.max(width < 420 ? 70 : 84, 30 + longest * 8.2));
-  const m = { top: 12, right: labelRoom, bottom: 52, left: width < 420 ? 40 : 48 };
+  const strip = population && majority && majority.length === sim.curve.length;
+  const m = { top: 12, right: labelRoom, bottom: strip ? 64 : 52, left: width < 420 ? 40 : 48 };
   const pw = width - m.left - m.right;
   const ph = H - m.top - m.bottom;
 
@@ -457,6 +493,21 @@ function CurveChart({ sim, meta, population = false }: { sim: Sim; meta: PlanMet
               <text x={x(50)} y={m.top + 11} textAnchor="middle" fontSize={10} fill={MUTED}>
                 most households
               </text>
+            </g>
+          )}
+          {strip && (
+            <g data-testid="majority-strip">
+              {majority!.map((k, i) => {
+                const n = majority!.length;
+                const w = sliceWins?.[i];
+                const total = w ? Object.values(w).reduce((a, b) => a + b, 0) : 0;
+                const pctMost = w && total > 0 ? Math.round(((w[k] ?? 0) / total) * 100) : null;
+                return (
+                  <rect key={i} x={x((i * 100) / n)} y={m.top + ph + 22} width={Math.max(1, x(((i + 1) * 100) / n) - x((i * 100) / n))} height={6} fill={planColor[k]}>
+                    <title>{`${shortName[k]} is cheapest for most households in this slice${pctMost !== null ? ` (${pctMost}% of them)` : ''}`}</title>
+                  </rect>
+                );
+              })}
             </g>
           )}
           {ticks.map((t) => (
@@ -550,7 +601,9 @@ function CurveChart({ sim, meta, population = false }: { sim: Sim; meta: PlanMet
           </div>
         )}
       </div>
-      <p className="mt-2 text-sm text-gray-700" data-testid="curve-takeaway">{takeaway(sim, meta, population)}</p>
+      <p className="mt-2 text-sm text-gray-700" data-testid="curve-takeaway">
+        {strip ? majorityTakeaway(majority!, shortName, Object.fromEntries(planOrder.map((k) => [k, sim.stats[k]?.winShare ?? 0]))) : takeaway(sim, meta, population)}
+      </p>
     </div>
   );
 }

@@ -12,10 +12,13 @@ import { hsaChoiceEffects, workspaceHsa } from '@/lib/comparison';
 import type { PlanComparison } from '@/lib/comparison';
 import { buildPopulationVerdict, buildVerdict, crossoverSentence, crossoversFor } from '@/lib/verdict';
 import type { Verdict } from '@/lib/verdict';
-import { hsaChangeSentence, missingPremiumNames, verdictHsaFor, verdictPlanExtras } from '@/lib/verdictInputs';
+import { hsaChangeSentence, missingInputsOf, verdictHsaFor, verdictPlanExtras } from '@/lib/verdictInputs';
+import { missingInputsSentence, onlyPremiumsMissing } from '@/lib/planInputs';
+import type { MissingInput } from '@/lib/planInputs';
 import type { PlanStats } from '@/lib/simulation';
 import type { PriceLevel } from '@/lib/schema';
 import { useComparison, useWorkspace } from '@/lib/workspaceStore';
+import { joinNames } from '@/lib/aboutEstimate';
 import { useSimulation } from './SimulationProvider';
 
 export interface PlanFigures {
@@ -32,8 +35,14 @@ export interface PlanFigures {
 }
 
 export interface Results {
-  /** Plans whose premium for the tier has not been entered (full names). Non-empty: nothing is ranked. */
+  /** Plans with an input still to enter (premium, deductible or out-of-pocket maximum; full names). Non-empty: nothing is ranked. */
   missing: string[];
+  /** The same plans with what each still needs. */
+  missingInputs: MissingInput[];
+  /** True when only premiums are missing (the premium prompt and button apply). */
+  premiumsOnly: boolean;
+  /** The prompt shown instead of a comparison while something is missing (empty otherwise). */
+  prompt: string;
   verdict: Verdict;
   /** Plans with simulated figures, lowest average year first (the verdict's order). */
   plans: PlanFigures[];
@@ -48,7 +57,10 @@ export function useResults(): Results {
   const taxOn = ws.tax.enabled;
 
   return useMemo<Results>(() => {
-    const missing = missingPremiumNames(ws);
+    const missingInputs = missingInputsOf(ws);
+    const missing = missingInputs.map((m) => m.name);
+    const premiumsOnly = onlyPremiumsMissing(missingInputs);
+    const prompt = missingInputs.length === 0 ? '' : premiumsOnly ? `Add the premium for ${joinNames(missing)} to see a comparison.` : missingInputsSentence(missingInputs);
     const plans: PlanFigures[] = comparison
       .filter((r) => sim.stats[r.plan.id])
       .map((r) => {
@@ -73,13 +85,13 @@ export function useResults(): Results {
     }));
     const otherLevel: PriceLevel = level === 'typical' ? 'high' : 'typical';
     const verdict = population
-      ? buildPopulationVerdict({ runs: sim.runs, plans: vplans, cheapestBySlice: population.cheapestBySlice, hsa, missingPremiums: missing })
+      ? buildPopulationVerdict({ runs: sim.runs, plans: vplans, winsByThird: population.winsByThird, hsa, missingInputs })
       : buildVerdict({
           runs: sim.runs,
           plans: vplans,
           hsa,
           level,
-          missingPremiums: missing,
+          missingInputs,
           other: {
             level: otherLevel,
             plans: plans.filter((p) => byLevel[otherLevel].stats[p.id]).map((p) => ({ id: p.id, name: p.short, mean: byLevel[otherLevel].stats[p.id].mean })),
@@ -104,12 +116,12 @@ export function useResults(): Results {
         if (line) changes.push(line);
       }
       if (population && verdict.leaderId) {
-        for (const c of crossoversFor(verdict.leaderId, population.cheapestBySlice).slice(0, 2)) changes.push(crossoverSentence(meta.name[c.planId] ?? c.planId, c));
+        for (const c of crossoversFor(verdict.leaderId, population.winsByThird).slice(0, 2)) changes.push(crossoverSentence(meta.name[c.planId] ?? c.planId, c));
       }
       // The verdict's own flips, except its HSA one (the sentence above covers the HSA choice).
       for (const f of verdict.flips) if (!/into the HSA/.test(f)) changes.push(f);
       if (verdict.robustness) changes.push(verdict.robustness);
     }
-    return { missing, verdict, plans, changes };
+    return { missing, missingInputs, premiumsOnly, prompt, verdict, plans, changes };
   }, [ws, comparison, sim, byLevel, level, meta, population, taxOn]);
 }

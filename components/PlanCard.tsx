@@ -4,14 +4,16 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { noOutOfNetworkLine, planLimitLines, planSbcNotes, VISIT_LIMITS_SENTENCE } from '@/lib/aboutEstimate';
 import { premiumEnteredFor } from '@/lib/premiums';
-import { missingPremiumNames } from '@/lib/verdictInputs';
+import { limitEnteredFor, missingFieldsFor, MISSING_FIELD_WORDS } from '@/lib/planInputs';
+import { missingInputsOf } from '@/lib/verdictInputs';
 import { FIGURE_LABELS, FigureLabel } from './Figures';
-import { categoryLabels, Category } from '@/lib/calculator';
+import { categoryLabels, Category, NOT_COVERED_RULE } from '@/lib/calculator';
 import type { PlanResult, TaxResult } from '@/lib/calculator';
 import type { PlanComparison } from '@/lib/comparison';
 import { formatCents, formatCurrency } from '@/lib/format';
 import { planColor } from '@/lib/planDisplay';
-import { useComparison, useResolvedPrices, useWorkspace } from '@/lib/workspaceStore';
+import { useComparison, useResolvedPrices, useWorkspace, useWorkspaceStore } from '@/lib/workspaceStore';
+import FederalLimitNote from './FederalLimitNote';
 import { PlanNetworkRow } from './NetworkPrices';
 import { useSimulation } from './SimulationProvider';
 import Chevron from './ui/Chevron';
@@ -33,8 +35,8 @@ function PlanCardsLead() {
 export function PlanCards() {
   const rows = useComparison();
   const ws = useWorkspace();
-  // While any premium is missing no plan's yearly cost is shown (it would rank the plans on a $0 premium).
-  const incomplete = missingPremiumNames(ws).length > 0;
+  // While any input is missing no plan's yearly cost is shown (it would rank the plans on a $0 premium or maximum).
+  const incomplete = missingInputsOf(ws).length > 0;
   return (
     <section aria-labelledby="plans-title" className="min-w-0">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4">
@@ -126,7 +128,9 @@ function Breakdown({ result: r, tax: t, testId }: { result: PlanResult; tax: Tax
   const isOpen = (field: string) => !!open[field];
   const population = ws.estimateMode === 'population';
   // Population years also list no-charge care (check-ups, prenatal visits), so the bill is complete.
-  const activeCats = categoryOrder.filter((c) => r.categoryTotals[c] > 0 || (population && r.people.some((p) => p.items.some((it) => it.category === c))));
+  const activeCats = categoryOrder.filter((c) => r.categoryTotals[c] > 0 || (population && r.people.some((p) => p.items.some((it) => it.category === c && !it.notCovered))));
+  // Care the plan does not cover: its own line, the full bill, outside the deductible and every cap.
+  const uncovered = r.people.flatMap((p) => p.items.filter((it) => it.notCovered).map((it) => ({ p, it })));
   return (
         <div className="divide-y divide-line text-sm" data-testid={testId}>
           <Line label="Annual premiums" amount={formatCurrency(r.annualPremiums)} open={isOpen('premiums')} onToggle={() => toggle('premiums')}>
@@ -136,7 +140,7 @@ function Breakdown({ result: r, tax: t, testId }: { result: PlanResult; tax: Tax
           </Line>
 
           {activeCats.map((cat) => {
-            const items = r.people.flatMap((p) => p.items.filter((it) => it.category === cat).map((it) => ({ p, it })));
+            const items = r.people.flatMap((p) => p.items.filter((it) => it.category === cat && !it.notCovered).map((it) => ({ p, it })));
             const deductibleIn = items.reduce((sum, x) => sum + x.it.deductiblePortion, 0);
             return (
               <Line
@@ -163,16 +167,38 @@ function Breakdown({ result: r, tax: t, testId }: { result: PlanResult; tax: Tax
             );
           })}
 
+          {uncovered.length > 0 && (
+            <div data-testid="not-covered-line">
+              <Line
+                label={NOT_COVERED_RULE}
+                amount={formatCurrency(r.notCoveredCost)}
+                tone="bad"
+                open={isOpen('notCovered')}
+                onToggle={() => toggle('notCovered')}
+                sub="Counts toward neither the deductible nor the out-of-pocket maximum."
+              >
+                {uncovered.map(({ p, it }, i) => (
+                  <div key={i} className="flex justify-between gap-3">
+                    <span className="min-w-0 break-words">
+                      {p.name}: {it.label} × {qty(it.quantity)}
+                    </span>
+                    <span className="shrink-0 font-medium text-ink tnum">{formatCurrency(it.cost)}</span>
+                  </div>
+                ))}
+              </Line>
+            </div>
+          )}
+
           {r.oopMaxSavings > 0.5 && <Line label="Out-of-pocket maximum reached" amount={`−${formatCurrency(r.oopMaxSavings)}`} tone="good" />}
 
-          <Line label="Total medical out-of-pocket" amount={formatCurrency(r.totalOutOfPocket)} strong open={isOpen('total')} onToggle={() => toggle('total')}>
+          <Line label="Total medical out-of-pocket" amount={formatCurrency(r.totalOutOfPocket + r.notCoveredCost)} strong open={isOpen('total')} onToggle={() => toggle('total')}>
             {r.people.map((p, i) => (
               <div key={i} className="flex justify-between gap-3">
                 <span className="min-w-0 break-words">
                   {p.name}
                   {p.hitIndividualOopMax && <span className="ml-1 text-green-700">(hit individual out-of-pocket max)</span>}
                 </span>
-                <span className="shrink-0 font-medium text-ink tnum">{formatCurrency(p.total)}</span>
+                <span className="shrink-0 font-medium text-ink tnum">{formatCurrency(p.total + p.notCoveredCost)}</span>
               </div>
             ))}
           </Line>
@@ -236,9 +262,12 @@ function PopulationYears({ planId, color, open, onToggle, average }: { planId: s
   if (!population || !middle || !heavy) return null;
   // One simulated household each, itemised. Not the typical-year or bad-year figures above (the
   // household with middling bills is not the one with the median cost on every plan).
+  // Bills before insurance as this plan priced them (its own line items, network prices included);
+  // the household-wide regional total only orders the households.
+  const billedOn = (r: PlanResult) => r.people.reduce((sum, p) => sum + p.items.reduce((a, it) => a + it.allowedTotal, 0), 0);
   const years = [
-    { key: 'typical', title: 'An example household’s year (middle of the range)', ex: middle, billed: population.exampleYears.middle.billed },
-    { key: 'heavy', title: 'An example household’s year (a heavy year)', ex: heavy, billed: population.exampleYears.heavy.billed },
+    { key: 'typical', title: 'An example household’s year (middle of the range)', ex: middle, billed: billedOn(middle.result) },
+    { key: 'heavy', title: 'An example household’s year (a heavy year)', ex: heavy, billed: billedOn(heavy.result) },
   ] as const;
   return (
     <>
@@ -266,7 +295,7 @@ function PopulationYears({ planId, color, open, onToggle, average }: { planId: s
           {years.map(({ key, title, ex, billed }) => (
             <div key={key} className="min-w-0" data-testid={`plan-year-${key}`}>
               <p className="mb-1 text-sm font-semibold text-ink">{title}</p>
-              <p className="mb-1 text-xs text-gray-600 tnum">About {formatCurrency(billed)} of care before insurance for the household, drawn from survey years.</p>
+              <p className="mb-1 text-xs text-gray-600 tnum">About {formatCurrency(billed)} of care before insurance for the household at this plan’s prices, drawn from survey years.</p>
               <Breakdown result={ex.result} tax={ex.tax} testId={`plan-breakdown-${key}`} />
               <div className="mt-1 flex items-center justify-between gap-2 rounded-control bg-gray-50 px-3 py-2">
                 <span className="text-sm font-medium text-ink">{taxOn ? 'This household’s total (after tax)' : 'This household’s total'}</span>
@@ -292,6 +321,8 @@ function PopulationYears({ planId, color, open, onToggle, average }: { planId: s
 
 export default function PlanCard({ row, incomplete = false }: { row: PlanComparison; incomplete?: boolean }) {
   const ws = useWorkspace();
+  const { dispatch } = useWorkspaceStore();
+  const anyHsaPlan = ws.planSet.plans.some((p) => p.hsaEligible);
   const assumed = useResolvedPrices();
   const { sim, population: popResult } = useSimulation();
   const taxOn = ws.tax.enabled;
@@ -310,7 +341,13 @@ export default function PlanCard({ row, incomplete = false }: { row: PlanCompari
   const noOon = noOutOfNetworkLine(plan);
   const worst = popResult?.worstCase[plan.id]?.total ?? (taxOn ? t.afterTaxWorstCase : r.worstCase);
   const typical = popResult?.typicalYear[plan.id] ?? s?.p50;
-  const ownPremiumMissing = !premiumEnteredFor(plan, ws.household.tier);
+  const tier = ws.household.tier;
+  const ownPremiumMissing = !premiumEnteredFor(plan, tier);
+  const ownMissing = missingFieldsFor(plan, tier);
+  const dedEntered = limitEnteredFor(plan, tier === 'employee' ? 'deductibleIndividual' : 'deductibleFamily');
+  const oopEntered = limitEnteredFor(plan, tier === 'employee' ? 'oopMaxIndividual' : 'oopMaxFamily');
+  const ownMissingWords = ownMissing.map((f) => MISSING_FIELD_WORDS[f]);
+  const ownMissingText = ownMissingWords.length <= 1 ? ownMissingWords[0] ?? '' : `${ownMissingWords.slice(0, -1).join(', ')} and ${ownMissingWords[ownMissingWords.length - 1]}`;
 
   return (
     <article className="card overflow-hidden" data-testid="plan-card" aria-labelledby={`card-${plan.id}`}>
@@ -325,21 +362,24 @@ export default function PlanCard({ row, incomplete = false }: { row: PlanCompari
         <dl className="mt-2 grid grid-cols-3 gap-2 text-xs" data-testid="plan-limits">
           <div className="min-w-0">
             <dt className="text-gray-600">Deductible</dt>
-            <dd className="font-medium text-ink tnum">{formatCurrency(r.deductibleLimit)}</dd>
+            <dd className={`font-medium tnum ${dedEntered ? 'text-ink' : 'text-caution-900'}`}>{dedEntered ? formatCurrency(r.deductibleLimit) : 'Not entered'}</dd>
           </div>
           <div className="min-w-0">
             <dt className="text-gray-600">Out-of-pocket max</dt>
-            <dd className="font-medium text-ink tnum">{formatCurrency(r.oopMaxLimit)}</dd>
+            <dd className={`font-medium tnum ${oopEntered ? 'text-ink' : 'text-caution-900'}`} data-testid="plan-oop-max">{oopEntered ? formatCurrency(r.oopMaxLimit) : 'Not entered'}</dd>
           </div>
           <div className="min-w-0">
             <dt className="text-gray-600">Per paycheck</dt>
-            <dd className="font-medium text-ink tnum">{formatCents(r.premiumPerPaycheck)}</dd>
+            <dd className={`font-medium tnum ${ownPremiumMissing ? 'text-caution-900' : 'text-ink'}`} data-testid="plan-premium">{ownPremiumMissing ? 'Not entered' : formatCents(r.premiumPerPaycheck)}</dd>
           </div>
         </dl>
+        <FederalLimitNote plan={plan} planYear={ws.planSet.planYear} onGrandfathered={(v) => dispatch({ type: 'updatePlan', planId: plan.id, patch: { grandfathered: v } })} />
 
         {incomplete ? (
           <p className="mt-4 rounded-control bg-gray-50 px-3 py-2.5 text-sm text-gray-600" data-testid="plan-sim-missing">
-            {ownPremiumMissing ? 'Enter this plan’s premium in step 3 to see its yearly cost.' : 'Yearly costs appear once every plan has a premium.'}
+            {ownMissing.length > 0
+              ? `Enter this plan’s ${ownMissingText} in step 3 to see its yearly cost.`
+              : 'Yearly costs appear once every plan has its premium, deductible and out-of-pocket maximum.'}
           </p>
         ) : (
           s &&
@@ -348,7 +388,7 @@ export default function PlanCard({ row, incomplete = false }: { row: PlanCompari
               <dl className="grid grid-cols-3 gap-2 tnum">
                 <div className="min-w-0">
                   <dt className="text-xs text-gray-600">
-                    <FigureLabel figure="typical" taxOn={taxOn} align="start" />
+                    <FigureLabel figure="typical" taxOn={taxOn} hsaPlan={anyHsaPlan} align="start" />
                   </dt>
                   <dd className="text-lg font-semibold text-ink" data-testid="plan-typical">
                     {formatCurrency(typical)}
@@ -356,7 +396,7 @@ export default function PlanCard({ row, incomplete = false }: { row: PlanCompari
                 </div>
                 <div className="min-w-0">
                   <dt className="text-xs text-gray-600">
-                    <FigureLabel figure="bad" taxOn={taxOn} />
+                    <FigureLabel figure="bad" taxOn={taxOn} hsaPlan={anyHsaPlan} />
                   </dt>
                   <dd className="text-base font-medium text-ink" data-testid="plan-bad">
                     {formatCurrency(s.p90)}
@@ -364,7 +404,7 @@ export default function PlanCard({ row, incomplete = false }: { row: PlanCompari
                 </div>
                 <div className="min-w-0">
                   <dt className="text-xs text-gray-600">
-                    <FigureLabel figure="worst" taxOn={taxOn} align="end" />
+                    <FigureLabel figure="worst" taxOn={taxOn} hsaPlan={anyHsaPlan} align="end" />
                   </dt>
                   <dd className="text-base font-medium text-ink" data-testid="plan-worst">
                     {formatCurrency(worst)}
@@ -421,7 +461,7 @@ export default function PlanCard({ row, incomplete = false }: { row: PlanCompari
           </button>
         </h4>
 
-        {activeCats.length === 0 && (
+        {activeCats.length === 0 && r.notCoveredCost === 0 && (
           <p className="px-1 py-2 text-sm text-gray-600" data-testid="no-planned-care">
             No planned care entered, so this part is premiums only. The simulated year above shows what care is likely to add.
           </p>

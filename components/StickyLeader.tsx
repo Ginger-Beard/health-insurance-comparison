@@ -6,12 +6,12 @@
 //  - StickyLeader: a compact bar at the bottom while neither the answer nor the results are on
 //    screen, with a jump to the results.
 // Both say exactly what the verdict says (same `useResults`), and neither ranks plans while a
-// premium is missing. Hidden on wide screens, where the results sit beside the setup.
+// premium, deductible or out-of-pocket maximum is missing. Hidden on wide screens, where the results sit beside the setup.
 
 import { useEffect, useState } from 'react';
 import { joinNames } from '@/lib/aboutEstimate';
 import { formatCurrency } from '@/lib/format';
-import { goToPremiums } from './resultsNav';
+import { goToMissingInputs } from './resultsNav';
 import { useResults } from './useResults';
 
 /** The bar's first line: who is ahead, worded by how close the plans are. */
@@ -29,14 +29,14 @@ function leaderLine(r: ReturnType<typeof useResults>): { title: string; sub: str
 
 export function PhoneAnswer() {
   const results = useResults();
-  const { missing, verdict } = results;
+  const { missing, premiumsOnly, prompt, verdict } = results;
   return (
     <section aria-label="The answer so far" className="card mb-4 px-4 py-4 lg:hidden" id="phone-answer" data-testid="phone-answer">
       {missing.length > 0 ? (
         <>
-          <p className="font-display text-lg leading-snug text-ink">Add the premium for {joinNames(missing)} to see a comparison.</p>
-          <button type="button" className="btn-primary mt-3" onClick={goToPremiums}>
-            Enter the premium{missing.length === 1 ? '' : 's'}
+          <p className="font-display text-lg leading-snug text-ink">{prompt}</p>
+          <button type="button" className="btn-primary mt-3" onClick={goToMissingInputs}>
+            {premiumsOnly ? `Enter the premium${missing.length === 1 ? '' : 's'}` : 'Enter the missing figures'}
           </button>
         </>
       ) : (
@@ -72,7 +72,7 @@ export default function StickyLeader() {
     return () => io.disconnect();
   }, []);
 
-  const { missing } = results;
+  const { missing, premiumsOnly } = results;
   const line = missing.length > 0 ? null : leaderLine(results);
   if (missing.length === 0 && !line) return null;
 
@@ -95,8 +95,8 @@ export default function StickyLeader() {
           </div>
         ) : (
           <p className="min-w-0 text-sm leading-tight text-ink">
-            <span className="block truncate font-semibold">Premium missing</span>
-            <span className="block truncate text-xs text-gray-600">Add it for {joinNames(missing)} to compare</span>
+            <span className="block truncate font-semibold">{premiumsOnly ? 'Premium missing' : 'Figures missing'}</span>
+            <span className="block truncate text-xs text-gray-600">Add {premiumsOnly ? 'it' : 'them'} for {joinNames(missing)} to compare</span>
           </p>
         )}
         {line ? (
@@ -104,8 +104,8 @@ export default function StickyLeader() {
             See results
           </a>
         ) : (
-          <button type="button" className="btn-primary shrink-0" tabIndex={answerVisible ? -1 : 0} onClick={goToPremiums}>
-            Add premium
+          <button type="button" className="btn-primary shrink-0" tabIndex={answerVisible ? -1 : 0} onClick={goToMissingInputs}>
+            {premiumsOnly ? 'Add premium' : 'Add figures'}
           </button>
         )}
       </div>

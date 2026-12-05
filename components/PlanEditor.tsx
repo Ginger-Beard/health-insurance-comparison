@@ -12,12 +12,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useWorkspaceStore } from '@/lib/workspaceStore';
-import { COVERAGE_TIERS, PLAN_TYPES, RX_MAIL_KEYS, SERVICE_KEYS, coverageTierLabels } from '@/lib/schema';
-import type { CoverageTier, CostShare, PlanDoc, PlanType, RxMailKey, SbcDetails, ServiceKey } from '@/lib/schema';
+import { COVERAGE_TIERS, MATERNITY_KEYS, PLAN_TYPES, RX_MAIL_KEYS, SERVICE_KEYS, coverageTierLabels } from '@/lib/schema';
+import type { CoverageTier, CostShare, LimitKey, MaternityShares, PlanDoc, PlanType, RxMailKey, SbcDetails, ServiceKey } from '@/lib/schema';
+import { withoutDoctorFees } from '@/lib/calculator';
+import { limitEnteredFor, limitsEnteredRecord } from '@/lib/planInputs';
+import { premiumEnteredFor } from '@/lib/premiums';
+import OptionalMoneyInput from './ui/OptionalMoneyInput';
 import { MAX_PLANS, validatePlanDoc } from '@/lib/validate';
 import { SBC_EXAMPLE_LABELS, SERVICE_SHORT_LABELS, outOfNetworkText } from '@/lib/aboutEstimate';
 import { payerForInsurer, payerLabel } from '@/lib/networkPrices/insurers';
 import CostShareInput, { NumInput } from './CostShareInput';
+import FederalLimitNote from './FederalLimitNote';
 
 // ---------------------------------------------------------------------------
 // Public types and helpers
@@ -108,6 +113,23 @@ export const SERVICE_LABELS: Record<ServiceKey, string> = {
   rxNonPreferred: 'Non-preferred brand drugs (30-day retail)',
   rxSpecialty: 'Specialty drugs',
 };
+
+export const MATERNITY_LABELS: Record<keyof MaternityShares, string> = {
+  officeVisits: 'Pregnancy: office visits (prenatal care)',
+  deliveryFacility: 'Childbirth: facility (hospital)',
+  deliveryProfessional: 'Childbirth: professional (doctors)',
+};
+
+/** A starting point for a plan's own pregnancy rows: free prenatal visits, the delivery on the hospital-stay rule. */
+export function defaultMaternity(plan: PlanDoc): MaternityShares {
+  const stay = plan.services.inpatient;
+  const doctorRate = (stay.kind === 'copay' || stay.kind === 'perDayCopay') && stay.doctorFees ? stay.doctorFees.rate : null;
+  return {
+    officeVisits: { kind: 'copay', amount: 0 },
+    deliveryFacility: withoutDoctorFees(stay),
+    deliveryProfessional: doctorRate !== null ? { kind: 'coinsurance', rate: doctorRate } : withoutDoctorFees(stay),
+  };
+}
 
 const MAIL_LABELS: Record<RxMailKey, string> = {
   rxGeneric: 'Generic drugs (90-day mail order)',
@@ -213,6 +235,7 @@ function PlanEditorDialog({ initial, onClose }: { initial: OpenState; onClose: (
   const [dismissed, setDismissed] = useState<Set<number>>(new Set());
   const [attempted, setAttempted] = useState(false);
   const [showTier1, setShowTier1] = useState(!!initial.draft.tier1);
+  const [showMaternity, setShowMaternity] = useState(!!initial.draft.maternity);
   const [showAll, setShowAll] = useState(!initial.importMode);
   const tier = workspace.household.tier;
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -274,10 +297,11 @@ function PlanEditorDialog({ initial, onClose }: { initial: OpenState; onClose: (
     if (ins) p.insurer = ins;
     else delete p.insurer;
     if (!showTier1) delete p.tier1;
+    if (!showMaternity) delete p.maternity;
     if (!p.hsaEligible) p.employerHSA = zeroTiers();
     p.notes = p.notes.map((n) => n.trim()).filter(Boolean);
     return p;
-  }, [draft, showTier1]);
+  }, [draft, showTier1, showMaternity]);
 
   const problems = useMemo<Problem[]>(() => {
     if (!attempted) return [];
@@ -360,7 +384,7 @@ function PlanEditorDialog({ initial, onClose }: { initial: OpenState; onClose: (
       addPlan(plan, { replaceSample: initial.replaceSample });
     } else {
       const { id, ...rest } = plan;
-      dispatch({ type: 'updatePlan', planId: id, patch: { ...rest, tier1: plan.tier1, insurer: plan.insurer, network: plan.network, sbc: plan.sbc, networkPrices: plan.networkPrices } });
+      dispatch({ type: 'updatePlan', planId: id, patch: { ...rest, tier1: plan.tier1, maternity: plan.maternity, insurer: plan.insurer, network: plan.network, sbc: plan.sbc, networkPrices: plan.networkPrices } });
     }
     initial.onSaved?.(plan);
     onClose();
@@ -396,6 +420,26 @@ function PlanEditorDialog({ initial, onClose }: { initial: OpenState; onClose: (
     </div>
   );
 
+  /** A money field where empty means "not entered" (premiums, deductibles, out-of-pocket maximums; $0 is valid once typed). */
+  const optionalMoneyField = (path: string, label: string, value: number | null, onChange: (v: number | null) => void, ariaLabel?: string) =>
+    !visible(path) ? null : (
+    <div className={`min-w-0 ${ring(path)}`}>
+      <label htmlFor={`pe-${path}`} className="field-label">
+        {label}
+      </label>
+      <div className="relative min-w-0">
+        <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-gray-500">$</span>
+        <OptionalMoneyInput id={`pe-${path}`} value={value} ariaLabel={ariaLabel} missing={value === null} placeholder="Not entered" onChange={onChange} className="pl-6" />
+      </div>
+      {errorBox(path)}
+      {reviewBox(path)}
+    </div>
+  );
+  const limitField = (key: LimitKey, label: string) =>
+    optionalMoneyField(key, label, limitEnteredFor(draft, key) ? draft[key] : null, (v) =>
+      edit(key, (d) => ({ ...d, [key]: v ?? 0, limitsEntered: { ...limitsEnteredRecord(d), [key]: v !== null } }))
+    );
+
   const shareRow = (path: string, label: string, value: CostShare, onChange: (s: CostShare) => void) =>
     !visible(path) ? null : (
     <div key={path} className={`grid md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] gap-x-4 gap-y-1 py-3 border-b border-gray-100 last:border-0 ${ring(path)}`}>
@@ -418,7 +462,14 @@ function PlanEditorDialog({ initial, onClose }: { initial: OpenState; onClose: (
       <div key={t} className="min-w-0">
         {showLabel && <div className="mb-1 text-sm font-medium text-gray-800">{coverageTierLabels[t]}</div>}
         <div className="grid min-w-0 grid-cols-2 gap-3">
-          {moneyField(pp, 'Premium per paycheck', draft.premiumPerPaycheck[t], (v) => edit(pp, (d) => ({ ...d, premiumPerPaycheck: { ...d.premiumPerPaycheck, [t]: v }, ...(v > 0 ? { premiumEntered: { ...d.premiumEntered, [t]: true } } : {}) })), `${coverageTierLabels[t]}: premium per paycheck`)}
+          {optionalMoneyField(
+            pp,
+            'Premium per paycheck',
+            premiumEnteredFor(draft, t) ? draft.premiumPerPaycheck[t] : null,
+            // Any valid amount typed, $0 included, is an entered premium; clearing the field makes it "not entered".
+            (v) => edit(pp, (d) => ({ ...d, premiumPerPaycheck: { ...d.premiumPerPaycheck, [t]: v ?? 0 }, premiumEntered: { ...d.premiumEntered, [t]: v !== null } })),
+            `${coverageTierLabels[t]}: premium per paycheck`
+          )}
           {draft.hsaEligible
             ? moneyField(hp, 'Employer HSA per year', draft.employerHSA[t], (v) => edit(hp, (d) => ({ ...d, employerHSA: { ...d.employerHSA, [t]: v } })), `${coverageTierLabels[t]}: employer HSA per year`)
             : null}
@@ -568,7 +619,7 @@ function PlanEditorDialog({ initial, onClose }: { initial: OpenState; onClose: (
               <summary className="cursor-pointer select-none px-3 py-2 text-sm font-medium text-accent-700">
                 Other coverage levels (optional)
                 <span className="block text-xs font-normal text-gray-600">
-                  {otherTiers.filter((t) => draft.premiumPerPaycheck[t] > 0).length} of {otherTiers.length} filled in. Only needed if you might switch coverage level.
+                  {otherTiers.filter((t) => premiumEnteredFor(draft, t)).length} of {otherTiers.length} filled in. Only needed if you might switch coverage level.
                 </span>
               </summary>
               <div className="space-y-3 px-3 pb-3 pt-1">{otherTiers.map((t) => premiumRow(t, true))}</div>
@@ -585,11 +636,22 @@ function PlanEditorDialog({ initial, onClose }: { initial: OpenState; onClose: (
                 On the SBC&rsquo;s first page: &ldquo;What is the overall deductible?&rdquo; and &ldquo;What is the out-of-pocket limit for this plan?&rdquo; (in-network amounts).
               </p>
               <div className="grid min-w-0 grid-cols-2 gap-3">
-                {moneyField('deductibleIndividual', 'Deductible: individual', draft.deductibleIndividual, (v) => setField('deductibleIndividual', v))}
-                {moneyField('deductibleFamily', 'Deductible: family', draft.deductibleFamily, (v) => setField('deductibleFamily', v))}
-                {moneyField('oopMaxIndividual', 'Out-of-pocket max: individual', draft.oopMaxIndividual, (v) => setField('oopMaxIndividual', v))}
-                {moneyField('oopMaxFamily', 'Out-of-pocket max: family', draft.oopMaxFamily, (v) => setField('oopMaxFamily', v))}
+                {limitField('deductibleIndividual', 'Deductible: individual')}
+                {limitField('deductibleFamily', 'Deductible: family')}
+                {limitField('oopMaxIndividual', 'Out-of-pocket max: individual')}
+                {limitField('oopMaxFamily', 'Out-of-pocket max: family')}
               </div>
+              <p className="mt-1 text-xs text-gray-600">An empty field is &ldquo;not entered&rdquo;: the plans are not compared until it is filled in. Enter 0 for a plan with no deductible.</p>
+              <FederalLimitNote
+                plan={draft}
+                planYear={workspace.planSet.planYear}
+                onGrandfathered={(v) =>
+                  setDraft((d) => {
+                    const { grandfathered: _drop, ...rest } = d;
+                    return v ? { ...rest, grandfathered: true } : rest;
+                  })
+                }
+              />
               {visible('familyAccumulation') && (
                 <fieldset className={`mt-3 ${ring('familyAccumulation')}`}>
                   <legend className="field-label">How does the family deductible work?</legend>
@@ -628,6 +690,41 @@ function PlanEditorDialog({ initial, onClose }: { initial: OpenState; onClose: (
               <div>
                 {SERVICE_KEYS.map((k) => shareRow(`services.${k}`, SERVICE_LABELS[k], draft.services[k], (s) => edit(`services.${k}`, (d) => ({ ...d, services: { ...d.services, [k]: s } }))))}
               </div>
+            </section>
+          )}
+
+          {/* The plan's own pregnancy rows */}
+          {anyVisible(['maternity', ...MATERNITY_KEYS.map((k) => `maternity.${k}`)]) && (
+            <section className={sectionClass} aria-labelledby="pe-maternity">
+              <h3 id="pe-maternity" className={h3}>
+                Pregnancy and childbirth (optional)
+              </h3>
+              <label className="flex items-start gap-2.5 text-sm text-gray-800">
+                <input
+                  type="checkbox"
+                  checked={showMaternity}
+                  data-testid="pe-maternity"
+                  onChange={(e) => {
+                    setShowMaternity(e.target.checked);
+                    if (e.target.checked && !draft.maternity) setDraft((d) => ({ ...d, maternity: defaultMaternity(d) }));
+                  }}
+                  className="mt-0.5 h-[18px] w-[18px]"
+                />
+                <span>
+                  Use the plan&rsquo;s own pregnancy rows
+                  <span className="block text-xs text-gray-600">
+                    The SBC&rsquo;s &ldquo;If you are pregnant&rdquo; rows. Without them, prenatal visits are free (preventive care) and a delivery follows the hospital-stay rule.
+                  </span>
+                </span>
+              </label>
+              {reviewBox('maternity')}
+              {showMaternity && draft.maternity && (
+                <div className="mt-1">
+                  {MATERNITY_KEYS.map((k) =>
+                    shareRow(`maternity.${k}`, MATERNITY_LABELS[k], draft.maternity![k], (s) => edit(`maternity.${k}`, (d) => ({ ...d, maternity: { ...(d.maternity ?? defaultMaternity(d)), [k]: s } })))
+                  )}
+                </div>
+              )}
             </section>
           )}
 

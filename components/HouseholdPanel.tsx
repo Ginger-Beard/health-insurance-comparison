@@ -4,7 +4,7 @@
 
 import { useState } from 'react';
 import { hasUsage } from '@/lib/household';
-import { blocksForAge, describeUsage, personEvents } from '@/lib/riskBlocks';
+import { blocksForAge, describeUsage, MAX_RATE_PER_YEAR, personEvents, toggleBlockSelection } from '@/lib/riskBlocks';
 import { serviceSummary } from '@/lib/planDisplay';
 import type { NumericUsageKey, Person, PersonUsage, PlanDoc, ServiceKey } from '@/lib/schema';
 import { useWorkspaceStore } from '@/lib/workspaceStore';
@@ -81,7 +81,7 @@ function PersonSetup({ person }: { person: Person }) {
   const events = personEvents(person);
 
   const toggle = (blockId: string, on: boolean) =>
-    patch({ blocks: on ? [...person.blocks, { blockId }] : person.blocks.filter((b) => b.blockId !== blockId) });
+    patch({ blocks: toggleBlockSelection(person.blocks, blockId, on) }); // ticking one unticks a block it cannot go with
   const setOdds = (blockId: string, key: string, value: number) =>
     patch({ blocks: person.blocks.map((b) => (b.blockId === blockId ? { ...b, odds: { ...b.odds, [key]: value } } : b)) });
 
@@ -108,7 +108,7 @@ function PersonSetup({ person }: { person: Person }) {
                           <OddsInput
                             value={e.event.value}
                             step={e.event.kind === 'chance' ? '1' : '0.1'}
-                            max={e.event.kind === 'chance' ? 100 : undefined}
+                            max={e.event.kind === 'chance' ? 100 : MAX_RATE_PER_YEAR}
                             label={`${e.event.label} odds`}
                             onChange={(v) => setOdds(block.id, e.key, v)}
                           />

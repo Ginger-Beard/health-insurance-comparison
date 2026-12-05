@@ -17,7 +17,7 @@ import Step from './ui/Step';
  * range when the field loses focus.
  */
 function AgeField({ person, showExpecting }: { person: Person; showExpecting: boolean }) {
-  const { workspace, dispatch } = useWorkspaceStore();
+  const { dispatch } = useWorkspaceStore();
   const age = personAge(person);
   const slot = coveredAsOf(person);
   const { min, max } = AGE_LIMITS[slot];
@@ -34,11 +34,8 @@ function AgeField({ person, showExpecting }: { person: Person; showExpecting: bo
       setDraft(String(fixed));
     }
   };
-  const setExpecting = (on: boolean) => {
-    // One expecting adult at a time: ticking one clears the other.
-    if (on) for (const other of workspace.household.people) if (other.id !== person.id && other.expectingBaby) dispatch({ type: 'updatePerson', personId: other.id, patch: { expectingBaby: false } });
-    dispatch({ type: 'updatePerson', personId: person.id, patch: { expectingBaby: on } });
-  };
+  // One expecting adult at a time, moved in one step (no child is added in between).
+  const setExpecting = (on: boolean) => dispatch({ type: 'setExpecting', personId: on ? person.id : null });
   return (
     <div className="min-w-0 rounded-control border border-line px-2 py-1" data-testid={`person-age-${person.id}`}>
     <div className="flex min-w-0 items-center justify-between gap-2">
@@ -119,7 +116,9 @@ export default function CoveragePanel() {
   const { household } = workspace;
   const tier = household.tier;
   const kids = childCount(household);
-  const setKids = (n: number) => dispatch({ type: 'setChildCount', count: Math.min(MAX_CHILDREN, Math.max(1, n || 1)) });
+  // While an adult is expecting, a children tier may list no child yet (the baby is the child).
+  const minKids = tierHasChildren(tier) && expecting(household.people) ? 0 : 1;
+  const setKids = (n: number) => dispatch({ type: 'setChildCount', count: Math.min(MAX_CHILDREN, Math.max(minKids, Number.isFinite(n) ? n : minKids)) });
   const profiles = profileTableFor(workspace.planSet.planYear);
   const oldest = profiles.ageBands[profiles.ageBands.length - 1];
   const over = household.people.filter((p) => beyondSurveyAge(profiles, personAge(p)));
@@ -147,21 +146,21 @@ export default function CoveragePanel() {
         ))}
       </div>
       {tierHasChildren(tier) && (
-        <div className="mt-3 flex items-center gap-3">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
           <label htmlFor="children-count" className="text-sm font-medium text-gray-700">
             Number of children
           </label>
           <div className="flex items-center">
-            <button type="button" className="btn-quiet btn-sm h-10 w-10 rounded-r-none px-0" aria-label="One fewer child" onClick={() => setKids(kids - 1)} disabled={kids <= 1}>
+            <button type="button" className="btn-quiet btn-sm h-10 w-10 rounded-r-none px-0" aria-label="One fewer child" onClick={() => setKids(kids - 1)} disabled={kids <= minKids}>
               −
             </button>
             <input
               id="children-count"
               type="number"
-              min={1}
+              min={minKids}
               max={MAX_CHILDREN}
-              value={kids || (baby ? 0 : '')}
-              onChange={(e) => setKids(Math.max(0, parseInt(e.target.value) || 0))}
+              value={kids}
+              onChange={(e) => setKids(parseInt(e.target.value))}
               onFocus={(e) => e.target.select()}
               className="h-10 w-14 rounded-none border border-x-0 px-2 text-center text-sm tnum"
             />
@@ -169,6 +168,11 @@ export default function CoveragePanel() {
               +
             </button>
           </div>
+          {minKids === 0 && (
+            <span className="text-xs text-gray-600" data-testid="children-without-baby">
+              Not counting the baby{kids === 0 ? ': 0 if this is your first' : ''}.
+            </span>
+          )}
         </div>
       )}
       <div className="mt-3 grid min-w-0 grid-cols-1 gap-2 min-[400px]:grid-cols-2" role="group" aria-label="Ages" data-testid="person-ages">

@@ -5,13 +5,13 @@
 
 import { useState } from 'react';
 import { effectiveRatePercents, taxProfile } from '@/lib/calculator';
-import { maxOwnHSA, workspaceHsa } from '@/lib/comparison';
+import { maxOwnRange, taxPeopleCount, workspaceHsa } from '@/lib/comparison';
 import { userFreshness } from '@/lib/freshness';
 import { formatCents, formatCurrency } from '@/lib/format';
 import { coveredAsOf, personAge } from '@/lib/household';
-import { HSA_CATCH_UP_AGE, hsaHolderAge } from '@/lib/hsa';
+import { HSA_CATCH_UP_AGE, MEDICARE_AGE, hsaHolderAge } from '@/lib/hsa';
 import type { HsaChoice, TaxOptions } from '@/lib/schema';
-import { asksOwnWages, estimateRates, preTaxSavings, stateTreatment, taxData, taxDataFor, taxLimitsFor, unconfirmedWhat } from '@/lib/tax';
+import { asksOwnWages, asksRetirementDeferrals, estimateRates, preTaxSavings, stateTreatment, taxData, taxDataFor, taxLimitsFor, unconfirmedWhat } from '@/lib/tax';
 import { useWorkspaceStore } from '@/lib/workspaceStore';
 import CheckboxField from './ui/CheckboxField';
 import DecimalInput from './ui/DecimalInput';
@@ -32,28 +32,45 @@ export default function TaxPanel({ compact = false }: { compact?: boolean } = {}
   const anyFsa = plans.some((p) => !p.hsaEligible);
   const people = workspace.household.people;
   const holderAge = hsaHolderAge(people);
-  const hsaMax = maxOwnHSA(plans, tier, planYear, holderAge);
-  const minPerPaycheck = tax.employerHsaMinPerPaycheck[tier] || 0;
+  const maxRange = maxOwnRange(workspace);
   const hsaPlans = plans.filter((p) => p.hsaEligible);
   // Your HSA contribution as priced on each HSA plan (lib/hsa.ts), and the plan that would lose the most employer money.
   const hsaRes = hsaPlans.map((p) => ({ plan: p, r: workspaceHsa(workspace, p) }));
   const shown = hsaRes[0]?.r;
+  // The employer's minimum per paycheck: the plans' own (or the workspace's) for the tier; the largest when plans differ.
+  const minPerPaycheck = hsaRes.reduce((m, x) => (x.r.employerNominal > 0 ? Math.max(m, x.r.minimumPerPaycheck) : m), 0);
+  // The HSA choice still changes the ranking without tax savings when an HSA plan has employer money or a minimum.
+  const hsaMatters = tax.enabled || hsaRes.some((x) => x.r.employerNominal > 0 || x.r.minimumAnnual > 0);
+  // Medicare: asked only when the account holder is 65 or older and an HSA plan is compared.
+  const asksMedicare = anyHsa && holderAge !== undefined && holderAge >= MEDICARE_AGE;
+  const onMedicare = asksMedicare && !!tax.onMedicare;
   const forfeit = [...hsaRes].sort((a, b) => b.r.employerForfeited - a.r.employerForfeited)[0];
   const choice: HsaChoice = tax.hsaChoice ?? 'custom';
   const adultChild = people.some((p) => coveredAsOf(p) === 'child' && personAge(p) >= 19);
   const estimating = tax.mode === 'estimate';
   const stateInfo = tax.state ? taxData.states.find((x) => x.code === tax.state) : undefined;
-  const treatment = stateTreatment(tax.state, planYear);
-  const peopleCount = people.length;
+  const treatment = stateTreatment(tax.state, planYear, tax.filingStatus);
+  const peopleCount = taxPeopleCount(workspace);
   const ownStateRate = estimating && !!stateInfo && !!tax.useEnteredStateRate;
-  const est = estimateRates({ income: tax.income, filingStatus: tax.filingStatus, state: tax.state, planYear, people: peopleCount, stateRateOverride: ownStateRate ? tax.stateRate / 100 : null, ownWages: tax.ownWages });
+  const est = estimateRates({ income: tax.income, filingStatus: tax.filingStatus, state: tax.state, planYear, people: peopleCount, stateRateOverride: ownStateRate ? tax.stateRate / 100 : null, ownWages: tax.ownWages, retirementDeferrals: tax.retirementDeferrals });
   // Two earners filing jointly above the Social Security wage base: whose pay the deductions come out of matters.
-  const askOwnWages = estimating && asksOwnWages(tax.filingStatus, tax.income, planYear);
+  const askOwnWages = estimating && asksOwnWages(tax.filingStatus, tax.income, planYear, tax.retirementDeferrals);
+  // The largest pre-tax amount among the plans (premiums unless taken after tax, your HSA money, the FSA election).
+  const maxPreTax = Math.max(
+    0,
+    ...plans.map(
+      (p) =>
+        (tax.premiumsAfterTax ? 0 : (p.premiumPerPaycheck[tier] || 0) * paychecks) +
+        (p.hsaEligible ? workspaceHsa(workspace, p).ownAnnual : Math.max(0, Math.min(tax.fsaContribution, taxLimitsFor(planYear).healthFsaLimit)))
+    )
+  );
+  // Retirement deferrals change a result only near the Social Security wage base or the additional-Medicare threshold.
+  const askDeferrals = estimating && (asksRetirementDeferrals({ income: tax.income, filingStatus: tax.filingStatus, planYear, ownWages: tax.ownWages }, maxPreTax, holderAge) || (tax.retirementDeferrals ?? 0) > 0);
   const notices = userFreshness(planYear, tax.state);
   const fsaMax = taxLimitsFor(planYear).healthFsaLimit;
   const pct = (f: number) => `${(f * 100).toFixed(2).replace(/\.?0+$/, '')}%`;
   const eff = effectiveRatePercents(tax, planYear, peopleCount);
-  const unconfirmed = estimating && stateInfo ? unconfirmedWhat(tax.state, planYear) : null;
+  const unconfirmed = estimating && stateInfo ? unconfirmedWhat(tax.state, planYear, tax.filingStatus) : null;
   const localRate = tax.localRate ?? 0;
   const [localOpen, setLocalOpen] = useState(false);
   const localShown = localOpen || localRate > 0 || (!!stateInfo && treatment.localIncomeTax);
@@ -68,8 +85,8 @@ export default function TaxPanel({ compact = false }: { compact?: boolean } = {}
     for (const p of plans) {
       const hsaAmt = p.hsaEligible ? workspaceHsa(workspace, p).ownAnnual : 0;
       const fsaAmt = p.hsaEligible ? 0 : Math.max(0, Math.min(tax.fsaContribution, fsaMax));
-      const sv = preTaxSavings(profile, { premiums: (p.premiumPerPaycheck[tier] || 0) * paychecks, hsa: hsaAmt, fsa: fsaAmt });
-      rows.premiums.push(sv.itemRate.premiums * 100);
+      const sv = preTaxSavings(profile, { premiums: tax.premiumsAfterTax ? 0 : (p.premiumPerPaycheck[tier] || 0) * paychecks, hsa: hsaAmt, fsa: fsaAmt });
+      if (!tax.premiumsAfterTax) rows.premiums.push(sv.itemRate.premiums * 100);
       if (p.hsaEligible) rows.hsa.push(sv.itemRate.hsa * 100);
       else rows.fsa.push(sv.itemRate.fsa * 100);
     }
@@ -102,12 +119,110 @@ export default function TaxPanel({ compact = false }: { compact?: boolean } = {}
     </div>
   );
 
+  const hsaBlock = (
+    <>
+      {anyHsa && shown && hsaMatters && (
+            <div className={`min-w-0 ${tax.enabled ? 'border-t border-line pt-4' : ''}`}>
+            <fieldset className="min-w-0" data-testid="hsa-choice">
+              <legend className="flex items-center gap-0.5 text-sm font-medium text-ink">
+                How much will you put in the HSA yourself?
+                <HelpTip label="your HSA contribution">
+                  Money you put in your own HSA through payroll. It stays yours, so it is not counted as a cost: the HSA plans&apos; figures only go down by the tax it saves and by any
+                  employer money it unlocks.
+                </HelpTip>
+              </legend>
+              {asksMedicare && (
+                <div className="mt-1 mb-2 min-w-0" data-testid="medicare-question">
+                  <p className="text-sm text-gray-800">Will you be on Medicare (including Part A) during {planYear}?</p>
+                  <div className="mt-1 flex gap-4 text-sm text-gray-800" role="radiogroup" aria-label={`On Medicare during ${planYear}`}>
+                    {([['no', 'No', false], ['yes', 'Yes', true]] as const).map(([k, label, v]) => (
+                      <label key={k} className="flex min-h-[2.25rem] cursor-pointer items-center gap-2">
+                        <input type="radio" name="on-medicare" value={k} checked={!!tax.onMedicare === v} onChange={() => set({ onMedicare: v ? true : undefined })} className="h-4 w-4 accent-accent-600" />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                  {onMedicare && (
+                    <p className="note-caution mt-1" data-testid="medicare-line">
+                      On Medicare you can&apos;t put money in an HSA, and an employer can&apos;t either: the HSA plans are priced with no HSA money at all.
+                    </p>
+                  )}
+                </div>
+              )}
+              {!onMedicare && (
+              <>
+              <div className="mt-1 space-y-1" role="radiogroup" aria-label="How much you put in the HSA">
+                {(
+                  [
+                    ['none', 'Nothing'],
+                    ...(minPerPaycheck > 0 ? ([['minimum', `Just enough to get the employer’s money (${perPaycheck(minPerPaycheck)} a paycheck)`]] as const) : []),
+                    ['max', maxRange && maxRange.high - maxRange.low > 0.5 ? `The most allowed (up to ${formatCurrency(maxRange.high)}, depending on the plan)` : `The most allowed (${formatCurrency(maxRange?.high ?? shown.legalLimit)} a year)`],
+                    ['custom', 'Another amount'],
+                  ] as const
+                ).map(([c, label]) => (
+                  <label key={c} className="flex min-h-[2.25rem] cursor-pointer items-center gap-2 rounded-control px-1 text-sm text-gray-800 hover:bg-gray-50">
+                    <input
+                      type="radio"
+                      name="hsa-choice"
+                      value={c}
+                      checked={choice === c || (c === 'none' && choice === 'minimum' && minPerPaycheck <= 0)}
+                      onChange={() =>
+                        set(c === 'custom' && choice !== 'custom' ? { hsaChoice: c, hsaContribution: Math.round(shown.ownAnnual) } : { hsaChoice: c as HsaChoice })
+                      }
+                      className="h-4 w-4 shrink-0 accent-accent-600"
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+              {choice === 'custom' && (
+                <div className="mt-2 pl-7">
+                  {money(
+                    'Your HSA contribution (per year)',
+                    'tax-hsa',
+                    tax.hsaContribution,
+                    (v) => set({ hsaContribution: Math.min(shown.legalLimit, Math.max(0, v)) }),
+                    undefined,
+                    'Your HSA contribution per year'
+                  )}
+                </div>
+              )}
+              <p className="mt-2 text-xs text-gray-600" data-testid="hsa-summary">
+                Counted: {formatCurrency(shown.ownAnnual)} a year ({perPaycheck(shown.ownAnnual / paychecks)} a paycheck)
+                {shown.clamped ? ', lowered to the most allowed' : ''}. Most allowed for {tier === 'employee' ? 'self-only' : 'family'} coverage: {formatCurrency(shown.legalLimit)}
+                {shown.catchUp > 0 ? ` including the ${formatCurrency(shown.catchUp)} catch-up for age ${HSA_CATCH_UP_AGE} and over` : ''}, your money and the employer&apos;s together.
+              </p>
+              <p className="mt-1 text-xs text-gray-600" data-testid="hsa-effect">
+                {tax.enabled
+                  ? 'The money stays yours, so it is not a cost: only the tax it saves, and any employer money it unlocks, lowers the HSA plans’ figures.'
+                  : 'The money stays yours, so it is not a cost. Tax savings are left out, but the employer money it unlocks still lowers the HSA plans’ figures.'}
+              </p>
+              {forfeit && forfeit.r.employerForfeited > 0.5 && (
+                <p className="note-caution mt-2" data-testid="hsa-forfeit">
+                  You&apos;d miss {hsaPlans.length > 1 ? `${forfeit.plan.name}’s` : 'the employer’s'} {formatCurrency(forfeit.r.employerForfeited)}
+                  {hsaPlans.length > 1 ? ' employer money' : ''} because you&apos;d put in less than {perPaycheck(forfeit.r.minimumPerPaycheck)} a paycheck.
+                </p>
+              )}
+              </>
+              )}
+              <ul className="mt-2 space-y-1 text-xs text-gray-600" data-testid="hsa-notes">
+                <li data-testid="note-fsa-grace">
+                  If you have a general-purpose health FSA this year with a grace period and money left in it on December 31, you can&apos;t contribute to an HSA until the grace period ends.
+                </li>
+                {adultChild && <li data-testid="note-adult-child">An adult child&apos;s bills can be paid from your HSA only if they are your tax dependent.</li>}
+              </ul>
+            </fieldset>
+            </div>
+          )}
+    </>
+  );
+
   return (
     <div className="min-w-0 space-y-4">
       {!compact && (
         <CheckboxField
           label="Include tax savings"
-          tooltip="Premiums, HSA contributions made through payroll and FSA elections come out of your pay before federal, state and payroll taxes. Turn this off to compare raw dollars."
+          tooltip="HSA contributions made through payroll, FSA elections and (at most employers) premiums come out of your pay before federal, state and payroll taxes. If your employer takes premiums out after tax, say so under the premiums in step 3. Turn this off to compare raw dollars."
           checked={tax.enabled}
           onChange={(v) => set({ enabled: v })}
         />
@@ -205,6 +320,26 @@ export default function TaxPanel({ compact = false }: { compact?: boolean } = {}
                     />
                   </div>
                   <p className="mt-1 text-xs text-gray-600">Optional. Left empty, the whole household income is treated as your pay.</p>
+                </div>
+              )}
+              {askDeferrals && (
+                <div className="min-w-0" data-testid="retirement-deferrals">
+                  <label htmlFor="tax-retirement" className="mb-1 block text-xs font-medium text-gray-700">
+                    How much do you put in a 401(k), 403(b) or similar from your pay each year? Social Security and Medicare tax still apply to it.
+                  </label>
+                  <div className="relative min-w-0">
+                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-gray-500">$</span>
+                    <OptionalMoneyInput
+                      id="tax-retirement"
+                      value={tax.retirementDeferrals ?? null}
+                      step="500"
+                      placeholder="none"
+                      ariaLabel="Yearly 401(k), 403(b) or similar contributions from your pay"
+                      onChange={(v) => set({ retirementDeferrals: v === null || v <= 0 ? undefined : v })}
+                      className="pl-6 placeholder:text-gray-400"
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-gray-600">Optional. Asked because your pay is near a payroll-tax limit, where it changes the saving.</p>
                 </div>
               )}
               {stateInfo && unconfirmed && !ownStateRate && (
@@ -336,77 +471,7 @@ export default function TaxPanel({ compact = false }: { compact?: boolean } = {}
             </div>
           )}
 
-          {anyHsa && shown && (
-            <div className="min-w-0 border-t border-line pt-4">
-            <fieldset className="min-w-0" data-testid="hsa-choice">
-              <legend className="flex items-center gap-0.5 text-sm font-medium text-ink">
-                How much will you put in the HSA yourself?
-                <HelpTip label="your HSA contribution">
-                  Money you put in your own HSA through payroll. It stays yours, so it is not counted as a cost: the HSA plans&apos; figures only go down by the tax it saves and by any
-                  employer money it unlocks.
-                </HelpTip>
-              </legend>
-              <div className="mt-1 space-y-1" role="radiogroup" aria-label="How much you put in the HSA">
-                {(
-                  [
-                    ['none', 'Nothing'],
-                    ...(minPerPaycheck > 0 ? ([['minimum', `Just enough to get the employer’s money (${perPaycheck(minPerPaycheck)} a paycheck)`]] as const) : []),
-                    ['max', `The most allowed (${formatCurrency(hsaMax)} a year)`],
-                    ['custom', 'Another amount'],
-                  ] as const
-                ).map(([c, label]) => (
-                  <label key={c} className="flex min-h-[2.25rem] cursor-pointer items-center gap-2 rounded-control px-1 text-sm text-gray-800 hover:bg-gray-50">
-                    <input
-                      type="radio"
-                      name="hsa-choice"
-                      value={c}
-                      checked={choice === c || (c === 'none' && choice === 'minimum' && minPerPaycheck <= 0)}
-                      onChange={() =>
-                        set(c === 'custom' && choice !== 'custom' ? { hsaChoice: c, hsaContribution: Math.round(shown.ownAnnual) } : { hsaChoice: c as HsaChoice })
-                      }
-                      className="h-4 w-4 shrink-0 accent-accent-600"
-                    />
-                    <span>{label}</span>
-                  </label>
-                ))}
-              </div>
-              {choice === 'custom' && (
-                <div className="mt-2 pl-7">
-                  {money(
-                    'Your HSA contribution (per year)',
-                    'tax-hsa',
-                    tax.hsaContribution,
-                    (v) => set({ hsaContribution: Math.min(shown.legalLimit, Math.max(0, v)) }),
-                    undefined,
-                    'Your HSA contribution per year'
-                  )}
-                </div>
-              )}
-              <p className="mt-2 text-xs text-gray-600" data-testid="hsa-summary">
-                Counted: {formatCurrency(shown.ownAnnual)} a year ({perPaycheck(shown.ownAnnual / paychecks)} a paycheck)
-                {shown.clamped ? ', lowered to the most allowed' : ''}. Most allowed for {tier === 'employee' ? 'self-only' : 'family'} coverage: {formatCurrency(shown.legalLimit)}
-                {shown.catchUp > 0 ? ` including the ${formatCurrency(shown.catchUp)} catch-up for age ${HSA_CATCH_UP_AGE} and over` : ''}, your money and the employer&apos;s together.
-              </p>
-              <p className="mt-1 text-xs text-gray-600" data-testid="hsa-effect">
-                The money stays yours, so it is not a cost: only the tax it saves, and any employer money it unlocks, lowers the HSA plans&apos; figures.
-              </p>
-              {forfeit && forfeit.r.employerForfeited > 0.5 && (
-                <p className="note-caution mt-2" data-testid="hsa-forfeit">
-                  You&apos;d miss {hsaPlans.length > 1 ? `${forfeit.plan.name}’s` : 'the employer’s'} {formatCurrency(forfeit.r.employerForfeited)}
-                  {hsaPlans.length > 1 ? ' employer money' : ''} because you&apos;d put in less than {perPaycheck(forfeit.r.minimumPerPaycheck)} a paycheck.
-                </p>
-              )}
-              <ul className="mt-2 space-y-1 text-xs text-gray-600" data-testid="hsa-notes">
-                <li data-testid="note-fsa-grace">
-                  If you have a general-purpose health FSA this year with a grace period and money left in it on December 31, you can&apos;t contribute to an HSA until the grace period ends.
-                </li>
-                {holderAge !== undefined && holderAge >= 65 && <li data-testid="note-medicare">Once you enrol in Medicare you can&apos;t contribute to an HSA.</li>}
-                {adultChild && <li data-testid="note-adult-child">An adult child&apos;s bills can be paid from your HSA only if they are your tax dependent.</li>}
-              </ul>
-            </fieldset>
-            </div>
-          )}
-
+          {hsaBlock}
           {anyFsa && (
             <div className="min-w-0 border-t border-line pt-4">
               {money(
@@ -456,6 +521,7 @@ export default function TaxPanel({ compact = false }: { compact?: boolean } = {}
           )}
         </>
       )}
+      {!tax.enabled && hsaBlock}
     </div>
   );
 }

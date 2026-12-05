@@ -11,9 +11,10 @@ export const COST_SHARE_KIND_LABELS: Record<CostShareKind, string> = {
   copayPlusCoinsurance: 'Copay + %',
   perDayCopay: 'Copay per day',
   specialty: 'Specialty drug %',
+  notCovered: 'Not covered (you pay the full price)',
 };
 
-const KIND_ORDER: CostShareKind[] = ['copay', 'coinsurance', 'copayAfterDeductible', 'copayPlusCoinsurance', 'perDayCopay', 'specialty'];
+const KIND_ORDER: CostShareKind[] = ['copay', 'coinsurance', 'copayAfterDeductible', 'copayPlusCoinsurance', 'perDayCopay', 'specialty', 'notCovered'];
 
 const toPct = (rate: number) => Math.round(rate * 1e6) / 1e4;
 const fromPct = (pct: number) => Math.min(1, Math.max(0, pct / 100));
@@ -52,6 +53,8 @@ function carried(share: CostShare) {
       rate = share.rate;
       maxPerFill = share.maxPerFill;
       break;
+    case 'notCovered':
+      break;
   }
   return { amount, rate, deductibleShare, doctorFees, maxDays, maxPerFill };
 }
@@ -74,6 +77,8 @@ export function convertShare(share: CostShare, kind: CostShareKind): CostShare {
       return { kind, amount: c.amount ?? 0, maxDays: c.maxDays ?? 5, ...ds };
     case 'specialty':
       return { kind, rate: c.rate ?? 0, maxPerFill: c.maxPerFill ?? 250, afterDeductible: false };
+    case 'notCovered':
+      return { kind };
   }
 }
 

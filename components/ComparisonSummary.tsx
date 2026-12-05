@@ -9,12 +9,11 @@
 // While a plan's premium has not been entered nothing is ranked: the card asks for it instead.
 
 import { useMemo } from 'react';
-import { joinNames } from '@/lib/aboutEstimate';
 import { formatCurrency } from '@/lib/format';
 import { coveredAsOf } from '@/lib/household';
 import { useComparison, useWorkspaceStore } from '@/lib/workspaceStore';
 import { FigureLabel } from './Figures';
-import { goToExpectedCare, goToPremiums } from './resultsNav';
+import { goToExpectedCare, goToMissingInputs } from './resultsNav';
 import { useSimulation } from './SimulationProvider';
 import { useResults } from './useResults';
 import Disclosure from './ui/Disclosure';
@@ -26,17 +25,13 @@ const pct = (share: number) => {
   return `${v < 10 ? v.toFixed(1) : Math.round(v)}%`;
 };
 
-/** The prompt shown instead of a verdict while a premium is missing. */
-export function missingPremiumText(names: readonly string[]): string {
-  return `Add the premium for ${joinNames(names)} to see a comparison.`;
-}
-
 export default function ComparisonSummary() {
   const { workspace: ws, dispatch } = useWorkspaceStore();
   const taxOn = ws.tax.enabled;
+  const anyHsaPlan = ws.planSet.plans.some((p) => p.hsaEligible);
   const comparison = useComparison();
   const { sim, level, stale, population } = useSimulation();
-  const { missing, verdict, plans, changes } = useResults();
+  const { missing, premiumsOnly, prompt, verdict, plans, changes } = useResults();
 
   const planned = useMemo(() => [...comparison].sort((a, b) => a.total - b.total), [comparison]);
   const leader = plans.find((p) => p.id === verdict.leaderId);
@@ -52,13 +47,15 @@ export default function ComparisonSummary() {
         </h2>
         <div className="border-b border-line bg-white px-5 pb-5 pt-6 sm:px-7 sm:pt-7" data-testid="verdict" data-status="incomplete">
           <p className="font-display text-2xl leading-snug text-ink sm:text-[1.85rem]" data-testid="verdict-headline" aria-live="polite">
-            {missingPremiumText(missing)}
+            {prompt}
           </p>
           <p className="mt-3 max-w-prose text-base text-gray-700">
-            The plans are not compared until every premium is in: a missing premium would count as $0 and make that plan look cheaper than it is. A free plan is fine: enter 0.
+            {premiumsOnly
+              ? 'The plans are not compared until every premium is in: a missing premium would count as $0 and make that plan look cheaper than it is. A free plan is fine: enter 0.'
+              : 'The plans are not compared until these are in: a figure that was not entered (or could not be read from the plan’s summary) would count as $0 and make that plan look cheaper than it is. $0 is fine once you enter it.'}
           </p>
-          <button type="button" className="btn-primary mt-4" onClick={goToPremiums} data-testid="go-to-premiums">
-            Enter the premium{missing.length === 1 ? '' : 's'}
+          <button type="button" className="btn-primary mt-4" onClick={goToMissingInputs} data-testid="go-to-premiums">
+            {premiumsOnly ? `Enter the premium${missing.length === 1 ? '' : 's'}` : 'Enter the missing figures'}
           </button>
         </div>
       </section>
@@ -93,13 +90,13 @@ export default function ComparisonSummary() {
                   Plan
                 </th>
                 <th scope="col" className="px-1 py-2 font-medium">
-                  <FigureLabel figure="typical" taxOn={taxOn} className="justify-end" />
+                  <FigureLabel figure="typical" taxOn={taxOn} hsaPlan={anyHsaPlan} className="justify-end" />
                 </th>
                 <th scope="col" className="px-1 py-2 font-medium">
-                  <FigureLabel figure="bad" taxOn={taxOn} className="justify-end" />
+                  <FigureLabel figure="bad" taxOn={taxOn} hsaPlan={anyHsaPlan} className="justify-end" />
                 </th>
                 <th scope="col" className="py-2 pl-1 font-medium">
-                  <FigureLabel figure="worst" taxOn={taxOn} align="end" className="justify-end" />
+                  <FigureLabel figure="worst" taxOn={taxOn} hsaPlan={anyHsaPlan} align="end" className="justify-end" />
                 </th>
               </tr>
             </thead>

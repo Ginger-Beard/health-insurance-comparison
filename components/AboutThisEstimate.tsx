@@ -42,7 +42,7 @@ export default function AboutThisEstimate() {
     return `${notices.length ? `Tax figures: ${notices.join(' ')}` : 'Tax figures: current for this plan year.'}${trend.length ? ` Medical cost growth: ${trend.join(' ')}` : ''}`;
   }, [ws.planSet.planYear, ws.tax.state]);
   const groups = useMemo(() => notIncludedGroups(plans), [plans]);
-  const network = useMemo(() => networkPricesText(plans), [plans]);
+  const network = useMemo(() => networkPricesText(plans, ws.estimateMode, ws.planSet.planYear), [plans, ws.estimateMode, ws.planSet.planYear]);
   const book = usePriceBook();
   const region = workspaceRegion(ws);
   const survey = useMemo(() => {
@@ -76,6 +76,8 @@ export default function AboutThisEstimate() {
       expecting: population.drawn.expecting ? { name: ws.household.people.find((p) => p.expectingBaby)?.name ?? 'Someone', newbornIncluded: population.drawn.newbornIncluded } : null,
       preventiveRxPlans: plans.filter((p) => p.preventiveRxBeforeDeductible).map((p) => p.name),
       preventiveRxClasses: Object.values(table.preventiveRx.groups).map((g) => g.label),
+      maternityPlans: plans.filter((p) => !!p.maternity).map((p) => p.name),
+      notCoveredPlans: plans.filter((p) => SERVICE_KEYS.some((k) => p.services[k].kind === 'notCovered')).map((p) => p.name),
       doctorFeePlans: plans.filter((p) => SERVICE_KEYS.some((k) => { const sh = p.services[k]; return (sh.kind === 'copay' || sh.kind === 'perDayCopay') && !!sh.doctorFees && sh.deductibleShare === undefined; })).map((p) => p.name),
       erDoctorShare: doctorFeeShareFor(priceTableFor(ws.planSet.planYear), 'erVisitNotAdmitted', region)?.cell.share,
     });

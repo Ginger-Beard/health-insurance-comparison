@@ -20,6 +20,7 @@ import type { Setting } from '@/lib/networkPrices/serviceMap';
 import { formatCurrency } from '@/lib/format';
 import type { NetworkPrices, PlanDoc, PriceAssumptions } from '@/lib/schema';
 import { taxData } from '@/lib/tax';
+import { LOOKED_UP_NOT_USED, networkUsage } from '@/lib/aboutEstimate';
 import { useResolvedPrices, useWorkspaceStore } from '@/lib/workspaceStore';
 import Chevron from './ui/Chevron';
 import Spinner from './ui/Spinner';
@@ -406,7 +407,9 @@ function PlanLookup({ plan }: { plan: PlanDoc }) {
   const sess = api.sessions[plan.id] ?? { phase: 'idle' as Phase };
   const payer = payerForInsurer(plan.insurer);
   const np = plan.networkPrices;
-  const applied = np ? Object.keys(np.values).length : 0;
+  const usage = networkUsage(plan, workspace.estimateMode, workspace.planSet.planYear);
+  const applied = usage.used.length;
+  const notUsed = usage.lookedUpOnly.length;
   const btn = 'btn-quiet';
 
   return (
@@ -420,7 +423,7 @@ function PlanLookup({ plan }: { plan: PlanDoc }) {
       </div>
       <p className="text-xs text-gray-600 mt-0.5" data-testid="np-status">
         {np
-          ? `Using network prices for ${applied} service${applied === 1 ? '' : 's'} from ${np.source.product} (${stateName(np.source.state)}, tests and scans at ${np.source.setting === 'hospital' ? 'a hospital' : 'an independent lab or imaging centre'}), looked up ${day(np.source.fetchedAt)}.`
+          ? `Using network prices for ${applied} service${applied === 1 ? '' : 's'} from ${np.source.product} (${stateName(np.source.state)}, tests and scans at ${np.source.setting === 'hospital' ? 'a hospital' : 'an independent lab or imaging centre'}), looked up ${day(np.source.fetchedAt)}.${notUsed ? ` ${notUsed} more ${notUsed === 1 ? 'was' : 'were'} ${LOOKED_UP_NOT_USED}.` : ''}`
           : 'Using the assumed prices.'}
       </p>
       {np && np.source.setting !== api.setting && (
@@ -687,14 +690,16 @@ export function ImportedLookupOffer() {
 export function PlanNetworkRow({ plan, assumed }: { plan: PlanDoc; assumed: PriceAssumptions }) {
   const [open, setOpen] = useState(false);
   const np = plan.networkPrices;
+  const ws = useWorkspaceStore().workspace;
   const keys = np ? (Object.keys(np.values) as (keyof PriceAssumptions)[]) : [];
+  const usage = networkUsage(plan, ws.estimateMode, ws.planSet.planYear);
   const label = (k: keyof PriceAssumptions) => SERVICE_MAP.find((s) => s.key === k)?.label ?? k;
   return (
     <div className="rounded-control border border-line text-xs text-gray-700" data-testid="plan-network-row">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-[2.25rem] w-full items-center gap-1.5 rounded-control px-2 py-1.5 text-left hover:bg-gray-50">
         <Chevron open={open} />
         <span className="min-w-0 break-words">
-          Network prices: {np ? `${keys.length} from ${np.source.product}` : 'none (assumed prices)'}
+          Network prices: {np ? `${usage.used.length} used from ${np.source.product}${usage.lookedUpOnly.length ? `, ${usage.lookedUpOnly.length} looked up only` : ''}` : 'none (assumed prices)'}
         </span>
       </button>
       {open && (
@@ -714,6 +719,7 @@ export function PlanNetworkRow({ plan, assumed }: { plan: PlanDoc; assumed: Pric
                 {keys.map((k) => (
                   <li key={k}>
                     {label(k)}: network price {formatCurrency(np.values[k]!)} (assumed {formatCurrency(assumed[k])})
+                    {usage.lookedUpOnly.includes(k) ? <span className="text-gray-500">: {LOOKED_UP_NOT_USED}</span> : null}
                   </li>
                 ))}
               </ul>
