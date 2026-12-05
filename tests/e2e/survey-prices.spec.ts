@@ -134,7 +134,7 @@ test('an old-format workspace imports with hand-entered prices kept as overrides
   await expect(page.getByTestId('price-source-pcp')).toContainText('Survey');
   // Hand-entered prices are detailed inputs, so the old file opens in the detailed estimate.
   await expect(page.getByTestId('mode-notice')).toBeVisible();
-  const saved = await savedWorkspace(page, (ws) => ws.schemaVersion === 8 && !!ws.priceBasis);
+  const saved = await savedWorkspace(page, (ws) => ws.schemaVersion === 10 && !!ws.priceBasis);
   expect(saved.estimateMode).toBe('detailed');
   expect(saved.priceBasis).toEqual({ overrides: { specialist: 275, imaging: 1750 } });
   expect(saved.prices).toBeUndefined();

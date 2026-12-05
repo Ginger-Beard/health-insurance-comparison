@@ -103,7 +103,7 @@ test('a workspace saved with a typed rate for a formerly unavailable state keeps
   await own.getByRole('button', { name: 'Switch to the bundled figures' }).click();
   await expect(page.getByTestId('state-own-rate')).toHaveCount(0);
   await expect(page.getByText('State 4.99%', { exact: true })).toBeVisible();
-  await savedWorkspace(page, (w) => w.schemaVersion === 8 && w.tax.useEnteredStateRate === false && w.tax.state === 'GA');
+  await savedWorkspace(page, (w) => w.schemaVersion === 10 && w.tax.useEnteredStateRate === false && w.tax.state === 'GA');
   // 4.99% after Georgia's deduction instead of a flat 5%: a little less state tax saved, so totals rise slightly.
   await expect.poll(async () => (await totals(page))['Sample Choice PPO']).toBeGreaterThanOrEqual(before['Sample Choice PPO']);
 });

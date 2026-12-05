@@ -105,7 +105,8 @@ test('adding a plan by hand replaces the sample; Load sample plans brings it bac
 
 test('the employer HSA minimum is asked in step 3 and drives the "just enough" choice', async ({ page }) => {
   await gotoApp(page);
-  const min = page.getByLabel("Minimum you must put in your HSA per paycheck to get the employer's money");
+  // Asked per plan, in the row of the HSA plan that has employer money; it starts at the shared figure.
+  const min = page.getByLabel("Sample HSA Saver: minimum you must put in your HSA per paycheck to get the employer's money");
   await expect(min).toHaveValue('20');
   const hsa = page.getByTestId('hsa-choice');
   await min.fill('25');
@@ -131,8 +132,12 @@ test('the HSA notes appear only when they apply, and the catch-up shows from 55'
   await page.getByLabel('Age of Adult 1').fill('56');
   await expect(page.getByTestId('hsa-summary')).toContainText('catch-up for age 55 and over');
   await expect.poll(maxLabel).toBeGreaterThan(before);
+  // At 65 and over the passive note is replaced by one question (default No).
   await page.getByLabel('Age of Adult 1').fill('66');
-  await expect(page.getByTestId('note-medicare')).toHaveText("Once you enrol in Medicare you can't contribute to an HSA.");
+  const medicare = page.getByTestId('medicare-question');
+  await expect(medicare).toContainText('Will you be on Medicare (including Part A) during 2027?');
+  await expect(medicare.getByRole('radio', { name: 'No', exact: true })).toBeChecked();
+  await expect(page.getByTestId('note-medicare')).toHaveCount(0);
   await page.getByLabel('Age of Child 1').fill('20');
   await expect(page.getByTestId('note-adult-child')).toHaveText("An adult child's bills can be paid from your HSA only if they are your tax dependent.");
 });

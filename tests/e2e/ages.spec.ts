@@ -89,7 +89,7 @@ test('an older workspace loads with typical ages and asks once for real ones', a
   await expect(prompt).toBeVisible();
   await prompt.getByRole('button', { name: 'Keep these ages' }).click();
   await expect(prompt).toHaveCount(0);
-  await savedWorkspace(page, (w) => w.schemaVersion === 8 && w.household.people.every((p: { ageAssumed?: boolean }) => !p.ageAssumed));
+  await savedWorkspace(page, (w) => w.schemaVersion === 10 && w.household.people.every((p: { ageAssumed?: boolean }) => !p.ageAssumed));
   await page.reload();
   await expect(age(page, 'Adult 2')).toHaveValue('40');
   await expect(page.getByTestId('ages-assumed')).toHaveCount(0);

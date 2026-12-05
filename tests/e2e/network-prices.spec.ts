@@ -142,7 +142,7 @@ test('a lookup shows the picker, applies the prices, changes the totals and show
 
   // Plan card: collapsed network row and per-line provenance.
   const card = planCard(page, HDHP);
-  await card.getByRole('button', { name: /^Network prices: 8 from Anthem National Access/ }).click();
+  await card.getByRole('button', { name: /^Network prices: 8 used from Anthem National Access/ }).click();
   await expect(card.getByText(/Primary care visit: network price \$135 \(assumed \$[\d,]+\)/)).toBeVisible();
   await card.getByRole('button', { name: /^Care you told us to expect/ }).click();
   await card.getByRole('button', { name: /Office visits & therapy/ }).click();
@@ -263,7 +263,9 @@ test('export and import keep network prices', async ({ page, browser }, testInfo
   await openNetworkPrices(fresh);
   await fresh.locator('input[type=file][accept*="json"]').setInputFiles(file);
   await expect(fresh.getByText(`Imported ${path.basename(file)}.`)).toBeVisible();
-  await expect(fresh.getByTestId(`np-plan-${planId(HDHP)}`).getByTestId('np-status')).toContainText('Using network prices for 8 services from Anthem National Access');
+  await expect(fresh.getByTestId(`np-plan-${planId(HDHP)}`).getByTestId('np-status')).toContainText('Using network prices for 5 services from Anthem National Access');
+  // Opened in the population estimate: lab/X-ray, urgent care and echo have no survey amount to rescale.
+  await expect(fresh.getByTestId(`np-plan-${planId(HDHP)}`).getByTestId('np-status')).toContainText('3 more were looked up; not used by this estimate.');
   expect(await totals(fresh)).toEqual(withPrices);
   await ctx.close();
 });

@@ -39,8 +39,9 @@ test('expecting a baby: one checkbox on an adult row, the tier nudge, the switch
   await nudge.getByRole('button', { name: 'Switch' }).click();
   await expect(tierButton(page, 'Employee + Child(ren)')).toHaveAttribute('aria-pressed', 'true');
   await expect(nudge).toHaveCount(0);
-  // No child is invented: the baby is the child.
-  await expect(page.getByTestId('person-ages').getByTestId(/^person-age-/)).toHaveCount(1);
+  // No child is invented: the sample's two children, set aside when Employee Only was chosen, come
+  // back (the tier switch restores the people it removed), and nobody else is added.
+  await expect(page.getByTestId('person-ages').getByTestId(/^person-age-/)).toHaveCount(3);
   await expect(page.getByTestId('baby-included')).toBeVisible();
   await expect(page.getByTestId('verdict-baby')).toContainText('Includes the expected baby');
   // The itemised example year has a "Childbirth and newborn care" group.
@@ -51,9 +52,9 @@ test('expecting a baby: one checkbox on an adult row, the tier nudge, the switch
   const about = page.getByTestId('about-population');
   await expect(about).toContainText('is marked as expecting a baby');
   await expect(about).toContainText('this calculator’s own defaults, not survey figures: 15% of the birth stay’s bill is billed for the baby, a 10% chance the baby has a hospital stay of their own, and 2 sick visits in the first year');
-  // Unticking on a children tier with no child listed adds one child back.
+  // Unticking with children listed adds and removes nobody.
   await box.uncheck();
-  await expect(page.getByTestId('person-ages').getByTestId(/^person-age-/)).toHaveCount(2);
+  await expect(page.getByTestId('person-ages').getByTestId(/^person-age-/)).toHaveCount(3);
   await expect(page.getByTestId('verdict-baby')).toHaveCount(0);
 });
 
@@ -71,14 +72,15 @@ test('the import review shows the deductible and out-of-pocket maximum read, and
   await expect(dlg.getByTestId('pe-preventive-rx')).toBeChecked();
   await dlg.getByRole('button', { name: 'Skip' }).or(dlg.getByRole('button', { name: 'Cancel' })).first().click();
 
-  // Northwind's invented baby example is far from what the calculator gets: flagged, rows marked.
+  // Northwind's invented diabetes example (drug tiers and fills are not printed) is far from what the
+  // calculator gets: flagged, rows marked. Its baby example, priced on its own pregnancy rows, is close.
   await page.getByTestId('sbc-file-input').setInputFiles({ name: 'ppo.pdf', mimeType: 'application/pdf', buffer: ppoPdf });
   await expect(dlg).toBeVisible({ timeout: 20_000 });
   await expect(dlg.getByTestId('import-deductible')).toHaveText('$1,500 individual / $3,000 family');
   await expect(dlg.getByTestId('import-oop')).toHaveText('$6,500 individual / $13,000 family');
-  await expect(dlg.getByTestId('import-example-check')).toContainText(/The insurer’s example for having a baby comes out \$[\d,]+ different from this calculator/);
+  await expect(dlg.getByTestId('import-example-check')).toContainText(/The insurer’s example for managing diabetes comes out \$[\d,]+ different from this calculator/);
   await expect(dlg.getByTestId('import-example-check')).toContainText('check the rows marked below');
-  await expect(dlg.getByText(/Used in the insurer’s example for having a baby/).first()).toBeVisible();
+  await expect(dlg.getByText(/Used in the insurer’s example for managing diabetes/).first()).toBeVisible();
   // Not set for a PPO whose drugs are all covered before the deductible.
   await dlg.getByRole('button', { name: 'Show every field' }).click();
   await expect(dlg.getByTestId('pe-preventive-rx')).not.toBeChecked();
